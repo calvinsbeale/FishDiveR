@@ -22,6 +22,12 @@
 - `plot_clusters()` now plots each example day against the time since its local midnight, so a day with a clock change runs 23 or 25 hours instead of repeating or skipping an hour of clock time. Times are taken in each tag's own time zone, so tags from different time zones plot correctly together.
 - `create_depth_stats()` with fixed `sunrise_time` and `sunset_time` now reads them in the tag's time zone. Before, they were read in the computer's time zone, which shifted day and night for tags in other time zones (e.g. by 9 hours for a tag in Tokyo analysed on a computer in the UK). Diel statistics from fixed times should be made again. Times from GPS files were not affected.
 
+## Day and night times from GPS
+- `create_depth_stats()`'s `sunset_type` took the wrong times from 'suncalc': `"civil"` used sunrise and sunset, `"nautical"` used civil dawn and dusk, and `"astronomical"` used astronomical dawn but nautical dusk. `"civil"`, `"nautical"` and `"astronomical"` now use dawn and dusk with the sun 6, 12 and 18 degrees below the horizon. The new default, `"sunset"`, uses sunrise and sunset, so gives the same results as the old default (`"civil"`). Diel statistics made with `sunset_type` set explicitly should be made again.
+- New `sunrise_type` sets when night ends separately from when it starts (`sunset_type`), e.g. from civil dusk to sunrise. It is the same as `sunset_type` unless set.
+- Where the sun doesn't set, or doesn't get far enough below the horizon for the type chosen (at high latitudes), `create_depth_stats()` now says so, rather than that the GPS dates don't match the tag's.
+- In the app, step 4 has separate **Night starts at** and **Night ends at** choices for GPS-based times, with a help tip for each, in place of the single sunrise and sunset type.
+
 ## Fixes
 - `create_depth_stats()` with `diel = TRUE`: a day with a maximum depth of 0 m was left out of the diel statistics, which then shifted every later day's diel statistics onto the wrong date. Such days now have diel differences of 0, and diel statistics are matched to days by date.
 - `create_depth_stats()` with `diel = TRUE` no longer needs an `output_folder` when `output = FALSE`.

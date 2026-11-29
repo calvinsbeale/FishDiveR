@@ -448,10 +448,11 @@ test_that("app makes daily statistics and runs PCA across tags", {
   state <- shiny::reactiveValues(project = project, tags = tags, refresh = 0)
 
   shiny::testServer(mod_stats_server, args = list(state = state), {
-    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_time = "06:00:00", sunset_time = "18:00:00")
+    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_type = "sunrise", sunrise_time = "06:00:00", sunset_time = "18:00:00")
     expect_equal(diel_source(tag_info()), c("GPS file", "GPS file"))
     session$setInputs(run_all = 1)
     expect_match(paste(stats_log(), collapse = "\n"), "example: done")
+    expect_match(paste(stats_log(), collapse = "\n"), "Night is from civil dusk to sunrise")
     expect_equal(tag_info()$wave_days, c(10L, 10L))
     expect_equal(tag_info()$depth_days, c(10L, 10L))
 
@@ -538,7 +539,7 @@ test_that("diel statistics need a GPS file for every tag in GPS mode", {
   state <- shiny::reactiveValues(project = project, tags = tag, refresh = 0)
 
   shiny::testServer(mod_stats_server, args = list(state = state), {
-    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_time = "06:00:00", sunset_time = "18:00:00")
+    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_type = "sunrise", sunrise_time = "06:00:00", sunset_time = "18:00:00")
     expect_equal(diel_source(tag_info()), "No GPS file")
     expect_match(diel_problems(tag_info()), "No GPS file for example")
     session$setInputs(run_all = 1)

@@ -126,7 +126,7 @@ The spectrum panel shows each tag's wavelet power spectrum or mean power by peri
 
 ### 4. Daily stats
 
-Create the daily wavelet and depth statistics. Diel (day and night) statistics use each tag's GPS file, or fixed sunrise and sunset times for all tags. The table shows how many days each tag's statistics cover. The wavelet statistics can cover fewer days than the depth statistics, as they also leave out days near long gaps; days are matched by date for clustering. **Leave out wavelet power near the start and end of each tag** treats the ends of each record like gaps, leaving out about the first and last 1.4 days for a 24 hour upper period. Select a tag to view its statistics.
+Create the daily wavelet and depth statistics. Diel (day and night) statistics use each tag's GPS file, or fixed sunrise and sunset times for all tags. With GPS files, choose when night starts and ends: at sunset and sunrise, or at civil, nautical or astronomical dusk and dawn (when the sun is 6, 12 or 18 degrees below the horizon). The start and end can be chosen separately. The table shows how many days each tag's statistics cover. The wavelet statistics can cover fewer days than the depth statistics, as they also leave out days near long gaps; days are matched by date for clustering. **Leave out wavelet power near the start and end of each tag** treats the ends of each record like gaps, leaving out about the first and last 1.4 days for a 24 hour upper period. Select a tag to view its statistics.
 
 ### 5. PCA
 

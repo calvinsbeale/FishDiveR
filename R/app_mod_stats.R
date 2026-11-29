@@ -1,5 +1,59 @@
 # App step 4: daily wavelet and depth statistics for each tag.
 
+# Choices for when night starts ("sunset") or ends ("sunrise"), with how far
+# the sun is below the horizon, for create_depth_stats()'s sunset_type and
+# sunrise_type
+#' @noRd
+sun_type_choices <- function(event = c("sunset", "sunrise")) {
+  event <- match.arg(event)
+  deg <- intToUtf8(176)
+  twilight <- if (event == "sunset") "dusk" else "dawn"
+  stats::setNames(
+    c(event, "civil", "nautical", "astronomical"),
+    c(
+      paste0(if (event == "sunset") "Sunset" else "Sunrise", " (sun at the horizon)"),
+      paste0("Civil ", twilight, " (sun 6", deg, " below)"),
+      paste0("Nautical ", twilight, " (sun 12", deg, " below)"),
+      paste0("Astronomical ", twilight, " (sun 18", deg, " below)")
+    )
+  )
+}
+
+# Help for the sun type choices
+#' @noRd
+sun_type_tip <- function(event = c("sunset", "sunrise")) {
+  event <- match.arg(event)
+  deg <- intToUtf8(176)
+  line <- function(name, text) shiny::p(class = "mb-1 text-start", shiny::strong(name), text)
+  if (event == "sunset") {
+    lines <- list(
+      shiny::p(class = "mb-1 text-start", "When night starts each day, worked out from the tag's GPS position."),
+      line("Sunset:", " the top of the sun goes below the horizon."),
+      line(paste0("Civil dusk (6", deg, "):"), " the end of civil twilight. Until then there is enough light to see outdoors; the brightest stars appear."),
+      line(paste0("Nautical dusk (12", deg, "):"), " the horizon at sea can no longer be seen, and only a faint glow is left in the sky."),
+      line(paste0("Astronomical dusk (18", deg, "):"), " the sky is fully dark.")
+    )
+  } else {
+    lines <- list(
+      shiny::p(class = "mb-1 text-start", "When night ends each day, worked out from the tag's GPS position."),
+      line(paste0("Astronomical dawn (18", deg, "):"), " the sky starts to lighten."),
+      line(paste0("Nautical dawn (12", deg, "):"), " the horizon at sea can be seen again."),
+      line(paste0("Civil dawn (6", deg, "):"), " the start of civil twilight: enough light to see outdoors."),
+      line("Sunrise:", " the top of the sun comes above the horizon.")
+    )
+  }
+  shiny::tagList(
+    lines,
+    shiny::p(
+      class = "mb-0 text-start",
+      paste0(
+        "Near the equator each 6", deg, " step takes about 25 minutes, and longer towards the poles, ",
+        "where in summer the sun may not get far enough below the horizon."
+      )
+    )
+  )
+}
+
 #' @noRd
 mod_stats_ui <- function(id) {
   ns <- shiny::NS(id)
@@ -33,10 +87,19 @@ mod_stats_ui <- function(id) {
         shiny::conditionalPanel(
           "input.diel_source == 'gps'",
           ns = ns,
-          shiny::selectInput(
-            ns("sunset_type"), "Sunrise and sunset type",
-            choices = c("Civil" = "civil", "Nautical" = "nautical", "Astronomical" = "astronomical"),
-            width = "200px"
+          bslib::layout_column_wrap(
+            width = "200px",
+            fill = FALSE,
+            shiny::selectInput(
+              ns("sunset_type"),
+              shiny::tagList("Night starts at ", help_tip(sun_type_tip("sunset"), wide = TRUE)),
+              choices = sun_type_choices("sunset")
+            ),
+            shiny::selectInput(
+              ns("sunrise_type"),
+              shiny::tagList("Night ends at ", help_tip(sun_type_tip("sunrise"), wide = TRUE)),
+              choices = sun_type_choices("sunrise")
+            )
           )
         ),
         shiny::conditionalPanel(
@@ -239,7 +302,8 @@ mod_stats_server <- function(id, state) {
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
               sunset_time = if (isTRUE(input$diel) && !use_gps) input$sunset_time else NULL,
               GPS = if (use_gps) row$gps else FALSE,
-              sunset_type = input$sunset_type,
+              sunset_type = if (is.null(input$sunset_type)) "sunset" else input$sunset_type,
+              sunrise_type = if (is.null(input$sunrise_type)) "sunrise" else input$sunrise_type,
               output = TRUE,
               output_folder = state$project,
               verbose = TRUE

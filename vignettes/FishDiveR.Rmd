@@ -154,7 +154,7 @@ dim(wave_stats)
 
 `create_depth_stats()` calculates daily statistics from the full-resolution depth record: mean, standard deviation, minimum and maximum depth, mean vertical speed, maximum descent and ascent speeds, skewness and kurtosis of depth, and the proportion of time near the surface.
 
-With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`.
+With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`. With a GPS file, `sunset_type` sets when night starts and `sunrise_type` when it ends: `"sunset"` and `"sunrise"` (the sun at the horizon, the default), or `"civil"`, `"nautical"` or `"astronomical"` dusk and dawn (the sun 6, 12 or 18 degrees below the horizon). `sunrise_type` is the same as `sunset_type` unless set, so `sunset_type = "civil"` below uses civil dusk and dawn.
 
 ```{r depth-stats}
 depth_stats <- create_depth_stats(

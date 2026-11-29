@@ -51,6 +51,14 @@ minmax_rows <- function(date, depth, bins) {
   sort(unique(keep))
 }
 
+# Name of the start ('sunset') or end ('sunrise') of night for a sunrise or
+# sunset type of create_depth_stats(), e.g. "civil dusk"
+sun_type_label <- function(type, event = c("sunset", "sunrise")) {
+  event <- match.arg(event)
+  if (type %in% c("sunrise", "sunset")) return(event)
+  paste(type, if (event == "sunset") "dusk" else "dawn")
+}
+
 # Utility function for creating directory if it doesn't exist. Used in all 10 .R files
 create_directory <- function(folder) {
   if (!dir.exists(folder)) {

@@ -26,10 +26,17 @@
 #'   "18:30:00"
 #' @param diel Include diel statistics when TRUE
 #' @param GPS Either FALSE or the location of the GPS file containing columns
-#'   'date', 'lat' (latitude) and 'lon' (longitude) if one exists. 'date'
-#'   columns must be in a format readable by lubridate::dmy()
-#' @param sunset_type Choose which type of sunset to include 'NULL', 'civil',
-#'   'nautical', or 'astronomical'
+#'   'date', 'lat' (latitude) and 'lon' (longitude) if one exists. The format
+#'   of the dates is detected, e.g. 2000-01-31, 31/01/2000 or 01/31/2000.
+#' @param sunset_type With a GPS file, when night starts: 'sunset' (the sun
+#'   sets below the horizon), 'civil' (the end of civil twilight, with the sun
+#'   6 degrees below the horizon), 'nautical' (12 degrees) or 'astronomical'
+#'   (18 degrees). Times are from [suncalc::getSunlightTimes()].
+#' @param sunrise_type With a GPS file, when night ends: 'sunrise' (the sun
+#'   rises above the horizon), 'civil' (the start of civil twilight, with the
+#'   sun 6 degrees below the horizon), 'nautical' (12 degrees) or
+#'   'astronomical' (18 degrees). The same as `sunset_type` by default.
+#'   ('sunrise' and 'sunset' are the same for either argument.)
 #'
 #' @returns A set of statistics calculated daily for the depth data. If diel
 #'   is 'TRUE', additional diel statistics will be returned. An attribute
@@ -52,6 +59,7 @@
 #'   sunrise_time = "06:00:00",
 #'   sunset_time = "18:00:00",
 #'   GPS = file.path(filepath, "data/GPS.csv"),
+#'   sunrise_type = "civil",
 #'   sunset_type = "civil",
 #'   output = TRUE,
 #'   output_folder = tempdir(),
@@ -65,7 +73,8 @@ create_depth_stats <- function(archive,
                                sunrise_time = NULL,
                                sunset_time = NULL,
                                GPS = FALSE,
-                               sunset_type = "civil",
+                               sunset_type = "sunset",
+                               sunrise_type = sunset_type,
                                output = FALSE,
                                output_folder = NULL,
                                verbose = FALSE) {
@@ -86,8 +95,12 @@ create_depth_stats <- function(archive,
   if (!is.null(sunset_time) && !grepl("^\\d{2}:\\d{2}:\\d{2}$", sunset_time)) {
     stop("sunset_time must be a string in 'HH:MM:SS' format.")
   }
-  if (!is.null(sunset_type) && !(sunset_type %in% c("civil", "nautical", "astronomical"))) {
-    stop("sunset_type must be 'NULL' or one of 'civil', 'nautical', or 'astronomical'")
+  sun_types <- c("sunrise", "sunset", "civil", "nautical", "astronomical")
+  if (!is.null(sunset_type) && !(length(sunset_type) == 1 && sunset_type %in% sun_types)) {
+    stop("sunset_type must be one of 'sunset', 'civil', 'nautical' or 'astronomical'.")
+  }
+  if (!is.null(sunrise_type) && !(length(sunrise_type) == 1 && sunrise_type %in% sun_types)) {
+    stop("sunrise_type must be one of 'sunrise', 'civil', 'nautical' or 'astronomical'.")
   }
   # Test for GPS
   if (GPS != FALSE && !(is.character(GPS) && file.exists(GPS))) {
@@ -232,12 +245,28 @@ create_depth_stats <- function(archive,
   if (diel) {
     # Check if using GPS co-ordinates for sunrise and sunset
     if (GPS != FALSE) {
-      # Check if sunset_type is NULL
-      if (is.null(sunset_type)) {
-        stop("When importing a GPS file for daylight calculations, a sunset type must be chosen. Please select one of 'nautical', 'astronomical', or 'civil'")
+      if (is.null(sunset_type) || is.null(sunrise_type)) {
+        stop(
+          "With a GPS file, choose sunrise_type and sunset_type: ",
+          "'sunrise'/'sunset', 'civil', 'nautical' or 'astronomical'."
+        )
       }
+      # The suncalc times for the end and start of night
+      morning <- c(
+        sunrise = "sunrise", sunset = "sunrise", civil = "dawn",
+        nautical = "nauticalDawn", astronomical = "nightEnd"
+      )[[sunrise_type]]
+      evening <- c(
+        sunrise = "sunset", sunset = "sunset", civil = "dusk",
+        nautical = "nauticalDusk", astronomical = "night"
+      )[[sunset_type]]
 
-      if (verbose) message("Reading in GPS locations. Using actual sunrise and sunset times to calculate diel statistics")
+      if (verbose) {
+        message(
+          "Reading in GPS locations. Night is from ", sun_type_label(sunset_type, "sunset"),
+          " to ", sun_type_label(sunrise_type, "sunrise"), "."
+        )
+      }
 
       # Define possible names for date, latitude, and longitude
       possible_columns <- list(
@@ -303,19 +332,23 @@ create_depth_stats <- function(archive,
       extra_dates <- data.frame(date = c(first_date, last_date), lat = c(gps$lat[1], gps$lat[nrow(gps)]), lon = c(gps$lon[1], gps$lon[nrow(gps)]))
       gps <- rbind(extra_dates[1, ], gps, extra_dates[2, ])
 
-      # Select relevant columns based on sunset_type
-      if (sunset_type == "nautical") {
-        sun <- suncalc::getSunlightTimes(data = gps, tz = time_zone, keep = c("dawn", "dusk"))
-      } else if (sunset_type == "civil") {
-        sun <- suncalc::getSunlightTimes(data = gps, tz = time_zone, keep = c("sunrise", "sunset"))
-      } else if (sunset_type == "astronomical") {
-        sun <- suncalc::getSunlightTimes(data = gps, tz = time_zone, keep = c("nightEnd", "nauticalDusk"))
-      }
+      sun <- suncalc::getSunlightTimes(data = gps, tz = time_zone, keep = unique(c(morning, evening)))
+      sun <- data.frame(date = sun$date, sunrise = sun[[morning]], sunset = sun[[evening]])
 
-      # Rename date column for merging
-      sun$lat <- NULL
-      sun$lon <- NULL
-      names(sun)[2:3] <- c("sunrise", "sunset")
+      # Near the poles the sun may not set, or not get far enough below the
+      # horizon for twilight to end, so suncalc has no time for that day
+      # (The first and last rows are the added days)
+      no_time <- is.na(sun$sunrise) | is.na(sun$sunset)
+      bad <- which(no_time[-c(1, nrow(sun))]) + 1
+      if (length(bad) > 0) {
+        stop(
+          "No ", sun_type_label(sunset_type, "sunset"), " or ", sun_type_label(sunrise_type, "sunrise"),
+          " at the GPS location for ", length(bad), " day(s), e.g. ", format(sun$date[bad[1]]),
+          ". At high latitudes the sun may not set, or not get that far below the horizon. ",
+          "Choose a type nearer the horizon, or fixed times."
+        )
+      }
+      sun <- sun[!no_time, , drop = FALSE]
 
       # Create
       sun$sunrise_date <- as.Date(sun$sunrise, tz = time_zone)

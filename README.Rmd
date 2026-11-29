@@ -43,7 +43,7 @@ The various functions:
 - Plot the depth time-series record.
 - Calculate daily and diel statistics for use in k-means clustering.
 - Perform wavelet analysis using the `WaveletComp` package.
-- Perform principal component analysis using the `FactoMineR` package.
+- Perform principal component analysis.
 - Combine PC scores and depth statistics.
 - Aid in the selection of k for K-means clustering.
 - Perform K-means clustering.

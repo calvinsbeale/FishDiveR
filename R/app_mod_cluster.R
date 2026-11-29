@@ -24,7 +24,7 @@ cluster_colours <- function(k) {
     "#999999", "#344111", "#8A2BE2", "#FF69B4", "#CD5C5C", "#7FFF00", "#D2691E"
   )
   if (k > length(colours)) {
-    colours <- c(colours, colorspace::qualitative_hcl(k, palette = "Set3")[(length(colours) + 1):k])
+    colours <- c(colours, grDevices::hcl.colors(k, "Set3")[(length(colours) + 1):k])
   }
   colours[seq_len(k)]
 }

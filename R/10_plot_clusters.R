@@ -13,7 +13,6 @@
 #' @importFrom utils head
 #' @importFrom data.table uniqueN
 #' @importFrom data.table setDT
-#' @importFrom colorspace qualitative_hcl
 #'
 #' @inheritParams pca_data
 #' @inheritParams plot_cluster_TDR
@@ -400,7 +399,7 @@ plot_clusters <- function(tag_vector = tag_list,
   # Function to generate additional distinct colors
   generate_additional_colors <- function(n, existing_colors) {
     total_colors <- n
-    additional_colors <- colorspace::qualitative_hcl(total_colors, palette = "Set3")
+    additional_colors <- grDevices::hcl.colors(total_colors, "Set3")
     additional_colors <- additional_colors[(length(existing_colors) + 1):total_colors]
     names(additional_colors) <- as.character((length(existing_colors) + 1):total_colors)
     combined_palette <- c(existing_colors, additional_colors)

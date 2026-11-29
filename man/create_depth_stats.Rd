@@ -39,7 +39,8 @@ of the dates is detected, e.g. 2000-01-31, 31/01/2000 or 01/31/2000.}
 \item{sunset_type}{With a GPS file, when night starts: 'sunset' (the sun
 sets below the horizon), 'civil' (the end of civil twilight, with the sun
 6 degrees below the horizon), 'nautical' (12 degrees) or 'astronomical'
-(18 degrees). Times are from \code{\link[suncalc:getSunlightTimes]{suncalc::getSunlightTimes()}}.}
+(18 degrees). Times are calculated as in the SunCalc library by Vladimir
+Agafonkin (\url{https://github.com/mourner/suncalc}).}
 
 \item{sunrise_type}{With a GPS file, when night ends: 'sunrise' (the sun
 rises above the horizon), 'civil' (the start of civil twilight, with the

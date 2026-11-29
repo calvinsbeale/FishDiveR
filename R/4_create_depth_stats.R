@@ -8,15 +8,12 @@
 #' @importFrom lubridate with_tz
 #' @importFrom lubridate hour
 #' @importFrom lubridate parse_date_time
-#' @importFrom moments skewness
-#' @importFrom moments kurtosis
 #' @importFrom stats median
 #' @importFrom stats quantile
 #' @importFrom stats aggregate
 #' @importFrom utils write.csv
 #' @importFrom data.table setDT
 #' @importFrom rlang :=
-#' @importFrom suncalc getSunlightTimes
 #'
 #' @inheritParams import_tag_data
 #' @param archive Data frame containing processed time series depth data
@@ -31,7 +28,8 @@
 #' @param sunset_type With a GPS file, when night starts: 'sunset' (the sun
 #'   sets below the horizon), 'civil' (the end of civil twilight, with the sun
 #'   6 degrees below the horizon), 'nautical' (12 degrees) or 'astronomical'
-#'   (18 degrees). Times are from [suncalc::getSunlightTimes()].
+#'   (18 degrees). Times are calculated as in the SunCalc library by Vladimir
+#'   Agafonkin (<https://github.com/mourner/suncalc>).
 #' @param sunrise_type With a GPS file, when night ends: 'sunrise' (the sun
 #'   rises above the horizon), 'civil' (the start of civil twilight, with the
 #'   sun 6 degrees below the horizon), 'nautical' (12 degrees) or
@@ -167,8 +165,8 @@ create_depth_stats <- function(archive,
     mean.abs_vv = mean(abs(VV_ms), na.rm = TRUE),
     max.dsc_vv = max(VV_ms, na.rm = TRUE),
     max.asc_vv = min(VV_ms, na.rm = TRUE) * -1, # This makes ascent VV positive for ease of comparison of variables.
-    skewness_depth = moments::skewness(depth),
-    kurtosis_depth = moments::kurtosis(depth)
+    skewness_depth = skewness(depth),
+    kurtosis_depth = kurtosis(depth)
   ), by = list(date_tz_adjusted)]
 
   # Rename the date column
@@ -251,7 +249,7 @@ create_depth_stats <- function(archive,
           "'sunrise'/'sunset', 'civil', 'nautical' or 'astronomical'."
         )
       }
-      # The suncalc times for the end and start of night
+      # The events for the end and start of night (see sunlight_times())
       morning <- c(
         sunrise = "sunrise", sunset = "sunrise", civil = "dawn",
         nautical = "nauticalDawn", astronomical = "nightEnd"
@@ -332,11 +330,11 @@ create_depth_stats <- function(archive,
       extra_dates <- data.frame(date = c(first_date, last_date), lat = c(gps$lat[1], gps$lat[nrow(gps)]), lon = c(gps$lon[1], gps$lon[nrow(gps)]))
       gps <- rbind(extra_dates[1, ], gps, extra_dates[2, ])
 
-      sun <- suncalc::getSunlightTimes(data = gps, tz = time_zone, keep = unique(c(morning, evening)))
+      sun <- sunlight_times(gps$date, gps$lat, gps$lon, tz = time_zone, events = unique(c(morning, evening)))
       sun <- data.frame(date = sun$date, sunrise = sun[[morning]], sunset = sun[[evening]])
 
       # Near the poles the sun may not set, or not get far enough below the
-      # horizon for twilight to end, so suncalc has no time for that day
+      # horizon for twilight to end, so there is no time for that day
       # (The first and last rows are the added days)
       no_time <- is.na(sun$sunrise) | is.na(sun$sunset)
       bad <- which(no_time[-c(1, nrow(sun))]) + 1

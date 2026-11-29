@@ -28,6 +28,14 @@
 - Where the sun doesn't set, or doesn't get far enough below the horizon for the type chosen (at high latitudes), `create_depth_stats()` now says so, rather than that the GPS dates don't match the tag's.
 - In the app, step 4 has separate **Night starts at** and **Night ends at** choices for GPS-based times, with a help tip for each, in place of the single sunrise and sunset type.
 
+## Fewer dependencies
+- FishDiveR no longer needs 'FactoMineR', 'Rfast', 'moments', 'colorspace' or 'suncalc', which cuts the packages installed with it from 128 to 67. Their calculations are now in FishDiveR, and give the same results:
+  - `pca_results()` runs the PCA itself, with the same scaling and component signs as `FactoMineR::PCA()`, and returns the same form of result (class "PCA"), so saved results from earlier versions still work. Results agree with 'FactoMineR' to within rounding (about 1e-10), and clusters are unchanged. With one component, the component's sign no longer depends on the random seed. The PCA is run once rather than twice, which is faster for large sets of tags.
+  - `select_k()` measures the distances between days once with `stats::dist()`, rather than for each k, for the silhouette widths.
+  - `create_depth_stats()` calculates skewness and kurtosis, and sunrise, sunset and twilight from GPS positions (from the SunCalc library by Vladimir Agafonkin). Times are identical to 'suncalc''s, except that a time 2 days from the UTC date is now found where 'suncalc' gave none (e.g. in time zones 14 hours ahead of UTC far east of the date line).
+  - Cluster colours come from `grDevices::hcl.colors()`, which gives the same colours.
+- FishDiveR now needs R 3.6.0 or later.
+
 ## Fixes
 - `create_depth_stats()` with `diel = TRUE`: a day with a maximum depth of 0 m was left out of the diel statistics, which then shifted every later day's diel statistics onto the wrong date. Such days now have diel differences of 0, and diel statistics are matched to days by date.
 - `create_depth_stats()` with `diel = TRUE` no longer needs an `output_folder` when `output = FALSE`.

@@ -43,8 +43,10 @@ Defaults to FALSE.}
 FALSE.}
 }
 \value{
-A PCA object from 'FactoMineR' package containing the output of the
-Principal Component Analysis.
+The Principal Component Analysis, as a list of class 'PCA' in the
+same form as the output of \code{FactoMineR::PCA()}: \code{eig} (eigenvalues and
+percentages of variance), \code{var} (loadings of each variable), \code{ind}
+(scores of each day), \code{svd} and \code{call} (the data and how it was scaled).
 }
 \description{
 \code{pca_results} performs Principal Component Analysis on the pc_data data frame

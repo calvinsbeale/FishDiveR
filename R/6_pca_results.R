@@ -6,7 +6,6 @@
 #' @name pca_results
 #'
 #' @import ggplot2
-#' @importFrom FactoMineR PCA
 #' @importFrom stats reorder
 #' @importFrom tidyr gather
 #' @importFrom utils head
@@ -24,8 +23,10 @@
 #' @param interactive_mode TRUE or FALSE. Used for testing the package. Default
 #'   FALSE.
 #'
-#' @returns A PCA object from 'FactoMineR' package containing the output of the
-#'   Principal Component Analysis.
+#' @returns The Principal Component Analysis, as a list of class 'PCA' in the
+#'   same form as the output of `FactoMineR::PCA()`: `eig` (eigenvalues and
+#'   percentages of variance), `var` (loadings of each variable), `ind`
+#'   (scores of each day), `svd` and `call` (the data and how it was scaled).
 #'
 #' @export
 #'
@@ -159,7 +160,8 @@ pca_results <- function(pc_data,
   temp_data <- pc_data[, !non_numeric_cols]
 
   # Run PCA on the data frame, keeping the top 50 principal components
-  pc_results <- FactoMineR::PCA(temp_data, scale.unit = standardise, graph = FALSE, ncp = 50)
+  pc_all <- run_pca(temp_data, scale.unit = standardise, ncp = max(50, No_pcs))
+  pc_results <- pc_all
 
   # Extract the eigenvalues and variance explained
   eigenvalues <- as.data.frame(pc_results$eig)
@@ -203,8 +205,8 @@ pca_results <- function(pc_data,
     if (verbose) message("Keeping ", Max.C, " PC's contributing to a cumulative ", eigenvalues[Max.C, "cumulative percentage of variance"], "% of variance")
   }
 
-  # Run PCA on the data frame, keeping the top 'Max.c' principal components
-  pc_results <- FactoMineR::PCA(temp_data, scale.unit = standardise, graph = FALSE, ncp = Max.C)
+  # Keep the top 'Max.C' principal components
+  pc_results <- keep_components(pc_all, Max.C)
 
   # Plot the eigenvalues if plot_eigenvalues == TRUE
   if (plot_eigenvalues && output) {
@@ -494,7 +496,7 @@ pca_scores <- function(pc_results = results,
                        output = FALSE,
                        output_folder = NULL,
                        verbose = FALSE) {
-  # Check if pc_results is from FactoMineR PCA
+  # Check pc_results is from pca_results()
   if ("PCA" %in% class(pc_results)) {
     # Check for required components 'eig', 'var', 'ind'
     required_components <- c("eig", "var", "ind")
@@ -502,7 +504,7 @@ pca_scores <- function(pc_results = results,
       stop("\n pc_results is missing one or more required components: 'eig', 'var', 'ind'.")
     }
   } else {
-    stop("\n pc_results does not appear to be a PCA output from FactoMineR.")
+    stop("\n pc_results does not appear to be the output of pca_results().")
   }
   if (!is.logical(plot_loadings)) {
     stop("\n plot_loadings must be TRUE or FALSE.")

@@ -80,8 +80,7 @@ test_that("GPS night times use the chosen sunrise and sunset types", {
     data.frame(date = saved$date_only, sunrise = saved$sunrise, sunset = saved$sunset)
   }
   suncalc_times <- function(dates, keep, lat = -2) {
-    sun <- suncalc::getSunlightTimes(date = dates, lat = lat, lon = 0, tz = tz, keep = keep)
-    sun[[keep]]
+    sunlight_times(dates, lat = lat, lon = 0, tz = tz, events = keep)[[keep]]
   }
 
   default <- night_times()

@@ -8,7 +8,6 @@
 #' @name plot_cluster_TDR
 #'
 #' @import ggplot2
-#' @importFrom colorspace qualitative_hcl
 #' @importFrom data.table setDT
 #'
 #' @inheritParams pca_data
@@ -237,7 +236,7 @@ plot_cluster_TDR <- function(tag_ID,
   # Function to generate additional distinct colors
   generate_additional_colors <- function(n, existing_colors) {
     total_colors <- n
-    additional_colors <- colorspace::qualitative_hcl(total_colors, palette = "Set3")
+    additional_colors <- grDevices::hcl.colors(total_colors, "Set3")
     additional_colors <- additional_colors[(length(existing_colors) + 1):total_colors]
     names(additional_colors) <- as.character((length(existing_colors) + 1):total_colors)
     combined_palette <- c(existing_colors, additional_colors)

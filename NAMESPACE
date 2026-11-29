@@ -21,8 +21,6 @@ export(select_k)
 export(thin_archive)
 import(dplyr)
 import(ggplot2)
-importFrom(FactoMineR,PCA)
-importFrom(Rfast,Dist)
 importFrom(WaveletComp,
   analyze.wavelet,
   wt.avg,
@@ -32,7 +30,6 @@ importFrom(cluster,
   clusGap,
   silhouette
 )
-importFrom(colorspace,qualitative_hcl)
 importFrom(cowplot,plot_grid)
 importFrom(data.table,
   fread,
@@ -53,10 +50,6 @@ importFrom(lubridate,
   hour,
   parse_date_time,
   with_tz
-)
-importFrom(moments,
-  kurtosis,
-  skewness
 )
 importFrom(patchwork,wrap_plots)
 importFrom(rgl,
@@ -79,7 +72,6 @@ importFrom(stats,
   sd,
   var
 )
-importFrom(suncalc,getSunlightTimes)
 importFrom(tidyr,
   gather,
   pivot_longer,

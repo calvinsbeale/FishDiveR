@@ -187,7 +187,7 @@ mod_pca_server <- function(id, state) {
       s <- settings()
       res <- shiny::withProgress(message = "Calculating eigenvalues", value = 0.5, run_logged({
         pc_data <- make_pc_data(s, output = FALSE)
-        # FactoMineR only returns eigenvalues for the components kept, so keep
+        # pca_results() only returns eigenvalues for the components kept, so keep
         # up to 50 (as pca_results() does internally) to see them all
         pc_res <- pca_results(pc_data, standardise = s$standardise, No_pcs = 50, plot_eigenvalues = FALSE, output = FALSE, interactive_mode = FALSE)
         eig <- as.data.frame(pc_res$eig)

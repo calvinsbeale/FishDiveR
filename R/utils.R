@@ -51,6 +51,17 @@ minmax_rows <- function(date, depth, bins) {
   sort(unique(keep))
 }
 
+# Skewness and kurtosis of a depth record (moment coefficients, as in the
+# 'moments' package, which create_depth_stats() used before)
+skewness <- function(x) {
+  n <- length(x)
+  (sum((x - mean(x))^3) / n) / (sum((x - mean(x))^2) / n)^(3 / 2)
+}
+kurtosis <- function(x) {
+  n <- length(x)
+  n * sum((x - mean(x))^4) / (sum((x - mean(x))^2)^2)
+}
+
 # Name of the start ('sunset') or end ('sunrise') of night for a sunrise or
 # sunset type of create_depth_stats(), e.g. "civil dusk"
 sun_type_label <- function(type, event = c("sunset", "sunrise")) {

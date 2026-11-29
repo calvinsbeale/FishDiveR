@@ -36,8 +36,8 @@ information and updates.
 The various functions: - Import and crop the archive. - Plot the depth
 time-series record. - Calculate daily and diel statistics for use in
 k-means clustering. - Perform wavelet analysis using the `WaveletComp`
-package. - Perform principal component analysis using the `FactoMineR`
-package. - Combine PC scores and depth statistics. - Aid in the
+package. - Perform principal component analysis. -
+Combine PC scores and depth statistics. - Aid in the
 selection of k for K-means clustering. - Perform K-means clustering. -
 Plot the depth time-series record, with days coloured by cluster
 assignment. - Plot the depth time-series of the days best representing

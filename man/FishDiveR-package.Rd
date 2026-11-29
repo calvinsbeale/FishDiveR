@@ -28,5 +28,10 @@ Authors:
   \item Calvin Beale \email{calvin.beale.8@gmail.com} (\href{https://orcid.org/0000-0002-3505-8929}{ORCID}) [copyright holder]
 }
 
+Other contributors:
+\itemize{
+  \item Vladimir Agafonkin (Author of SunCalc, on which the sunrise, sunset and twilight times are based) [contributor, copyright holder]
+}
+
 }
 \keyword{internal}

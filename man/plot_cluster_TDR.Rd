@@ -20,7 +20,8 @@ plot_cluster_TDR(
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
-  minmax_bins = 0
+  minmax_bins = 0,
+  palette = "default"
 )
 }
 \arguments{
@@ -72,6 +73,11 @@ plotting of large archives. Splits the record into this many equal time
 bins and plots only the shallowest and deepest record in each, so dive
 extremes are kept. E.g. 2000. Overrides every_nth and every_s if != 0.
 Defaults to 0.}
+
+\item{palette}{Colours of the clusters: "default", the colours FishDiveR
+has always used; "colourblind", the Okabe-Ito colours, which people with
+colour blindness can tell apart, for up to 8 clusters, and the viridis
+colours for more; or a vector of at least as many colours as clusters.}
 }
 \value{
 Returns the cluster TDR plot. Additionally prints to file the TDR

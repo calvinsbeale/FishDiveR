@@ -1,0 +1,468 @@
+# Long-running app steps (run_app) as jobs in a separate R process, so the
+# app stays usable while they run.
+#
+# A job is a list of units, usually one per tag. Each unit is a function and
+# its arguments. The function is run with the FishDiveR namespace as its
+# environment, so it may use any FishDiveR function, but nothing else from
+# where it was written: everything else it needs must be an argument.
+#
+# With callr installed, a job runs in a new R process (callr::r_bg). The
+# process records its progress and each unit's result in a temporary folder,
+# which the app reads every half second. Without callr, or outside a running
+# app (as in tests), the units run here, as before, under a progress bar.
+
+#' One unit of a job
+#'
+#' @param label Shown in the progress panel, e.g. the tag ID.
+#' @param fun Function run for the unit. Its result is kept as `value`.
+#' @param args Named list of arguments for `fun`.
+#' @param detail Optional note under the label.
+#' @noRd
+job_unit <- function(label, fun, args = list(), detail = NULL) {
+  list(label = label, fun = fun, args = args, detail = detail)
+}
+
+#' Update the note under a unit's label while it runs
+#'
+#' Called inside a unit's function, e.g. between the stages of the PCA.
+#' Does nothing outside a job.
+#' @noRd
+job_detail <- function(detail) {
+  report <- getOption("FishDiveR.job_detail")
+  if (is.function(report)) report(detail)
+  invisible(NULL)
+}
+
+#' Run a job's units in this R process
+#'
+#' Used both in the background process and here when no background process is
+#' available. Before each unit, stops if `stop_requested()` is TRUE.
+#'
+#' @param on_progress function(i, label, detail), called as each unit starts
+#'   and when job_detail() is called.
+#' @param on_result function(i, result), called as each unit finishes. The
+#'   result is a list from run_logged() with `label` and `seconds` added.
+#' @returns The number of units run.
+#' @noRd
+run_job_units <- function(units, on_progress, on_result, stop_requested = function() FALSE) {
+  ns <- environment(run_job_units)
+  done <- 0
+  for (i in seq_along(units)) {
+    if (isTRUE(stop_requested())) break
+    unit <- units[[i]]
+    on_progress(i, unit$label, unit$detail)
+    old <- options(FishDiveR.job_detail = function(detail) on_progress(i, unit$label, detail))
+
+    fun <- unit$fun
+    environment(fun) <- ns
+    started <- Sys.time()
+    res <- run_logged(do.call(fun, unit$args))
+    res$label <- unit$label
+    res$seconds <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+
+    options(old)
+    on_result(i, res)
+    done <- i
+    rm(res)
+    gc()
+  }
+  done
+}
+
+#' Whether jobs can run in a separate R process
+#' @noRd
+job_background_available <- function() {
+  isTRUE(getOption("FishDiveR.background", TRUE)) && shiny::isRunning() &&
+    requireNamespace("callr", quietly = TRUE)
+}
+
+#' The source folder if FishDiveR was loaded with pkgload::load_all()
+#'
+#' The background process then loads the same source, not an installed copy.
+#' @noRd
+job_dev_path <- function() {
+  if (requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("FishDiveR")) {
+    getNamespaceInfo("FishDiveR", "path")
+  } else {
+    NULL
+  }
+}
+
+#' Write a small file whole, so a reader never sees half of it
+#' @noRd
+write_job_file <- function(object, file) {
+  tmp <- paste0(file, ".tmp")
+  saveRDS(object, tmp, compress = FALSE)
+  if (!file.rename(tmp, file)) unlink(tmp)
+  invisible(NULL)
+}
+
+#' Read a job file, or NULL if it is missing or being written
+#' @noRd
+read_job_file <- function(file) {
+  if (!file.exists(file)) return(NULL)
+  tryCatch(readRDS(file), error = function(e) NULL, warning = function(w) NULL)
+}
+
+#' Entry point of the background process
+#'
+#' Its environment is replaced by the global one before it is sent, so it
+#' only uses what it is given. Units' functions are sent without their
+#' environments, and given the FishDiveR namespace once it has loaded.
+#' @noRd
+job_process_main <- function(units, dir, dev_path) {
+  options(rgl.useNULL = TRUE, warn = 1)
+  if (is.null(dev_path)) {
+    loadNamespace("FishDiveR")
+  } else {
+    suppressMessages(pkgload::load_all(dev_path, quiet = TRUE, helpers = FALSE, attach_testthat = FALSE))
+  }
+  ns <- asNamespace("FishDiveR")
+  ns$run_job_units(
+    units,
+    on_progress = function(i, label, detail) {
+      ns$write_job_file(list(i = i, label = label, detail = detail), file.path(dir, "progress.rds"))
+    },
+    on_result = function(i, res) ns$write_job_file(res, file.path(dir, paste0("result_", i, ".rds"))),
+    stop_requested = function() file.exists(file.path(dir, "stop"))
+  )
+  invisible(NULL)
+}
+
+#' Whether a job is running, saying so if it is
+#'
+#' Called before starting a step, so nothing changes while another runs.
+#' @noRd
+job_running <- function(state) {
+  running <- shiny::isolate(state$job)
+  if (is.null(running)) return(FALSE)
+  shiny::showNotification(
+    paste0(running$title, " is still running. Wait for it to finish, or stop it, first."),
+    type = "error", duration = 8
+  )
+  TRUE
+}
+
+#' Start a job
+#'
+#' Only one job runs at a time. In the app, the job panel (job_server) shows
+#' its progress and has the Stop button.
+#'
+#' @param state The app's shared state.
+#' @param title What the job does, e.g. "Wavelet analysis".
+#' @param units List of job_unit()s.
+#' @param on_result function(result), called here as each unit finishes, in
+#'   order. Inputs read inside it are not watched.
+#' @param on_done function(results, status, note), called here when the job
+#'   ends, with every finished unit's result, status "done", "stopped" or
+#'   "failed", and lines for the step's log on any units not run
+#'   (job_status_lines()).
+#' @param unit_name Name for a unit in the panel, e.g. "tag".
+#' @returns TRUE if the job started (or ran here), FALSE if another job is
+#'   still running.
+#' @noRd
+start_job <- function(state, title, units, on_result = NULL, on_done = NULL, unit_name = NULL) {
+  on_result <- if (is.null(on_result)) function(res) NULL else on_result
+  on_done <- if (is.null(on_done)) function(results, status, note) NULL else on_done
+
+  if (job_running(state) || length(units) == 0) return(FALSE)
+
+  if (!job_background_available()) {
+    run_job_here(title, units, on_result, on_done, unit_name)
+    return(TRUE)
+  }
+
+  job <- tryCatch(background_job(title, units, on_result, on_done, unit_name), error = function(e) e)
+  if (inherits(job, "error")) {
+    shiny::showNotification(
+      paste("Could not start a background R process, so running here:", conditionMessage(job)),
+      type = "warning", duration = 8
+    )
+    run_job_here(title, units, on_result, on_done, unit_name)
+    return(TRUE)
+  }
+  state$job <- job
+  TRUE
+}
+
+#' Start a job's background process
+#'
+#' @returns The job: an environment that poll_job() updates.
+#' @noRd
+background_job <- function(title, units, on_result, on_done, unit_name = NULL) {
+  dir <- tempfile("FishDiveR_job_")
+  dir.create(dir)
+  # Send the functions without their environments (see job_process_main)
+  sent <- lapply(units, function(u) {
+    environment(u$fun) <- globalenv()
+    u
+  })
+  main <- job_process_main
+  environment(main) <- globalenv()
+
+  proc <- tryCatch(
+    callr::r_bg(
+      main,
+      args = list(units = sent, dir = dir, dev_path = job_dev_path()),
+      stdout = file.path(dir, "output.txt"), stderr = "2>&1",
+      supervise = TRUE
+    ),
+    error = function(e) {
+      unlink(dir, recursive = TRUE)
+      stop(e)
+    }
+  )
+
+  job <- new.env()
+  job$title <- title
+  job$unit_name <- unit_name
+  job$labels <- vapply(units, function(u) u$label, character(1))
+  job$proc <- proc
+  job$dir <- dir
+  job$started <- Sys.time()
+  job$progress <- list(i = 1, label = job$labels[1], detail = units[[1]]$detail)
+  job$results <- list()
+  job$stopping <- FALSE
+  job$killed <- FALSE
+  job$on_result <- on_result
+  job$on_done <- on_done
+  job
+}
+
+#' Run a job's units here, under a progress bar
+#' @noRd
+run_job_here <- function(title, units, on_result, on_done, unit_name) {
+  results <- list()
+  shiny::withProgress(message = title, value = 0, {
+    run_job_units(
+      units,
+      on_progress = function(i, label, detail) {
+        shiny::setProgress(
+          value = (i - 1) / length(units),
+          detail = paste0(job_unit_text(i, length(units), label, unit_name), if (!is.null(detail)) paste0(". ", detail))
+        )
+      },
+      on_result = function(i, res) {
+        results[[i]] <<- res
+        shiny::isolate(on_result(res))
+      }
+    )
+    shiny::setProgress(1)
+  })
+  shiny::isolate(on_done(results, "done", character()))
+  invisible(results)
+}
+
+#' "Tag 2 of 5: 237522", or just the label for a job of one unit
+#' @noRd
+job_unit_text <- function(i, n, label, unit_name = NULL) {
+  if (n == 1) return(label)
+  paste0(if (is.null(unit_name)) "Step" else tools::toTitleCase(unit_name), " ", i, " of ", n, ": ", label)
+}
+
+#' Check a running job: pass on finished units, and finish it once its
+#' process has ended
+#'
+#' @returns TRUE while the job is still running.
+#' @noRd
+poll_job <- function(job) {
+  alive <- job$proc$is_alive()
+
+  progress <- read_job_file(file.path(job$dir, "progress.rds"))
+  if (!is.null(progress)) job$progress <- progress
+
+  # Pass on each finished unit, in order
+  repeat {
+    i <- length(job$results) + 1
+    if (i > length(job$labels)) break
+    res <- read_job_file(file.path(job$dir, paste0("result_", i, ".rds")))
+    if (is.null(res)) break
+    job$results[[i]] <- res
+    run_job_callback(job, function() job$on_result(res))
+  }
+
+  if (alive) return(TRUE)
+
+  done <- length(job$results)
+  status <- if (done == length(job$labels)) "done" else if (job$killed || job$stopping) "stopped" else "failed"
+  if (status == "failed") {
+    # The process ended part way through: show what it printed
+    output <- tryCatch(readLines(file.path(job$dir, "output.txt"), warn = FALSE), error = function(e) character())
+    job$failure <- utils::tail(output[nzchar(output)], 15)
+  }
+  job$status <- status
+  partial <- if (job$killed && done < length(job$labels)) job$labels[done + 1] else NULL
+  note <- job_status_lines(job$results, status, job$labels, job$failure, partial)
+  run_job_callback(job, function() job$on_done(job$results, status, note))
+
+  # Windows may hold the process's files for a moment after it ends
+  job$proc$wait(2000)
+  for (attempt in 1:10) {
+    unlink(job$dir, recursive = TRUE)
+    if (!dir.exists(job$dir)) break
+    Sys.sleep(0.1)
+  }
+  FALSE
+}
+
+#' Run a module's callback without letting an error stop the app
+#' @noRd
+run_job_callback <- function(job, callback) {
+  tryCatch(
+    shiny::isolate(callback()),
+    error = function(e) {
+      message("FishDiveR: ", job$title, ": ", conditionMessage(e))
+      shiny::showNotification(paste0(job$title, ": ", conditionMessage(e)), type = "error", duration = 10)
+    }
+  )
+}
+
+#' A finished unit's lines for a step's log
+#'
+#' "== 237522: done (2.5 min)", then its messages and a blank line.
+#' @param done Status for a unit that worked.
+#' @param time Whether to show how long it took.
+#' @noRd
+job_result_lines <- function(res, done = "done", time = FALSE) {
+  c(
+    paste0(
+      "== ", res$label, ": ", if (res$ok) done else "FAILED",
+      if (time) paste0(" (", format_duration(res$seconds), ")")
+    ),
+    res$log,
+    ""
+  )
+}
+
+#' Lines for a step's log when a job did not finish
+#'
+#' Says which units did not run, and why. Empty for a finished job.
+#'
+#' @param partial The unit that was stopped part way through, if any.
+#' @noRd
+job_status_lines <- function(results, status, labels = NULL, failure = NULL, partial = NULL) {
+  if (status == "done") return(character())
+  not_run <- if (is.null(labels)) character() else labels[seq_along(labels) > length(results)]
+  not_run <- setdiff(not_run, partial)
+  c(
+    if (status == "stopped") {
+      paste0(
+        if (is.null(partial)) "Stopped." else paste0("Stopped part way through ", partial, ". Run it again before using its results."),
+        if (length(not_run) > 0) paste0(" Not run: ", paste(not_run, collapse = ", "), ".")
+      )
+    } else {
+      c(
+        paste0(
+          "The background R process ended unexpectedly, perhaps out of memory.",
+          if (length(not_run) > 0) paste0(" Not run: ", paste(not_run, collapse = ", "), ".")
+        ),
+        if (length(failure) > 0) c("Its last output:", failure)
+      )
+    },
+    ""
+  )
+}
+
+#' Panel showing the running job, with its Stop button
+#' @noRd
+job_panel_ui <- function() {
+  shiny::uiOutput("job_panel")
+}
+
+#' Watch the running job and show its progress
+#'
+#' The Stop button first asks the job to stop after the unit it is on. If it
+#' is on its last unit, or Stop is clicked again, it offers to stop at once,
+#' which ends the background process: files the unit was writing may then be
+#' incomplete, so that unit should be run again.
+#' @noRd
+job_server <- function(input, output, session, state) {
+  view <- shiny::reactiveVal(NULL)
+
+  shiny::observe({
+    job <- state$job
+    if (is.null(job)) {
+      view(NULL)
+      return()
+    }
+    shiny::invalidateLater(500)
+    if (poll_job(job)) {
+      view(list(
+        title = job$title,
+        text = job_unit_text(job$progress$i, length(job$labels), job$progress$label, job$unit_name),
+        detail = job$progress$detail,
+        fraction = (job$progress$i - 1) / length(job$labels),
+        elapsed = as.numeric(difftime(Sys.time(), job$started, units = "secs")),
+        stopping = job$stopping
+      ))
+    } else {
+      state$job <- NULL
+      shiny::showNotification(
+        paste0(job$title, switch(job$status, done = ": finished.", stopped = ": stopped.", failed = ": failed. See the step's log.")),
+        type = if (job$status == "done") "message" else "warning", duration = if (job$status == "done") 5 else 10
+      )
+    }
+  })
+
+  output$job_panel <- shiny::renderUI({
+    v <- view()
+    if (is.null(v)) return(NULL)
+    shiny::div(
+      class = "fd-job card shadow",
+      shiny::div(
+        class = "card-body",
+        shiny::div(class = "d-flex justify-content-between align-items-baseline", shiny::strong(v$title), shiny::span(class = "text-muted small", format_duration(v$elapsed))),
+        shiny::div(class = "small", v$text),
+        if (!is.null(v$detail)) shiny::div(class = "small text-muted", v$detail),
+        shiny::div(
+          class = "progress my-2", style = "height: 6px;",
+          shiny::div(
+            class = "progress-bar progress-bar-striped progress-bar-animated",
+            style = paste0("width: ", max(3, round(100 * v$fraction)), "%;")
+          )
+        ),
+        shiny::div(
+          class = "d-flex justify-content-between align-items-center",
+          shiny::span(class = "small text-muted", if (v$stopping) "Stopping after this one." else "You can use the other steps meanwhile."),
+          shiny::actionButton("job_stop", if (v$stopping) "Stop now" else "Stop", class = "btn-sm btn-outline-danger")
+        )
+      )
+    )
+  })
+
+  shiny::observeEvent(input$job_stop, {
+    job <- state$job
+    if (is.null(job)) return()
+    last <- job$progress$i >= length(job$labels)
+    if (!job$stopping && !last) {
+      job$stopping <- TRUE
+      file.create(file.path(job$dir, "stop"))
+      return()
+    }
+    shiny::showModal(shiny::modalDialog(
+      title = "Stop now?",
+      shiny::p(paste0(
+        "This ends ", tolower(job$title), " part way through ", job$progress$label, ". ",
+        "Files it was writing may be left incomplete, so run it again before using its results."
+      )),
+      footer = shiny::tagList(
+        shiny::modalButton("Keep running"),
+        shiny::actionButton("job_kill", "Stop now", class = "btn-danger")
+      )
+    ))
+  })
+
+  shiny::observeEvent(input$job_kill, {
+    shiny::removeModal()
+    job <- state$job
+    if (is.null(job)) return()
+    job$killed <- TRUE
+    job$proc$kill()
+  })
+
+  # Don't leave a process running once the app is closed
+  session$onSessionEnded(function() {
+    job <- shiny::isolate(state$job)
+    if (!is.null(job) && job$proc$is_alive()) job$proc$kill()
+  })
+}

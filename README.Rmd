@@ -49,6 +49,8 @@ The various functions:
 - Perform K-means clustering.
 - Plot the depth time-series record, with days coloured by cluster assignment.
 - Plot the depth time-series of the days best representing the behaviour clusters.
+- Check how stable the clusters are on resampled days, and compare clusterings.
+- Export one table of results with a row per day, and a methods paragraph.
 
 While the package only requires a minimum of three full days (midnight to
 midnight) to run, meaningful clustering of behaviour can only occur with a

@@ -495,11 +495,19 @@ test_that("app makes daily statistics and runs PCA across tags", {
 
     session$setInputs(run_kmeans = 1)
     expect_match(cluster_log()[1], "k = 3: done")
-    expect_s3_class(scene(), "rglscene")
+    if (has_rgl()) expect_s3_class(scene(), "rglWebGL") else expect_equal(scene(), "2d")
     expect_equal(length(unique(saved_kmeans()$cluster)), 3)
     expect_true(file.exists(variables_file()))
     counts <- cluster_day_counts(saved_kmeans())
     expect_equal(counts$Total, c(10, 10))
+
+    # Stability of the clusters, saved with the k-means result
+    session$setInputs(n_resamples = 10, fraction = 80, palette = "colourblind")
+    expect_equal(state$palette, "colourblind")
+    session$setInputs(run_stability = 1)
+    expect_match(cluster_log()[1], "Cluster stability: done")
+    expect_equal(nrow(saved_stability()$clusters), 3)
+    expect_s3_class(plot_stability(saved_stability(), state$palette), "ggplot")
   })
 
   shiny::testServer(mod_results_server, args = list(state = state), {
@@ -520,6 +528,17 @@ test_that("app makes daily statistics and runs PCA across tags", {
     expect_match(results_log()[1], "Example days: done \\(")
     expect_match(days_time(), "Last plots took .* \\(with night shading\\)")
     expect_true("Cluster_facet.png" %in% days_files())
+
+    # Results table and methods text
+    table <- table_data()
+    expect_equal(nrow(table), 20)
+    expect_equal(names(table)[1:5], c("tag_ID", "date_only", "cluster", "distance", "coverage"))
+    expect_true(all(table$coverage == 100))
+    text <- methods()
+    expect_match(text, "Depth records of 2 tags were analysed")
+    expect_match(text, "clustered by k-means")
+    expect_match(text, "Cluster stability was assessed")
+    expect_match(text, "Hennig, C. (2007)", fixed = TRUE)
   })
 })
 

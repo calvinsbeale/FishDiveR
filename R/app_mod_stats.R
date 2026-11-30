@@ -100,6 +100,18 @@ mod_stats_ui <- function(id) {
               shiny::tagList("Night ends at ", help_tip(sun_type_tip("sunrise"), wide = TRUE)),
               choices = sun_type_choices("sunrise")
             )
+          ),
+          shiny::checkboxInput(
+            ns("fill_gps"),
+            shiny::tagList(
+              "Fill gaps of up to 7 days in GPS files ",
+              help_tip(paste(
+                "Days without a position are filled along a straight line between the positions either side, at the",
+                "same speed throughout. The log gives the average speed needed, with a warning above 2 m/s.",
+                "Without this, a GPS file with missing days stops with an error listing them."
+              ))
+            ),
+            value = FALSE
           )
         ),
         shiny::conditionalPanel(
@@ -112,6 +124,18 @@ mod_stats_ui <- function(id) {
             masked_input(ns("sunset_time"), "Fixed sunset (local)", pattern = "hh:mm:ss", value = "18:00:00")
           )
         )
+      ),
+      shiny::numericInput(
+        ns("surface_threshold"),
+        shiny::tagList(
+          "Near the surface: shallower than (m) ",
+          help_tip(paste(
+            "Records shallower than this count as near the surface, for the proportion of time near the surface",
+            "and its diel difference. 7.5 m suits large fish; shallow divers such as seabirds, turtles and seals",
+            "may need less."
+          ))
+        ),
+        value = 7.5, min = 0, step = 0.5
       ),
       shiny::checkboxInput(
         ns("mask_ends"),
@@ -169,6 +193,12 @@ mod_stats_server <- function(id, state) {
     stats_log <- shiny::reactiveVal(character())
 
     is_time <- function(x) isTRUE(grepl("^\\d{2}:\\d{2}:\\d{2}$", x))
+
+    # The surface threshold, the create_depth_stats() default until set
+    surface_threshold <- function() {
+      x <- input$surface_threshold
+      if (is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0) x else 7.5
+    }
 
     # One row per imported tag
     tag_info <- shiny::reactive({
@@ -263,6 +293,7 @@ mod_stats_server <- function(id, state) {
     })
 
     run_stats <- function(tag_IDs) {
+      if (job_running(state)) return()
       info <- tag_info()
       problems <- diel_problems(info[info$tag_ID %in% tag_IDs, , drop = FALSE])
       if (length(problems) > 0) {
@@ -270,55 +301,79 @@ mod_stats_server <- function(id, state) {
         return()
       }
 
-      log <- character()
-      shiny::withProgress(message = "Daily statistics", value = 0, {
-        for (i in seq_along(tag_IDs)) {
-          tag <- tag_IDs[i]
-          row <- info[info$tag_ID == tag, ]
-          shiny::setProgress(value = (i - 1) / length(tag_IDs), detail = paste0(tag, " (", i, " of ", length(tag_IDs), ")"))
-          started <- Sys.time()
+      # Each tag's wavelet statistics, then its depth statistics
+      units <- lapply(tag_IDs, function(tag) {
+        row <- info[info$tag_ID == tag, ]
+        use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
+        job_unit(
+          tag,
+          function(tag, project, wavelet, mask_ends, depth_args) {
+            wave_res <- if (wavelet) {
+              job_detail("Wavelet statistics")
+              run_logged({
+                wavelet <- readRDS(file.path(project, tag, "1_Wavelets", paste0(tag, "_wavelet.rds")))
+                create_wavelet_stats(
+                  wavelet, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE,
+                  mask_ends = mask_ends
+                )
+                invisible(NULL)
+              })
+            } else {
+              list(ok = FALSE, log = "Skipped wavelet statistics: no wavelet yet.")
+            }
+            gc()
 
-          wave_res <- if (row$wavelet) {
-            run_logged({
-              wavelet <- readRDS(file.path(state$project, tag, "1_Wavelets", paste0(tag, "_wavelet.rds")))
-              create_wavelet_stats(
-                wavelet, tag_ID = tag, output = TRUE, output_folder = state$project, verbose = TRUE,
-                mask_ends = isTRUE(input$mask_ends)
-              )
+            job_detail("Depth statistics")
+            depth_res <- run_logged({
+              archive <- readRDS(file.path(project, tag, "archive_days.rds"))
+              do.call(create_depth_stats, c(list(archive = archive, tag_ID = tag), depth_args))
               invisible(NULL)
             })
-          } else {
-            list(ok = FALSE, log = "Skipped wavelet statistics: no wavelet yet.")
-          }
-          gc()
-
-          use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
-          depth_res <- run_logged({
-            archive <- readRDS(file.path(state$project, tag, "archive_days.rds"))
-            create_depth_stats(
-              archive = archive,
-              tag_ID = tag,
+            list(wave = wave_res, depth = depth_res)
+          },
+          args = list(
+            tag = tag,
+            project = state$project,
+            wavelet = isTRUE(row$wavelet),
+            mask_ends = isTRUE(input$mask_ends),
+            depth_args = list(
               diel = isTRUE(input$diel),
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
               sunset_time = if (isTRUE(input$diel) && !use_gps) input$sunset_time else NULL,
               GPS = if (use_gps) row$gps else FALSE,
               sunset_type = if (is.null(input$sunset_type)) "sunset" else input$sunset_type,
               sunrise_type = if (is.null(input$sunrise_type)) "sunrise" else input$sunrise_type,
+              fill_gps = isTRUE(input$fill_gps),
+              surface_threshold = surface_threshold(),
               output = TRUE,
               output_folder = state$project,
               verbose = TRUE
             )
-            invisible(NULL)
-          })
-
-          minutes <- round(as.numeric(difftime(Sys.time(), started, units = "mins")), 1)
-          status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
-          log <- c(log, paste0("== ", tag, ": ", status, " (", minutes, " min)"), wave_res$log, depth_res$log, "")
-          stats_log(log)
-        }
-        shiny::setProgress(1)
+          )
+        )
       })
-      state$refresh <- state$refresh + 1
+
+      stats_log(character())
+      start_job(
+        state, "Daily statistics", units, unit_name = "tag",
+        on_result = function(res) {
+          lines <- if (!res$ok) {
+            job_result_lines(res, time = TRUE)
+          } else {
+            wave_res <- res$value$wave
+            depth_res <- res$value$depth
+            status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
+            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, "")
+          }
+          stats_log(c(stats_log(), lines))
+          state$refresh <- state$refresh + 1
+        },
+        on_done = function(results, status, note) {
+          stats_log(c(stats_log(), note))
+          # A unit stopped part way may have changed its files
+          if (status != "done") state$refresh <- state$refresh + 1
+        }
+      )
     }
 
     shiny::observeEvent(input$run_selected, {

@@ -116,3 +116,47 @@ sunlight_times <- function(date, lat, lon, tz = "UTC", events = c("sunrise", "su
   for (event in events) out[[event]] <- as.POSIXct(times[[event]], origin = "1970-01-01", tz = tz)
   out
 }
+
+# Solar noon (seconds since 1970, UTC), when the sun is highest, on each date
+# at each longitude: the sun's transit nearest local mean noon. Used for days
+# in local solar time (see day_start_times()).
+#' @noRd
+solar_noon <- function(date, lon) {
+  rad <- pi / 180
+  day_s <- 60 * 60 * 24
+  J1970 <- 2440588
+  J2000 <- 2451545
+  J0 <- 9e-04
+  time <- as.numeric(date) * day_s + 12 * 3600 - lon / 15 * 3600
+  lw <- rad * -lon
+  d <- (time / day_s - 0.5 + J1970) - J2000
+  n <- round(d - J0 - lw / (2 * pi))
+  ds <- J0 + (0 + lw) / (2 * pi) + n
+  M <- rad * (357.5291 + 0.98560028 * ds)
+  C <- rad * (1.9148 * sin(M) + 0.02 * sin(2 * M) + 3e-04 * sin(3 * M))
+  L <- M + C + rad * 102.9372 + pi
+  Jnoon <- J2000 + ds + 0.0053 * sin(M) - 0.0069 * sin(2 * L)
+  (Jnoon + 0.5 - J1970) * day_s
+}
+
+# Whether the sun stays above (1) or below (-1) the height of an event all
+# day, or crosses it (0), on each date at each position: where an event
+# doesn't happen, whether that is polar day or polar night
+#' @noRd
+sun_side <- function(date, lat, lon, event) {
+  rad <- pi / 180
+  day_s <- 60 * 60 * 24
+  J1970 <- 2440588
+  J2000 <- 2451545
+  obliquity <- rad * 23.4397
+  # The sun's declination at solar noon on the date
+  d <- (solar_noon(date, lon) / day_s - 0.5 + J1970) - J2000
+  M <- rad * (357.5291 + 0.98560028 * d)
+  C <- rad * (1.9148 * sin(M) + 0.02 * sin(2 * M) + 3e-04 * sin(3 * M))
+  L <- M + C + rad * 102.9372 + pi
+  dec <- asin(sin(obliquity) * sin(L))
+  h <- sun_events[[event]]$angle * rad
+  phi <- rad * lat
+  x <- (sin(h) - sin(phi) * sin(dec)) / (cos(phi) * cos(dec))
+  ifelse(x < -1, 1L, ifelse(x > 1, -1L, 0L))
+}

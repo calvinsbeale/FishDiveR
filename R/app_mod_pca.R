@@ -79,6 +79,19 @@ mod_pca_ui <- function(id) {
   )
 }
 
+#' Combine the chosen tags' wavelet statistics for the PCA
+#'
+#' @param s The step's settings: tags, statistics and standardise.
+#' @noRd
+make_pc_data <- function(s, project, output) {
+  flags <- stats::setNames(as.list(pca_stat_choices %in% s$stats), pca_stat_choices)
+  do.call(pca_data, c(
+    list(tag_vector = s$tags, data_folder = project),
+    flags,
+    list(output = output, output_folder = project, verbose = TRUE)
+  ))
+}
+
 #' @noRd
 mod_pca_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
@@ -169,42 +182,44 @@ mod_pca_server <- function(id, state) {
       if (length(log) == 0) "No PCA run yet this session." else paste(log, collapse = "\n")
     })
 
-    make_pc_data <- function(s, output) {
-      flags <- stats::setNames(as.list(pca_stat_choices %in% s$stats), pca_stat_choices)
-      do.call(pca_data, c(
-        list(tag_vector = s$tags, data_folder = state$project),
-        flags,
-        list(output = output, output_folder = state$project, verbose = TRUE)
-      ))
-    }
-
     ## 1. Eigenvalues
     shiny::observeEvent(input$calc_eigen, {
+      if (job_running(state)) return()
       if (length(errors()) > 0) {
         shiny::showNotification(paste(errors(), collapse = " "), type = "error", duration = 10)
         return()
       }
       s <- settings()
-      res <- shiny::withProgress(message = "Calculating eigenvalues", value = 0.5, run_logged({
-        pc_data <- make_pc_data(s, output = FALSE)
-        # pca_results() only returns eigenvalues for the components kept, so keep
-        # up to 50 (as pca_results() does internally) to see them all
-        pc_res <- pca_results(pc_data, standardise = s$standardise, No_pcs = 50, plot_eigenvalues = FALSE, output = FALSE, interactive_mode = FALSE)
-        eig <- as.data.frame(pc_res$eig)
-        data.frame(
-          component = seq_len(nrow(eig)),
-          eigenvalue = eig$eigenvalue,
-          variance = eig$`percentage of variance`,
-          cumulative = eig$`cumulative percentage of variance`
-        )
-      }))
-      pca_log(c("== Eigenvalues", res$log))
-      if (res$ok) {
-        eigen(list(settings = s, eig = res$value))
-        shiny::updateNumericInput(session, "n_pcs", value = suggest_n_pcs(res$value), max = nrow(res$value))
-      } else {
-        eigen(NULL)
-      }
+      unit <- job_unit(
+        "Eigenvalues",
+        function(s, project) {
+          pc_data <- make_pc_data(s, project, output = FALSE)
+          # pca_results() only returns eigenvalues for the components kept, so keep
+          # up to 50 (as pca_results() does internally) to see them all
+          pc_res <- pca_results(pc_data, standardise = s$standardise, No_pcs = 50, plot_eigenvalues = FALSE, output = FALSE, interactive_mode = FALSE)
+          eig <- as.data.frame(pc_res$eig)
+          data.frame(
+            component = seq_len(nrow(eig)),
+            eigenvalue = eig$eigenvalue,
+            variance = eig$`percentage of variance`,
+            cumulative = eig$`cumulative percentage of variance`
+          )
+        },
+        args = list(s = s, project = state$project)
+      )
+      start_job(
+        state, "Calculating eigenvalues", list(unit),
+        on_done = function(results, status, note) {
+          res <- if (length(results) == 1) results[[1]] else list(ok = FALSE, log = character())
+          pca_log(c("== Eigenvalues", res$log, note))
+          if (res$ok) {
+            eigen(list(settings = s, eig = res$value))
+            shiny::updateNumericInput(session, "n_pcs", value = suggest_n_pcs(res$value), max = nrow(res$value))
+          } else {
+            eigen(NULL)
+          }
+        }
+      )
     })
 
     eigen_current <- shiny::reactive({
@@ -272,6 +287,7 @@ mod_pca_server <- function(id, state) {
 
     ## 2. Run the PCA, extract scores and combine with depth statistics
     shiny::observeEvent(input$run_pca, {
+      if (job_running(state)) return()
       if (!eigen_current()) {
         shiny::showNotification("Settings have changed. Calculate the eigenvalues again first.", type = "error")
         return()
@@ -283,24 +299,32 @@ mod_pca_server <- function(id, state) {
         return()
       }
 
-      res <- shiny::withProgress(message = "Running PCA", value = 0, {
-        run_logged({
-          shiny::setProgress(0.1, detail = "Combining wavelet statistics")
-          pc_data <- make_pc_data(s, output = TRUE)
-          shiny::setProgress(0.3, detail = "Principal components and figures")
+      unit <- job_unit(
+        paste(n, "components"),
+        function(s, n, project) {
+          job_detail("Combining wavelet statistics")
+          pc_data <- make_pc_data(s, project, output = TRUE)
+          job_detail("Principal components and figures")
           pc_res <- pca_results(
             pc_data, standardise = s$standardise, No_pcs = n, plot_eigenvalues = TRUE,
-            output = TRUE, output_folder = state$project, verbose = TRUE, interactive_mode = FALSE
+            output = TRUE, output_folder = project, verbose = TRUE, interactive_mode = FALSE
           )
-          shiny::setProgress(0.6, detail = "Scores and loadings figures")
-          pc_scores <- pca_scores(pc_res, plot_loadings = TRUE, output = TRUE, output_folder = state$project, verbose = TRUE)
-          shiny::setProgress(0.9, detail = "Combining with depth statistics")
-          combine_data(s$tags, data_folder = state$project, pc_scores = pc_scores, output = TRUE, output_folder = state$project, verbose = TRUE)
+          job_detail("Scores and loadings figures")
+          pc_scores <- pca_scores(pc_res, plot_loadings = TRUE, output = TRUE, output_folder = project, verbose = TRUE)
+          job_detail("Combining with depth statistics")
+          combine_data(s$tags, data_folder = project, pc_scores = pc_scores, output = TRUE, output_folder = project, verbose = TRUE)
           invisible(NULL)
-        })
-      })
-      pca_log(c(paste0("== PCA with ", n, " components: ", if (res$ok) "done" else "FAILED"), res$log))
-      state$refresh <- state$refresh + 1
+        },
+        args = list(s = s, n = n, project = state$project)
+      )
+      start_job(
+        state, "Running PCA", list(unit),
+        on_done = function(results, status, note) {
+          res <- if (length(results) == 1) results[[1]] else list(ok = FALSE, log = character())
+          pca_log(c(paste0("== PCA with ", n, " components: ", if (res$ok) "done" else "FAILED"), res$log, note))
+          state$refresh <- state$refresh + 1
+        }
+      )
     })
 
     ## Figures

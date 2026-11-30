@@ -1,5 +1,36 @@
 # FishDiveR (development version)
 
+## Defining a day
+- `import_tag_data()` has new `day_start` and `solar_longitude` arguments. `day_start = 12` gives days from noon to noon, which keep the nights of nocturnal and crepuscular animals whole. `solar_longitude` (a longitude, a data frame of daily longitudes, or a GPS file) gives days in local solar time, from solar midnight at each day's longitude, so days stay in step with the sun as an animal moves east or west, including across the date line. Each day is labelled with the date it starts on. `regularise_archive()`, `create_wavelet_stats()`, `create_depth_stats()` and `plot_clusters()` use the same days. In the app, step 2 has **Days run from** and **Time of day** settings.
+
+## Depth checks and file headers
+- `import_tag_data()` checks the depths. With the new `depth_sign = "auto"`, a record whose depths are mostly below 0 is taken to record depth as negative numbers and is reversed, with a warning; `"positive"` or `"negative"` sets it. Depths above the surface (below 0, e.g. from sensor drift) are still set to 0 m, but are now reported: how many, how shallow and on which days, in `attr(archive, "depth_check")`, with a warning if more than 1% of records or any by more than 5 m. In the app, step 2 has a **Depths below the surface are** setting.
+- `import_tag_data()` finds the column names below lines of text at the top of a file (e.g. a tag's serial number and settings), which were read as data before. New `skip` sets the number of lines instead.
+
+## Daily statistics
+- New `surface_threshold` in `create_depth_stats()` sets the depth counted as near the surface (7.5 m by default, as before). In the app, it is in step 4.
+- New `read_gps()` reads and checks a GPS file. More than one position on a date is an error. Longitudes from 0 to 360 are converted to -180 to 180. Missing days are an error, unless `fill = TRUE` (`fill_gps` in `create_depth_stats()`, and a step 4 option in the app): gaps of up to 7 days are then filled along the great circle between the positions either side at constant speed, with a warning giving the average speed needed, and a further warning above 2 m/s.
+- Polar day and night: where the sun doesn't reach the chosen sunset or sunrise type, `create_depth_stats()` now treats the day as all day (the sun stays above that height) or all night (it stays below), with a warning, rather than stopping. Days without both day and night records have diel differences of 0, as days spent at the surface already did.
+
+## Cluster stability and comparing clusterings
+- New `compare_clusters()` matches the cluster numbers of one clustering to a reference by the highest total F1 score (found exactly with the Hungarian algorithm), and gives each cluster's F1 score, the accuracy and the adjusted Rand index. K-means results are matched by tag and date, so it can compare, e.g., clusters from records thinned with `thin_archive()` with those from the full records.
+- New `cluster_stability()` reruns k-means on many random subsets of the days, matches each run's clusters to the clusters of all the days, and reports each cluster's mean F1 score and Jaccard similarity (with Hennig's 2007 guide to stability), and each day's agreement. In the app, step 6 has a **Stability** tab.
+
+## Results
+- New `results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, coverage, position, depth statistics and principal component scores.
+- New `methods_text()` writes a methods paragraph from the settings saved by each step, with references. `create_depth_stats()`, `create_wavelet_stats()` and `import_tag_data()` now save their settings for it, and `k_clustering()` keeps its settings in the result (`$settings`).
+- In the app, step 7 has downloads of the results table and the methods text.
+
+## App
+- Long steps (import, wavelets, daily statistics, PCA, k-means, cluster stability and example-day plots) run in a separate R process, so the app can be used while they run. A panel shows the tag being processed and the time taken, with a **Stop** button that stops after the current tag, or at once. Each tag's log appears as it finishes. Needs the suggested 'callr' package; without it, steps run in the app as before.
+- Each step's settings are saved in `FishDiveR_settings.txt` in the project folder when changed, and restored when the project is opened.
+- Each step shows a hint of what to do next, from the outputs in the project.
+- New **Cluster colours** setting in step 6, used by every cluster plot: the colours FishDiveR has always used, or colour-blind friendly colours. `k_clustering()`, `plot_cluster_TDR()`, `plot_clusters()` and `cluster_stability()` have a new `palette` argument: `"default"`, `"colourblind"` (Okabe-Ito for up to 8 clusters, viridis for more) or a vector of colours.
+
+## Fewer dependencies
+- 'dplyr' and 'tidyr' are no longer needed: their few uses are now in base R. 'rgl' and 'geometry' are now optional, needed only for the 3D cluster plot and its polygons. Without them, `k_clustering()` skips the 3D plot with a message, and the app shows the days on the first two principal components instead. Together this cuts the packages installed with FishDiveR from 67 to 26.
+- `k_clustering()`'s `cluster_means` is now a data frame rather than a tibble.
+
 ## Records with gaps
 - New `regularise_archive()` puts a depth record on a regular time grid from local midnight, as the wavelet analysis needs. Duplicate times, times out of order and changes of sampling rate are resolved. Gaps of up to `max_fill_mins` (5 minutes by default, at most 6 hours) are filled by linear interpolation, with a warning. Longer gaps are filled only so that the wavelet can run, and marked in a `long_gap` column. Each day's coverage by real records is recorded, and days below `min_coverage` (70% by default) are left out of the statistics.
 - `import_tag_data()` now runs `regularise_archive()`, with new `max_fill_mins` and `min_coverage` arguments. Imported records have `filled` and `long_gap` columns, and keep the `sampling_report()` of the original records as an attribute. This replaces the warning about a non-constant sampling interval.

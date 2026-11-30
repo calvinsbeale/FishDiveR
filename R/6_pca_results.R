@@ -7,7 +7,6 @@
 #'
 #' @import ggplot2
 #' @importFrom stats reorder
-#' @importFrom tidyr gather
 #' @importFrom utils head
 #'
 #' @inheritParams pca_data
@@ -236,7 +235,7 @@ pca_results <- function(pc_data,
     rownames(loadings_df) <- seq(1:nrow(loadings_df))
 
     # Create long data frame for plotting
-    loadings_long <- tidyr::gather(loadings_df, Principal.Component, Loading, -Variable)
+    loadings_long <- stack_columns(loadings_df, "Variable", "Principal.Component", "Loading")
 
     # Create 'variable_type' column
     loadings_long$variable_type <- as.factor(gsub("^p[0-9]+_", "", loadings_df$Variable))
@@ -286,16 +285,8 @@ pca_results <- function(pc_data,
     # Create a new column for descriptive names
     loadings_long$DescriptiveName <- as.factor(gsub("p[0-9]+_", "", loadings_long$Variable))
 
-    # Recode using dplyr::recode
-    loadings_long$DescriptiveName <- dplyr::recode(loadings_long$DescriptiveName,
-      "Amplitude_mean" = "Mean Amplitude",
-      "Phase_mean" = "Mean Phase",
-      "Phase_variance" = "Variance of Phase",
-      "Power_mean" = "Mean Power",
-      "Amplitude_variance" = "Variance of Amplitude",
-      "Power_variance" = "Power Variance",
-      "Mean_sq_power" = "Mean Squared Power"
-    )
+    # Display names of the wavelet statistics
+    loadings_long$DescriptiveName <- wavelet_stat_names(loadings_long$DescriptiveName)
 
     # Copy descriptive names (these are a factor though)
     cleaned_colnames <- loadings_long$DescriptiveName
@@ -455,7 +446,6 @@ pca_results <- function(pc_data,
 #'
 #' @import ggplot2
 #' @importFrom stats reorder
-#' @importFrom tidyr gather
 #' @importFrom gridExtra arrangeGrob
 #'
 #' @inheritParams pca_data
@@ -570,7 +560,7 @@ pca_scores <- function(pc_results = results,
   rownames(loadings_df) <- seq(1:nrow(loadings_df))
 
   # Create long data frame for plotting
-  loadings_long <- tidyr::gather(loadings_df, Principal.Component, Loading, -Variable)
+  loadings_long <- stack_columns(loadings_df, "Variable", "Principal.Component", "Loading")
 
   # Specify the loading threshold
   load <- 0.5
@@ -676,16 +666,8 @@ pca_scores <- function(pc_results = results,
       # Create a new column for descriptive names
       loadings$DescriptiveName <- loadings$CleanVariable # Initialize with existing clean variable names
 
-      # Recode using dplyr::recode
-      loadings$DescriptiveName <- dplyr::recode(loadings$DescriptiveName,
-        "Amplitude_mean" = "Mean Amplitude",
-        "Phase_mean" = "Mean Phase",
-        "Phase_variance" = "Variance of Phase",
-        "Power_mean" = "Mean Power",
-        "Amplitude_variance" = "Variance of Amplitude",
-        "Power_variance" = "Power Variance",
-        "Mean_sq_power" = "Mean Squared Power"
-      )
+      # Display names of the wavelet statistics
+      loadings$DescriptiveName <- wavelet_stat_names(loadings$DescriptiveName)
 
       # Create plot title
       plot_title <- paste0("Principal Component ", c)

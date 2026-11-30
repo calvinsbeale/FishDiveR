@@ -107,10 +107,21 @@ test_that("GPS night times use the chosen sunrise and sunset types", {
   south <- file.path(tempdir(), "GPS_south.csv")
   writeLines(c("date,lat,lon", paste0(format(as.Date("2000-01-01") + 0:9), ",-60,0")), south)
   expect_no_error(create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south))
-  expect_error(
-    create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south, sunset_type = "astronomical"),
-    "No astronomical dusk or astronomical dawn at the GPS location for 10 day"
+  # Those days are all day, with no difference between day and night
+  expect_warning(
+    polar <- create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south, sunset_type = "astronomical"),
+    "on 10 day(s), so they are all day (10) or all night (0)",
+    fixed = TRUE
   )
+  diel_cols <- c("st_mean_diff", "st_sd_diff", "st_range_diff", "st_absVV_diff", "st_dscVV_diff", "st_ascVV_diff", "surf_prop_diff")
+  expect_true(all(unlist(polar[, diel_cols, with = FALSE]) == 0))
+  # Night starting at astronomical dusk but ending at sunrise: night is from
+  # midnight to sunrise
+  expect_warning(
+    mixed <- create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south, sunset_type = "astronomical", sunrise_type = "sunrise"),
+    "so night starts or ends at midnight"
+  )
+  expect_true(all(unlist(mixed[, "st_mean_diff", with = FALSE]) != 0))
   unlink(c(folder, south), recursive = TRUE)
 })
 

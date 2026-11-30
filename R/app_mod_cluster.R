@@ -18,16 +18,13 @@ update_source_input <- function(session, id, sources, current) {
 
 #' Cluster colours, as used by k_clustering() and the cluster plots
 #' @noRd
-cluster_colours <- function(k) {
-  colours <- c(
-    "#E41A1C", "#377EB8", "#FF7F00", "#984EA3", "#4DAF4A", "#00CED1", "#A65628", "#F781BF",
-    "#999999", "#344111", "#8A2BE2", "#FF69B4", "#CD5C5C", "#7FFF00", "#D2691E"
-  )
-  if (k > length(colours)) {
-    colours <- c(colours, grDevices::hcl.colors(k, "Set3")[(length(colours) + 1):k])
-  }
-  colours[seq_len(k)]
+cluster_colours <- function(k, palette = "default") {
+  unname(cluster_palette(k, palette))
 }
+
+#' Whether the 3D cluster view can be shown: it needs the optional 'rgl' package
+#' @noRd
+has_rgl <- function() requireNamespace("rgl", quietly = TRUE)
 
 #' Days per cluster for each tag, as a wide table
 #' @noRd
@@ -93,7 +90,21 @@ mod_cluster_ui <- function(id) {
           value = 50, min = 1, step = 1
         )
       ),
-      shiny::checkboxInput(ns("polygon"), "Shade each cluster in the 3D view", value = TRUE),
+      if (has_rgl() && requireNamespace("geometry", quietly = TRUE)) {
+        shiny::checkboxInput(ns("polygon"), "Shade each cluster in the 3D view", value = TRUE)
+      },
+      shiny::selectInput(
+        ns("palette"),
+        shiny::tagList(
+          "Cluster colours ",
+          help_tip(paste(
+            "Colour-blind friendly uses the Okabe-Ito colours, which people with the common types of colour",
+            "blindness can tell apart, for up to 8 clusters, and the viridis colours for more. Used in every plot of",
+            "the clusters, here and in step 7."
+          ))
+        ),
+        choices = c("FishDiveR colours" = "default", "Colour-blind friendly" = "colourblind")
+      ),
       shiny::div(shiny::actionButton(ns("run_kmeans"), "Run k-means", class = "btn-primary")),
       shiny::h6("Log", class = "mt-3"),
       shiny::verbatimTextOutput(ns("log"))
@@ -104,7 +115,18 @@ mod_cluster_ui <- function(id) {
         "3D view",
         shiny::uiOutput(ns("scene_note")),
         # Fixed height, so the widget doesn't stretch to fill the card
-        shiny::div(style = "height: 500px;", rgl::rglwidgetOutput(ns("cluster_3d"), width = "100%", height = "500px")),
+        if (has_rgl()) {
+          shiny::div(style = "height: 500px;", rgl::rglwidgetOutput(ns("cluster_3d"), width = "100%", height = "500px"))
+        } else {
+          shiny::tagList(
+            shiny::p(
+              class = "text-muted small",
+              "Install the 'rgl' package for a 3D view you can rotate: install.packages(\"rgl\"). ",
+              "Until then, the days are shown on the first two principal components."
+            ),
+            shiny::plotOutput(ns("cluster_2d"), height = "500px")
+          )
+        },
         shiny::uiOutput(ns("cluster_legend"))
       ),
       bslib::nav_panel(
@@ -116,6 +138,32 @@ mod_cluster_ui <- function(id) {
         "Days per cluster",
         shiny::uiOutput(ns("days_note")),
         DT::DTOutput(ns("days_table"), fill = FALSE)
+      ),
+      bslib::nav_panel(
+        "Stability",
+        shiny::p(
+          class = "small",
+          "Runs k-means again on random subsets of the days and matches each run's clusters to those found",
+          "(by the highest total F1 score), to see how often each cluster is found again."
+        ),
+        bslib::layout_column_wrap(
+          width = "160px",
+          fill = FALSE,
+          shiny::numericInput(
+            ns("n_resamples"),
+            shiny::tagList("Resamples ", help_tip("How many random subsets to cluster. 100 or more gives steady results.")),
+            value = 100, min = 10, step = 10
+          ),
+          shiny::numericInput(
+            ns("fraction"),
+            shiny::tagList("Days in each (%) ", help_tip("The percentage of the days in each subset, chosen at random.")),
+            value = 80, min = 10, max = 95, step = 5
+          )
+        ),
+        shiny::div(shiny::actionButton(ns("run_stability"), "Check stability", class = "btn-primary")),
+        shiny::uiOutput(ns("stability_note")),
+        DT::DTOutput(ns("stability_table"), fill = FALSE),
+        shiny::plotOutput(ns("stability_plot"), height = "350px")
       )
     )
   )
@@ -126,6 +174,7 @@ mod_cluster_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     cluster_log <- shiny::reactiveVal(character())
     k_plot <- shiny::reactiveVal(NULL)
+    # The 3D view (an rgl widget), "2d" for the 2D view, or NULL before k-means
     scene <- shiny::reactiveVal(NULL)
 
     sources <- shiny::reactive({
@@ -172,28 +221,47 @@ mod_cluster_server <- function(id, state) {
       if (length(log) == 0) "No clustering run yet this session." else paste(log, collapse = "\n")
     })
 
-    set_seed <- function() {
-      if (isTRUE(input$seed >= 0)) set.seed(round(input$seed))
+    # The random seed, or NULL for none. Set in each job, as it may run in
+    # another R process
+    seed <- function() {
+      if (isTRUE(input$seed >= 0)) round(input$seed) else NULL
+    }
+
+    # The result of a job of one unit, or a failure if it was stopped
+    only_result <- function(results) {
+      if (length(results) == 1) results[[1]] else list(ok = FALSE, log = character())
     }
 
     ## 1. Elbow and silhouette plots
     shiny::observeEvent(input$plot_k, {
+      if (job_running(state)) return()
       data <- kmeans_data()
       if (!isTRUE(input$max_k >= 2)) {
         shiny::showNotification("Enter a largest number of clusters of 2 or more.", type = "error")
         return()
       }
-      res <- shiny::withProgress(message = "Trying numbers of clusters", value = 0.5, run_logged({
-        set_seed()
-        select_k(
+      unit <- job_unit(
+        "Elbow and silhouette plots",
+        function(seed, ...) {
+          if (!is.null(seed)) set.seed(seed)
+          select_k(...)
+        },
+        args = list(
+          seed = seed(),
           data, standardise = isTRUE(input$standardise), Max.k = round(input$max_k),
           v_line = if (isTRUE(input$k >= 1)) round(input$k) else NULL,
           calc_gap = isTRUE(input$calc_gap), plot_gap = isTRUE(input$calc_gap),
           output = TRUE, output_folder = state$project, verbose = TRUE
         )
-      }))
-      cluster_log(c(paste0("== Choosing k: ", if (res$ok) "done" else "FAILED"), res$log))
-      if (res$ok) k_plot(res$value)
+      )
+      start_job(
+        state, "Trying numbers of clusters", list(unit),
+        on_done = function(results, status, note) {
+          res <- only_result(results)
+          cluster_log(c(paste0("== Choosing k: ", if (res$ok) "done" else "FAILED"), res$log, note))
+          if (res$ok) k_plot(res$value)
+        }
+      )
     })
 
     output$k_plot <- shiny::renderPlot(
@@ -206,38 +274,140 @@ mod_cluster_server <- function(id, state) {
 
     ## 2. K-means
     shiny::observeEvent(input$run_kmeans, {
+      if (job_running(state)) return()
       data <- kmeans_data()
       k <- round(input$k)
       if (!isTRUE(k >= 2 && k < nrow(data))) {
         shiny::showNotification(paste0("Choose between 2 and ", nrow(data) - 1, " clusters."), type = "error")
         return()
       }
-      has_3d <- all(c("PC1", "PC2", "PC3") %in% names(data))
-
-      res <- shiny::withProgress(message = "Clustering days", value = 0.5, run_logged({
-        set_seed()
-        # Draw the 3D plot off screen, then show it in the app
-        rgl::open3d(useNULL = TRUE)
-        tryCatch(
-          {
-            k_clustering(
-              data, standardise = isTRUE(input$standardise), k = k, nstart = round(input$nstart),
-              polygon = isTRUE(input$polygon), output = TRUE, output_folder = state$project, verbose = TRUE
-            )
-            # Replace rgl's legend, drawn as a large background image, with
-            # one under the 3D view
-            if (has_3d) {
-              rgl::bg3d(color = "white")
-              rgl::scene3d()
-            }
-          },
-          finally = rgl::close3d()
+      unit <- job_unit(
+        paste("k =", k),
+        function(seed, data, ...) {
+          if (!is.null(seed)) set.seed(seed)
+          if (!has_rgl()) {
+            k_clustering(data, ...)
+            return(if (all(c("PC1", "PC2") %in% names(data))) "2d" else NULL)
+          }
+          # Draw the 3D plot off screen, then show it in the app
+          rgl::open3d(useNULL = TRUE)
+          tryCatch(
+            {
+              k_clustering(data, ...)
+              # Replace rgl's legend, drawn as a large background image, with
+              # one under the 3D view. Make the widget here: it holds any
+              # images itself, while a scene refers to files in this R
+              # process's temporary folder, deleted once a job ends
+              if (all(c("PC1", "PC2", "PC3") %in% names(data))) {
+                rgl::bg3d(color = "white")
+                rgl::rglwidget(rgl::scene3d())
+              }
+            },
+            finally = rgl::close3d()
+          )
+        },
+        args = list(
+          seed = seed(), data = data,
+          standardise = isTRUE(input$standardise), k = k, nstart = round(input$nstart),
+          polygon = isTRUE(input$polygon), output = TRUE, output_folder = state$project, verbose = TRUE,
+          palette = state$palette
         )
-      }))
-      cluster_log(c(paste0("== K-means with k = ", k, ": ", if (res$ok) "done" else "FAILED"), res$log))
-      if (res$ok) scene(res$value)
-      state$refresh <- state$refresh + 1
+      )
+      start_job(
+        state, "Clustering days", list(unit),
+        on_done = function(results, status, note) {
+          res <- only_result(results)
+          cluster_log(c(paste0("== K-means with k = ", k, ": ", if (res$ok) "done" else "FAILED"), res$log, note))
+          if (res$ok) scene(res$value)
+          state$refresh <- state$refresh + 1
+        }
+      )
     })
+
+    ## Colours, shared with the results step
+    shiny::observe({
+      if (!is.null(input$palette)) state$palette <- input$palette
+    })
+
+    ## 3. Stability of the clusters
+    saved_stability <- shiny::reactive({
+      km <- saved_kmeans()
+      shiny::req(km)
+      file <- file.path(input$source, "5_k-means", paste0("cluster_stability_k=", length(unique(km$cluster)), ".rds"))
+      if (file.exists(file)) readRDS(file) else NULL
+    })
+
+    shiny::observeEvent(input$run_stability, {
+      if (job_running(state)) return()
+      km <- saved_kmeans()
+      data <- kmeans_data()
+      if (is.null(km) || length(km$cluster) != nrow(data)) {
+        shiny::showNotification("Run k-means on these PCA results first.", type = "error")
+        return()
+      }
+      if (!isTRUE(input$n_resamples >= 1) || !isTRUE(input$fraction > 0 && input$fraction < 100)) {
+        shiny::showNotification("Enter 1 or more resamples, and between 1 and 99% of the days.", type = "error")
+        return()
+      }
+      standardise <- if (is.null(km$settings)) isTRUE(input$standardise) else isTRUE(km$settings$standardise)
+      nstart <- if (is.null(km$settings)) round(input$nstart) else km$settings$nstart
+      unit <- job_unit(
+        paste(round(input$n_resamples), "resamples"),
+        function(seed, ...) {
+          if (!is.null(seed)) set.seed(seed)
+          cluster_stability(...)
+          invisible(NULL)
+        },
+        args = list(
+          seed = seed(),
+          data, k = length(unique(km$cluster)), kmeans_result = km, standardise = standardise, nstart = nstart,
+          n_resamples = round(input$n_resamples), fraction = input$fraction / 100,
+          output = TRUE, output_folder = state$project, palette = state$palette, verbose = TRUE
+        )
+      )
+      start_job(
+        state, "Checking cluster stability", list(unit),
+        on_done = function(results, status, note) {
+          res <- only_result(results)
+          cluster_log(c(paste0("== Cluster stability: ", if (res$ok) "done" else "FAILED"), res$log, note))
+          state$refresh <- state$refresh + 1
+        }
+      )
+    })
+
+    output$stability_note <- shiny::renderUI({
+      st <- if (is.null(saved_kmeans())) NULL else saved_stability()
+      if (is.null(st)) {
+        return(shiny::p(class = "text-muted mt-2", "Run k-means, then check the stability of its clusters."))
+      }
+      shiny::p(
+        class = "small mt-2",
+        paste0(
+          "Over ", st$settings$n_resamples, " resamples of ", round(100 * st$settings$fraction), "% of the days: mean accuracy ",
+          round(st$overall[["accuracy"]], 2), ", adjusted Rand index ", round(st$overall[["adjusted_rand"]], 2), ". ",
+          "Mean Jaccard similarity (Hennig 2007): below 0.5 the cluster has dissolved; 0.6 to 0.75 a pattern with uncertain days; ",
+          "above 0.75 stable; above 0.85 highly stable."
+        )
+      )
+    })
+
+    output$stability_table <- DT::renderDT({
+      st <- saved_stability()
+      shiny::req(st)
+      tab <- st$clusters
+      tab[c("f1_mean", "f1_sd", "jaccard_mean", "jaccard_sd")] <- lapply(tab[c("f1_mean", "f1_sd", "jaccard_mean", "jaccard_sd")], round, 3)
+      names(tab) <- c("Cluster", "Days", "F1 (mean)", "F1 (SD)", "Jaccard (mean)", "Jaccard (SD)", "Stability")
+      DT::datatable(tab, rownames = FALSE, selection = "none", options = list(dom = "t", pageLength = 100))
+    })
+
+    output$stability_plot <- shiny::renderPlot(
+      {
+        st <- saved_stability()
+        shiny::req(st)
+        plot_stability(st, state$palette)
+      },
+      res = 96
+    )
 
     ## Results
     output$scene_note <- shiny::renderUI({
@@ -246,10 +416,29 @@ mod_cluster_server <- function(id, state) {
       }
     })
 
-    output$cluster_3d <- rgl::renderRglwidget({
-      shiny::req(scene())
-      rgl::rglwidget(scene())
-    })
+    if (has_rgl()) {
+      output$cluster_3d <- rgl::renderRglwidget({
+        shiny::req(scene(), !identical(scene(), "2d"))
+        scene()
+      })
+    }
+
+    # Without rgl: the days on the first two principal components
+    output$cluster_2d <- shiny::renderPlot(
+      {
+        shiny::req(scene())
+        km <- saved_kmeans()
+        data <- kmeans_data()
+        shiny::req(km, all(c("PC1", "PC2") %in% names(data)), length(km$cluster) == nrow(data))
+        k <- length(unique(km$cluster))
+        plot_data <- data.frame(PC1 = data$PC1, PC2 = data$PC2, cluster = factor(km$cluster, levels = seq_len(k)))
+        ggplot2::ggplot(plot_data, ggplot2::aes(PC1, PC2, colour = cluster)) +
+          ggplot2::geom_point(size = 2, alpha = 0.8) +
+          ggplot2::scale_colour_manual(values = cluster_colours(k, state$palette), guide = "none") +
+          ggplot2::theme_bw()
+      },
+      res = 96
+    )
 
     output$cluster_legend <- shiny::renderUI({
       shiny::req(scene())
@@ -260,7 +449,7 @@ mod_cluster_server <- function(id, state) {
         class = "d-flex flex-wrap gap-3 justify-content-center small",
         lapply(seq_len(k), function(i) {
           shiny::span(
-            shiny::span(style = paste0("display:inline-block;width:12px;height:12px;margin-right:4px;background:", cluster_colours(k)[i], ";")),
+            shiny::span(style = paste0("display:inline-block;width:12px;height:12px;margin-right:4px;background:", cluster_colours(k, state$palette)[i], ";")),
             paste("Cluster", i)
           )
         })

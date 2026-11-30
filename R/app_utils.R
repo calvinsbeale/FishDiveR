@@ -530,10 +530,11 @@ gap_summary_lines <- function(summary) {
 
 #' Gap settings that differ from those a tag was imported with
 #'
-#' @param max_fill_mins,min_coverage The settings to import with now.
+#' @param max_fill_mins,min_coverage,day_start,solar,depth_sign The settings to
+#'   import with now (solar: TRUE for local solar time).
 #' @returns Descriptions of the changed settings, or character(0).
 #' @noRd
-changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_coverage) {
+changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_coverage, day_start = 0, solar = FALSE, depth_sign = "auto") {
   settings_file <- file.path(project_folder, tag_ID, "import_settings.rds")
   if (!file.exists(file.path(project_folder, tag_ID, "archive_days.rds")) || !file.exists(settings_file)) {
     return(character())
@@ -546,6 +547,12 @@ changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_cove
   changed <- character()
   if (!isTRUE(all.equal(as.numeric(used$max_fill_mins), as.numeric(max_fill_mins)))) changed <- c(changed, "gap fill limit")
   if (!isTRUE(all.equal(as.numeric(used$min_coverage), as.numeric(min_coverage)))) changed <- c(changed, "day coverage")
+  used_start <- if (is.null(used$day_start)) 0 else used$day_start
+  if (!isTRUE(all.equal(as.numeric(used_start), as.numeric(day_start)))) changed <- c(changed, "day start")
+  if (!is.null(used$solar_longitude) != isTRUE(solar)) changed <- c(changed, "time of day")
+  if (depth_sign != "auto" && !is.null(used$depth_check) && !identical(used$depth_check$sign, depth_sign)) {
+    changed <- c(changed, "depth sign")
+  }
   changed
 }
 

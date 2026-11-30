@@ -23,8 +23,10 @@
 #'   "18:30:00"
 #' @param diel Include diel statistics when TRUE
 #' @param GPS Either FALSE or the location of the GPS file containing columns
-#'   'date', 'lat' (latitude) and 'lon' (longitude) if one exists. The format
-#'   of the dates is detected, e.g. 2000-01-31, 31/01/2000 or 01/31/2000.
+#'   'date', 'lat' (latitude) and 'lon' (longitude) if one exists, with one
+#'   position per day. The format of the dates is detected, e.g. 2000-01-31,
+#'   31/01/2000 or 01/31/2000, and longitudes may be from -180 to 180 or 0 to
+#'   360. See [read_gps()].
 #' @param sunset_type With a GPS file, when night starts: 'sunset' (the sun
 #'   sets below the horizon), 'civil' (the end of civil twilight, with the sun
 #'   6 degrees below the horizon), 'nautical' (12 degrees) or 'astronomical'
@@ -35,6 +37,25 @@
 #'   sun 6 degrees below the horizon), 'nautical' (12 degrees) or
 #'   'astronomical' (18 degrees). The same as `sunset_type` by default.
 #'   ('sunrise' and 'sunset' are the same for either argument.)
+#' @param fill_gps Logical. With a GPS file, fill gaps of up to 7 days without
+#'   a position along a straight line between the positions either side, at
+#'   the same speed throughout. Defaults to FALSE, which stops with an error
+#'   listing the missing days. See [read_gps()].
+#' @param surface_threshold Depth in metres above which a record counts as
+#'   near the surface, for the proportion of time near the surface (and its
+#'   diel difference). Defaults to 7.5, which suits large fish; shallower
+#'   divers such as seabirds or turtles may need a smaller value.
+#'
+#' @details
+#' With a GPS file, each record is day or night from the sun's position on
+#' its calendar date. Near the poles the sun may not set, or not get far
+#' enough below the horizon for the chosen type of twilight: such days are all
+#' day where the sun stays above that height, and all night where it stays
+#' below, with a warning. A day without both day and night records (or spent
+#' at the surface) has diel differences of 0, as there is nothing to compare.
+#'
+#' Days are those of the archive (see the \code{day_start} and
+#' \code{solar_longitude} options of [import_tag_data()]), e.g. noon to noon.
 #'
 #' @returns A set of statistics calculated daily for the depth data. If diel
 #'   is 'TRUE', additional diel statistics will be returned. An attribute
@@ -73,6 +94,8 @@ create_depth_stats <- function(archive,
                                GPS = FALSE,
                                sunset_type = "sunset",
                                sunrise_type = sunset_type,
+                               fill_gps = FALSE,
+                               surface_threshold = 7.5,
                                output = FALSE,
                                output_folder = NULL,
                                verbose = FALSE) {
@@ -101,11 +124,18 @@ create_depth_stats <- function(archive,
     stop("sunrise_type must be one of 'sunrise', 'civil', 'nautical' or 'astronomical'.")
   }
   # Test for GPS
-  if (GPS != FALSE && !(is.character(GPS) && file.exists(GPS))) {
+  use_gps <- !is.null(GPS) && !isFALSE(GPS)
+  if (use_gps && !(is.data.frame(GPS) || (is.character(GPS) && length(GPS) == 1 && file.exists(GPS)))) {
     stop("GPS must be either FALSE or a valid file path to a CSV file.")
   }
-  # Additional check for diel == TRUE and GPS == FALSE
-  if (diel == TRUE && GPS == FALSE && (is.null(sunrise_time) || is.null(sunset_time))) {
+  if (!is.logical(fill_gps) || length(fill_gps) != 1 || is.na(fill_gps)) {
+    stop("fill_gps must be TRUE or FALSE.")
+  }
+  if (!is.numeric(surface_threshold) || length(surface_threshold) != 1 || is.na(surface_threshold) || surface_threshold < 0) {
+    stop("surface_threshold must be a depth in metres, 0 or more.")
+  }
+  # Additional check for diel == TRUE and no GPS
+  if (diel == TRUE && !use_gps && (is.null(sunrise_time) || is.null(sunset_time))) {
     stop("Please input either a GPS file or both sunrise_time and sunset_time.")
   }
   if (isTRUE(output) && is.null(output_folder)) {
@@ -150,7 +180,7 @@ create_depth_stats <- function(archive,
     use <- rep(TRUE, nrow(a))
     if ("long_gap" %in% names(a)) use <- !a$long_gap
     days <- kept_days(original)
-    if (!is.null(days)) use <- use & a$date_tz_adjusted %in% days
+    if (!is.null(days)) use <- use & a$date_only %in% days
     use
   }
   stats_archive <- archive[analysed(archive)]
@@ -167,16 +197,13 @@ create_depth_stats <- function(archive,
     max.asc_vv = min(VV_ms, na.rm = TRUE) * -1, # This makes ascent VV positive for ease of comparison of variables.
     skewness_depth = skewness(depth),
     kurtosis_depth = kurtosis(depth)
-  ), by = list(date_tz_adjusted)]
+  ), by = list(date_only)]
 
-  # Rename the date column
-  names(depthStats)[names(depthStats) == "date_tz_adjusted"] <- "date_only"
-
-  # Define surface depth threshold
-  surface_depth_threshold <- 7.5
+  # Depth above which records are near the surface
+  surface_depth_threshold <- surface_threshold
 
   # Calculate proportion of time spent near the surface for each day
-  surface_proportion <- aggregate(depth ~ date_tz_adjusted, data = stats_archive, function(x) mean(x < surface_depth_threshold))
+  surface_proportion <- aggregate(depth ~ date_only, data = stats_archive, function(x) mean(x < surface_depth_threshold))
 
   # Rename the column
   names(surface_proportion)[names(surface_proportion) == "depth"] <- "surface_proportion"
@@ -242,7 +269,7 @@ create_depth_stats <- function(archive,
   # Calculate diel statistics if diel == TRUE
   if (diel) {
     # Check if using GPS co-ordinates for sunrise and sunset
-    if (GPS != FALSE) {
+    if (use_gps) {
       if (is.null(sunset_type) || is.null(sunrise_type)) {
         stop(
           "With a GPS file, choose sunrise_type and sunset_type: ",
@@ -266,63 +293,10 @@ create_depth_stats <- function(archive,
         )
       }
 
-      # Define possible names for date, latitude, and longitude
-      possible_columns <- list(
-        date = c("date", "Date", "DATE"),
-        lat = c("lat", "Lat", "LAT", "latitude", "Latitude", "LATITUDE"),
-        lon = c("lon", "Lon", "LON", "longitude", "Longitude", "LONGITUDE")
-      )
-
-      # Read in the GPS file (without specifying columns yet, we'll handle this dynamically)
-      gps <- data.table::fread(file.path(GPS))
-
-      # Function to find the first matching column from possible names
-      find_column <- function(possible_names, data) {
-        match <- which(tolower(names(data)) %in% tolower(possible_names))
-        if (length(match) > 0) {
-          return(names(data)[match[1]]) # Return the first match found
-        } else {
-          return(NULL)
-        }
-      }
-
-      # Find actual columns for date, lat, and lon
-      date_col <- find_column(possible_columns$date, gps)
-      lat_col <- find_column(possible_columns$lat, gps)
-      lon_col <- find_column(possible_columns$lon, gps)
-
-      # Check if all required columns were found
-      if (is.null(date_col) || is.null(lat_col) || is.null(lon_col)) {
-        stop("If GPS is enabled, 'date', 'lat', and 'lon' (or their variations) must exist in the data frame 'gps'.")
-      }
-
-      # Select only the relevant columns
-      gps <- gps[, list(get(date_col), get(lat_col), get(lon_col))]
-
-      # Rename the columns to standard names for further use
-      data.table::setnames(gps, c("V1", "V2", "V3"), c("date", "lat", "lon"))
-
-      # Convert to data frame
-      gps <- as.data.frame(gps)
-
-      # Check for NA's in 'gps' file
-      if (any(is.na(gps))) {
-        stop("NA's in GPS data. Please fix.")
-      }
-
-      # Read the GPS dates as Dates, detecting their format (see
-      # detect_date_format()), unless fread() already read them as dates
-      if (inherits(gps$date, c("Date", "IDate", "POSIXct"))) {
-        gps$date <- as.Date(gps$date)
-      } else {
-        detected <- detect_date_format(gps$date, type = "date", what = "date column of the GPS file")
-        if (verbose) message("GPS dates read as ", detected$label, ", e.g. '", detected$example, "'")
-        dates <- as.Date(parse_date_times(gps$date, detected$format))
-        if (anyNA(dates)) {
-          stop("Could not read every date in the GPS file, e.g. '", gps$date[which(is.na(dates))[1]], "'.")
-        }
-        gps$date <- dates
-      }
+      # Read the daily positions, checking there is one per day and filling
+      # short gaps if asked (see read_gps())
+      gps <- read_gps(GPS, fill = fill_gps, verbose = verbose)
+      gps <- gps[, c("date", "lat", "lon")]
 
       # Add a day before the first date and after the last date
       first_date <- min(gps$date) - 1
@@ -330,39 +304,64 @@ create_depth_stats <- function(archive,
       extra_dates <- data.frame(date = c(first_date, last_date), lat = c(gps$lat[1], gps$lat[nrow(gps)]), lon = c(gps$lon[1], gps$lon[nrow(gps)]))
       gps <- rbind(extra_dates[1, ], gps, extra_dates[2, ])
 
+      # Every calendar date of the records needs a position
+      no_gps <- setdiff(unique(archive$date_tz_adjusted), gps$date)
+      if (length(no_gps) > 0) {
+        no_gps <- sort(as.Date(no_gps, origin = "1970-01-01"))
+        stop(
+          "No GPS position for ", length(no_gps), " day(s) of the depth record, e.g. ", format(no_gps[1]),
+          ". The GPS file runs from ", format(first_date + 1), " to ", format(last_date - 1), "."
+        )
+      }
+
       sun <- sunlight_times(gps$date, gps$lat, gps$lon, tz = time_zone, events = unique(c(morning, evening)))
       sun <- data.frame(date = sun$date, sunrise = sun[[morning]], sunset = sun[[evening]])
 
       # Near the poles the sun may not set, or not get far enough below the
-      # horizon for twilight to end, so there is no time for that day
-      # (The first and last rows are the added days)
-      no_time <- is.na(sun$sunrise) | is.na(sun$sunset)
-      bad <- which(no_time[-c(1, nrow(sun))]) + 1
-      if (length(bad) > 0) {
-        stop(
-          "No ", sun_type_label(sunset_type, "sunset"), " or ", sun_type_label(sunrise_type, "sunrise"),
-          " at the GPS location for ", length(bad), " day(s), e.g. ", format(sun$date[bad[1]]),
-          ". At high latitudes the sun may not set, or not get that far below the horizon. ",
-          "Choose a type nearer the horizon, or fixed times."
+      # horizon for night to start or end. Those days are all day (the sun
+      # stays above that height) or all night (it stays below). An event just
+      # past midnight is also missing for its date: the day then runs to (or
+      # from) midnight.
+      start_of_date <- as.POSIXct(day_start_times(sun$date, time_zone), origin = "1970-01-01", tz = time_zone)
+      end_of_date <- as.POSIXct(day_start_times(sun$date + 1, time_zone), origin = "1970-01-01", tz = time_zone)
+      no_rise <- is.na(sun$sunrise)
+      no_set <- is.na(sun$sunset)
+      rise_side <- sun_side(sun$date[no_rise], gps$lat[no_rise], gps$lon[no_rise], morning)
+      set_side <- sun_side(sun$date[no_set], gps$lat[no_set], gps$lon[no_set], evening)
+      sun$sunrise[no_rise] <- as.POSIXct(ifelse(rise_side < 0, end_of_date[no_rise], start_of_date[no_rise]), origin = "1970-01-01", tz = time_zone)
+      sun$sunset[no_set] <- as.POSIXct(ifelse(set_side < 0, start_of_date[no_set], end_of_date[no_set]), origin = "1970-01-01", tz = time_zone)
+      # Report the days of the record without a sunrise or sunset of the types
+      # chosen: all day, all night, or (with different types for the start
+      # and end of night) night only from or to midnight
+      missing_event <- (no_rise | no_set) & sun$date %in% archive$date_tz_adjusted
+      all_day <- missing_event & sun$sunrise <= start_of_date & sun$sunset >= end_of_date
+      all_night <- missing_event & sun$sunset <= sun$sunrise
+      part <- missing_event & !all_day & !all_night
+      events <- paste(sun_type_label(sunset_type, "sunset"), "or", sun_type_label(sunrise_type, "sunrise"))
+      if (any(all_day | all_night)) {
+        first <- which(all_day | all_night)[1]
+        warning(
+          "The sun doesn't reach ", events, " at the GPS position on ", sum(all_day | all_night),
+          " day(s), so they are all day (", sum(all_day), ") or all night (", sum(all_night), "), e.g. ",
+          format(sun$date[first]), " (", if (all_day[first]) "day" else "night", "). ",
+          "Days without both day and night have diel differences of 0.",
+          call. = FALSE
         )
       }
-      sun <- sun[!no_time, , drop = FALSE]
-
-      # Create
-      sun$sunrise_date <- as.Date(sun$sunrise, tz = time_zone)
-      sun$sunset_date <- as.Date(sun$sunset, tz = time_zone)
-
-      # Merge sunrise and sunset times into the archive data frame
-      archive <- merge(archive, sun[, c("sunrise_date", "sunrise")], by.x = "date_tz_adjusted", by.y = "sunrise_date", all.x = TRUE)
-      archive <- merge(archive, sun[, c("sunset_date", "sunset")], by.x = "date_tz_adjusted", by.y = "sunset_date", all.x = TRUE)
-
-      if (any(is.na(archive$sunrise))) {
-        stop("NA's in diel data. Please check GPS dates match tag dates.")
+      if (any(part)) {
+        warning(
+          "The sun doesn't reach ", events, " at the GPS position on ", sum(part), " day(s), e.g. ",
+          format(sun$date[which(part)[1]]), ", so night starts or ends at midnight on those days.",
+          call. = FALSE
+        )
       }
 
-      # Reorder columns to match [, c("date", "depth", "date_only", "VV_ms", "sunrise", "sunset", "date_tz_adjusted")]
+      # Sunrise and sunset of each record's calendar date
+      at <- match(archive$date_tz_adjusted, sun$date)
+      archive$sunrise <- sun$sunrise[at]
+      archive$sunset <- sun$sunset[at]
       archive <- as.data.frame(archive)
-      archive <- archive[, c(2:ncol(archive), 1)]
+      archive <- archive[, c(setdiff(names(archive), "date_tz_adjusted"), "date_tz_adjusted")]
 
       # Convert to data.table for efficiency
       data.table::setDT(archive)
@@ -413,24 +412,28 @@ create_depth_stats <- function(archive,
 
     # Create the lists of metrics, from the records analysed, one row per day
     stats_archive <- archive[analysed(archive)]
-    days <- unique(stats_archive$date_tz_adjusted)
+    diel_names <- c("st_mean_diff", "st_sd_diff", "st_range_diff", "st_absVV_diff", "st_dscVV_diff", "st_ascVV_diff", "surf_prop_diff")
+    days <- unique(stats_archive$date_only)
     diel_metrics <- lapply(seq_along(days), function(d) {
       # Subset one day of depth data
-      daily_subset <- stats_archive[stats_archive$date_tz_adjusted == days[d], ]
+      daily_subset <- stats_archive[stats_archive$date_only == days[d], ]
 
       # Calculate maximum depth on that day
       daily_max_depth <- max(daily_subset$depth)
 
-      # Calculate the daily metrics using 'calculate_metrics' function
-      metrics_result <- as.data.frame(calculate_metrics(
-        daily_subset = daily_subset,
-        daily_max_depth = daily_max_depth,
-        surface_depth_threshold = surface_depth_threshold
-      ))
-
-      # A day spent at the surface has no difference between day and night.
-      # (Its standardised differences would divide by a maximum depth of 0.)
-      if (daily_max_depth == 0) metrics_result[] <- 0
+      # A day spent at the surface has no difference between day and night
+      # (its standardised differences would divide by a maximum depth of 0),
+      # nor has a day that is all day or all night, e.g. near the poles
+      if (daily_max_depth == 0 || all(daily_subset$daytime == 1) || all(daily_subset$daytime == 0)) {
+        metrics_result <- as.data.frame(as.list(stats::setNames(rep(0, length(diel_names)), diel_names)))
+      } else {
+        # Calculate the daily metrics using 'calculate_metrics' function
+        metrics_result <- as.data.frame(calculate_metrics(
+          daily_subset = daily_subset,
+          daily_max_depth = daily_max_depth,
+          surface_depth_threshold = surface_depth_threshold
+        ))
+      }
 
       cbind(date_only = days[d], metrics_result)
     })
@@ -444,7 +447,24 @@ create_depth_stats <- function(archive,
     attr(depthStats, "diel") <- TRUE
   }
 
+  # The settings used, for the methods text (see methods_text())
+  settings <- list(
+    diel = diel,
+    diel_source = if (!diel) "none" else if (use_gps) "GPS" else "fixed",
+    sunset_type = if (diel && use_gps) sunset_type else NULL,
+    sunrise_type = if (diel && use_gps) sunrise_type else NULL,
+    sunrise_time = if (diel && !use_gps) sunrise_time else NULL,
+    sunset_time = if (diel && !use_gps) sunset_time else NULL,
+    fill_gps = fill_gps,
+    gps_days_filled = if (diel && use_gps) sum(attr(gps, "gaps")$days) else 0,
+    polar_days = if (diel && use_gps) c(day = sum(all_day), night = sum(all_night)) else c(day = 0, night = 0),
+    surface_threshold = surface_threshold
+  )
+  attr(depthStats, "settings") <- settings
+
   if (output) {
+    dir.create(file.path(output_folder, tag_ID, "3_Stats"), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(settings, file.path(output_folder, tag_ID, "3_Stats", "depth_stats_settings.rds"))
     # Create the directory if it doesn't exist
     dir.create(file.path(output_folder, tag_ID, "3_Stats"), recursive = TRUE, showWarnings = FALSE)
 

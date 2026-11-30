@@ -213,7 +213,7 @@ plot_time_at <- function(archive,
 
 #' Default plot_time_at() breaks: about 12 ranges of round values
 #'
-#' The ranges span the middle 99.8% of values (from 0 for depth), so a few
+#' The ranges span the middle 99.8\% of values (from 0 for depth), so a few
 #' extreme records don't widen them, with one wider range at each end to hold
 #' any records beyond.
 #' @noRd

@@ -23,7 +23,7 @@
 #'
 #'   Each day's coverage is the percentage of its grid times that have a real
 #'   record. Days with less than `min_coverage` are left out of the wavelet
-#'   and depth statistics. A day with a filled gap of 6 hours has 75%
+#'   and depth statistics. A day with a filled gap of 6 hours has 75\%
 #'   coverage.
 #'
 #' @param archive A depth record: a data frame with a POSIXct 'date' column, a
@@ -101,14 +101,17 @@ regularise_archive <- function(archive,
   report <- sampling_report(raw, interval_s = interval_s)
   if (is.null(interval_s)) interval_s <- report$interval_s
 
-  # Grid from local midnight on the first day to midnight after the last
-  # record, in step with the first record, so real records keep their times
-  first_midnight <- lubridate::floor_date(lubridate::with_tz(raw$date[1], time_zone), "day")
+  # Grid from the start of the first day (local midnight, unless the archive
+  # has another day definition: see import_tag_data()) to the start of the day
+  # after the last record, in step with the first record, so real records keep
+  # their times. Days with a clock change are 23 or 25 hours.
+  day_def <- get_day_definition(archive)
+  bounds <- day_bounds(raw$date[1], raw$date[nrow(raw)], time_zone, day_def)
+  midnights <- bounds$start
+  first_midnight <- midnights[1]
   phase <- as.numeric(difftime(raw$date[1], first_midnight, units = "secs")) %% interval_s
   start <- first_midnight + phase
-  end <- lubridate::ceiling_date(lubridate::with_tz(raw$date[nrow(raw)], time_zone), "day", change_on_boundary = TRUE)
-  # "DSTday" steps calendar days, which are 23 or 25 hours at clock changes
-  midnights <- seq(first_midnight, end, by = "DSTday")
+  end <- midnights[length(midnights)]
   n_grid <- ceiling(as.numeric(difftime(end, start, units = "secs")) / interval_s - 1e-9)
   grid <- seq_len(n_grid)
 
@@ -135,7 +138,7 @@ regularise_archive <- function(archive,
 
   dates <- start + (grid - 1) * interval_s
   day <- findInterval(as.numeric(dates), as.numeric(midnights))
-  day_dates <- as.Date(format(midnights, "%Y-%m-%d", tz = time_zone))
+  day_dates <- bounds$date
 
   out <- data.frame(date = dates, depth = depth)
   if ("temp" %in% names(raw)) {
@@ -230,6 +233,7 @@ regularise_archive <- function(archive,
   }
 
   attr(out, "time_zone") <- time_zone
+  attr(out, "day_definition") <- day_def
   attr(out, "interval_s") <- interval_s
   attr(out, "max_fill_mins") <- max_fill_mins
   attr(out, "min_coverage") <- min_coverage
@@ -241,7 +245,7 @@ regularise_archive <- function(archive,
 
 #' Attributes set by regularise_archive(), to carry them to a changed copy
 #' @noRd
-regular_attr_names <- c("interval_s", "max_fill_mins", "min_coverage", "day_coverage", "gaps", "sampling_report")
+regular_attr_names <- c("day_definition", "depth_check", "interval_s", "max_fill_mins", "min_coverage", "day_coverage", "gaps", "sampling_report")
 
 #' @noRd
 copy_regular_attrs <- function(to, from) {
@@ -270,6 +274,7 @@ add_gap_attrs <- function(wavelet, archive) {
   attr(wavelet, "day_coverage") <- attr(archive, "day_coverage")
   attr(wavelet, "min_coverage") <- attr(archive, "min_coverage")
   attr(wavelet, "time_zone") <- attr(archive, "time_zone")
+  attr(wavelet, "day_definition") <- attr(archive, "day_definition")
   wavelet
 }
 

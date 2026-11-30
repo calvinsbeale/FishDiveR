@@ -34,6 +34,11 @@ you can move between the app and R code at any point.
 
 The app needs the 'shiny', 'bslib' and 'DT' packages. Install them with
 \code{install.packages(c("shiny", "bslib", "DT"))}.
+
+With the 'callr' package installed, long steps run in a separate R process,
+so the app can be used while they run, and they can be stopped. Set
+\code{options(FishDiveR.background = FALSE)} before \code{run_app()} to run
+them in the app's own R process instead, e.g. to debug a step.
 }
 \examples{
 if (interactive()) {

@@ -18,6 +18,10 @@
 #'   clustering data. Output of 'k_clustering()' function.
 #' @param legend TRUE or FALSE. Whether or not to plot the figure legend.
 #'   Defaults to TRUE.
+#' @param palette Colours of the clusters: "default", the colours FishDiveR
+#'   has always used; "colourblind", the Okabe-Ito colours, which people with
+#'   colour blindness can tell apart, for up to 8 clusters, and the viridis
+#'   colours for more; or a vector of at least as many colours as clusters.
 #'
 #' @returns Returns the cluster TDR plot. Additionally prints to file the TDR
 #'   plot. Additionally outputs a facet plot of all tag_IDs.
@@ -64,7 +68,8 @@ plot_cluster_TDR <- function(tag_ID,
                              output = FALSE,
                              output_folder = NULL,
                              verbose = FALSE,
-                             minmax_bins = 0) {
+                             minmax_bins = 0,
+                             palette = "default") {
   # Check if tag_IDs is a character vector
   if (!is.character(tag_ID) || length(tag_ID) != 1) {
     stop("tag_ID must be a single character string.")
@@ -214,45 +219,8 @@ plot_cluster_TDR <- function(tag_ID,
   # Get number of clusters
   k <- length(unique(kmeans_result$cluster))
 
-  # Custom select colours
-  custom_palette <- c(
-    "1" = "#E41A1C", # Red
-    "2" = "#377EB8", # Blue
-    "3" = "#FF7F00", # Orange
-    "4" = "#984EA3", # Purple
-    "5" = "#4DAF4A", # Green
-    "6" = "#00CED1", # Dark Turquoise
-    "7" = "#A65628", # Brown
-    "8" = "#F781BF", # Pink
-    "9" = "#999999", # Grey
-    "10" = "#344111", # Dark green
-    "11" = "#8A2BE2", # Blue Violet
-    "12" = "#FF69B4", # Hot Pink
-    "13" = "#CD5C5C", # Indian Red
-    "14" = "#7FFF00", # Chartreuse
-    "15" = "#D2691E" # Chocolate
-  )
-
-  # Function to generate additional distinct colors
-  generate_additional_colors <- function(n, existing_colors) {
-    total_colors <- n
-    additional_colors <- grDevices::hcl.colors(total_colors, "Set3")
-    additional_colors <- additional_colors[(length(existing_colors) + 1):total_colors]
-    names(additional_colors) <- as.character((length(existing_colors) + 1):total_colors)
-    combined_palette <- c(existing_colors, additional_colors)
-    return(combined_palette)
-  }
-
-  # Generate a palette for k clusters
-  if (k > 15) {
-    additional <- k - 15
-    custom_palette <- generate_additional_colors(n = k, existing_colors = custom_palette)
-
-    # Ensure custom_palette has names
-    if (is.null(names(custom_palette))) {
-      names(custom_palette) <- as.character(1:length(custom_palette))
-    }
-  }
+  # Colours of the clusters
+  custom_palette <- cluster_palette(max(k, kmeans_result$cluster, na.rm = TRUE), palette)
 
   # Use the custom palette with scale_color_manual
   plot <- ggplot(data = quick_plot_data, aes(x = date, y = depth, colour = cluster, group = tag_ID)) +

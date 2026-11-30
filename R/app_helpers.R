@@ -17,6 +17,8 @@ app_css <- function() {
     }
     .fd-scroll { min-height: 0; overflow-y: auto; }
     .fd-wide-tip .tooltip-inner { max-width: min(360px, 90vw); text-align: left; }
+    #results-methods { white-space: pre-wrap; word-break: normal; }
+    .fd-job { position: fixed; left: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); z-index: 1050; }
   "))
 }
 

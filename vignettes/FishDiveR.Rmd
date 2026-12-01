@@ -275,7 +275,7 @@ include_saved_figure(file.path(project, "data", "6_Cluster-plots.K=4_shaded", "C
 
 ## Export the results
 
-`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references.
+`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app.
 
 ```{r export}
 results <- results_table(kmeans_result, kmeans_data, data_folder = project)

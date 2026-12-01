@@ -209,6 +209,8 @@ cluster_stability <- function(kmeans_data,
   f1 <- jaccard <- matrix(NA_real_, n_resamples, length(ref_levels), dimnames = list(NULL, ref_levels))
   runs <- data.frame(run = seq_len(n_resamples), accuracy = NA_real_, macro_f1 = NA_real_, adjusted_rand = NA_real_)
   times_sampled <- agreed <- numeric(n)
+  started <- Sys.time()
+  reported <- -Inf
   for (b in seq_len(n_resamples)) {
     rows <- sort(sample.int(n, size))
     km <- stats::kmeans(x[rows, , drop = FALSE], centers = k, nstart = nstart, iter.max = 50)
@@ -221,7 +223,18 @@ cluster_stability <- function(kmeans_data,
     counts <- table(factor(reference[rows], ref_levels), km$cluster)
     union_size <- outer(rowSums(counts), colSums(counts), `+`) - counts
     jaccard[b, ] <- apply(counts / union_size, 1, max)
-    if (verbose && b %% 10 == 0) message("Resample ", b, " of ", n_resamples)
+
+    if (verbose && b %% max(10, ceiling(n_resamples / 10)) == 0) message("Resample ", b, " of ", n_resamples)
+    # Progress in the app's job panel, twice a second at most
+    elapsed <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+    if (elapsed - reported >= 0.5) {
+      reported <- elapsed
+      left <- elapsed / b * (n_resamples - b)
+      job_detail(
+        paste0("Resample ", b, " of ", n_resamples, if (b >= 5 && left >= 5) paste0(", about ", format_duration(left), " left")),
+        fraction = b / n_resamples
+      )
+    }
   }
 
   mean_jaccard <- colMeans(jaccard, na.rm = TRUE)

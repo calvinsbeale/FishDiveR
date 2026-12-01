@@ -79,7 +79,9 @@ app_server <- function(project_folder = NULL) {
       refresh = 0,
       palette = "default",
       # The running job, if any (start_job())
-      job = NULL
+      job = NULL,
+      # Which step of Run all is running, if any (run_all_server())
+      run_all = NULL
     )
 
     if (!is.null(project_folder)) {
@@ -100,9 +102,10 @@ app_server <- function(project_folder = NULL) {
     })
 
     mod_project_server("project", state)
-    mod_import_server("import", state)
-    mod_wavelet_server("wavelet", state)
-    mod_stats_server("stats", state)
+    # Steps 2 to 4 return how to run them for Run all
+    import_step <- mod_import_server("import", state)
+    wavelet_step <- mod_wavelet_server("wavelet", state)
+    stats_step <- mod_stats_server("stats", state)
     mod_pca_server("pca", state)
     mod_cluster_server("cluster", state)
     mod_results_server("results", state)
@@ -113,5 +116,8 @@ app_server <- function(project_folder = NULL) {
 
     # Long steps run in a separate R process, shown in a panel with a Stop button
     job_server(input, output, session, state)
+    run_all_server(input, state, list(
+      import = import_step$run_pending, wavelets = wavelet_step$run_pending, `daily stats` = stats_step$run_pending
+    ))
   }
 }

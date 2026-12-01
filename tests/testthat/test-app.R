@@ -281,6 +281,50 @@ test_that("Next buttons move through the steps", {
   })
 })
 
+test_that("Run steps 2 to 4 runs each step for the tags not done yet", {
+  # Runs whole wavelets: too slow for CRAN's check time
+  skip_on_cran()
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("DT")
+
+  project <- file.path(tempdir(), "app_project_run_all")
+  unlink(project, recursive = TRUE)
+  dir.create(project)
+  write_tag_metadata(example_tag(), file.path(project, "tag_metadata.csv"))
+  tag_file <- function(...) file.path(project, "example", ...)
+
+  shiny::testServer(app_server(project), {
+    # Without wavelet settings, Run all stops after the import
+    session$setInputs(`project-run_all` = 1)
+    expect_true(file.exists(tag_file("archive_days.rds")))
+    expect_false(file.exists(tag_file("1_Wavelets", "example_wavelet.rds")))
+    expect_null(state$run_all)
+
+    # Then carries on from the wavelets
+    imported <- file.mtime(tag_file("archive_days.rds"))
+    session$setInputs(`wavelet-lower_period_mins` = 60, `wavelet-upper_period_hours` = 24, `wavelet-suboctaves` = 12)
+    session$setInputs(`project-run_all` = 2)
+    expect_equal(file.mtime(tag_file("archive_days.rds")), imported)
+    expect_true(file.exists(tag_file("1_Wavelets", "example_wavelet.rds")))
+    expect_true(file.exists(tag_file("3_Stats", "example_waveStats.csv")))
+    expect_true(file.exists(tag_file("3_Stats", "example_depthStats.csv")))
+    expect_null(state$run_all)
+  })
+})
+
+test_that("A job's then() runs once it has finished, and not if it never started", {
+  state <- shiny::reactiveValues(job = NULL)
+  called <- FALSE
+  shiny::withReactiveDomain(shiny::MockShinySession$new(), shiny::isolate({
+    expect_true(start_job(state, "Test", list(job_unit("a", function() 1)), then = function() called <<- TRUE))
+    expect_true(called)
+    called <- FALSE
+    expect_false(start_job(state, "Test", list(), then = function() called <<- TRUE))
+    expect_false(called)
+  }))
+})
+
 test_that("run_app() checks project_folder", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -440,7 +484,7 @@ test_that("app makes daily statistics and runs PCA across tags", {
       tag_ID = tags$tag_ID[i], tag_deploy_UTC = tags$tag_deploy_UTC[i], tag_release_UTC = tags$tag_release_UTC[i],
       archive = tags$archive[i], time_zone = tags$time_zone[i], output = TRUE, output_folder = project
     ))
-    utils::capture.output(suppressWarnings(create_wavelet(
+    utils::capture.output(wavelet <- suppressWarnings(create_wavelet(
       archive, tags$tag_ID[i], lower_period_mins = 60, upper_period_hours = 24, output = TRUE,
       output_folder = project, plot_wavelet = FALSE, interactive_mode = FALSE
     )))
@@ -539,6 +583,13 @@ test_that("app makes daily statistics and runs PCA across tags", {
     expect_match(text, "clustered by k-means")
     expect_match(text, "Cluster stability was assessed")
     expect_match(text, "Hennig, C. (2007)", fixed = TRUE)
+
+    # R script of the analysis
+    script <- paste(readLines(output$download_script), collapse = "\n")
+    expect_silent(parse(text = script))
+    expect_match(script, "tags <- c(\"example\", \"example2\")", fixed = TRUE)
+    expect_match(script, "k_clustering(", fixed = TRUE)
+    expect_match(script, "cluster_stability(", fixed = TRUE)
   })
 })
 

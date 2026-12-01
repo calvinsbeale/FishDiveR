@@ -346,8 +346,9 @@ mod_wavelet_server <- function(id, state) {
 
     # Run new wavelets with the current settings, or with redraw = TRUE load
     # each tag's saved wavelet and redraw its figures with its own settings
-    run_wavelets <- function(tag_IDs, redraw = FALSE) {
-      if (job_running(state)) return()
+    # Returns whether the run started. then: see start_job()
+    run_wavelets <- function(tag_IDs, redraw = FALSE, then = NULL) {
+      if (job_running(state)) return(FALSE)
       units <- lapply(tag_IDs, function(tag) {
         s <- settings()
         if (redraw) {
@@ -365,8 +366,9 @@ mod_wavelet_server <- function(id, state) {
                 archive <- thin_archive(archive, s$thin_s, verbose = TRUE)
               }
             }
-            # Hide WaveletComp's console printout
-            utils::capture.output(create_wavelet(
+            # Hide WaveletComp's console printout. The wavelet is assigned so
+            # capture.output() doesn't print it too, which takes minutes
+            utils::capture.output(wavelet <- create_wavelet(
               archive = archive,
               tag_ID = tag,
               load_existing_wavelet = redraw,
@@ -390,7 +392,7 @@ mod_wavelet_server <- function(id, state) {
 
       wavelet_log(character())
       start_job(
-        state, if (redraw) "Redrawing wavelet figures" else "Wavelet analysis", units, unit_name = "tag",
+        state, if (redraw) "Redrawing wavelet figures" else "Wavelet analysis", units, unit_name = "tag", then = then,
         on_result = function(res) {
           wavelet_log(c(wavelet_log(), job_result_lines(res, time = TRUE)))
           state$refresh <- state$refresh + 1
@@ -403,20 +405,26 @@ mod_wavelet_server <- function(id, state) {
       )
     }
 
-    # Ask before replacing existing wavelets
-    start_run <- function(tag_IDs) {
-      if (job_running(state)) return()
+    # Whether the settings can be run for these tags, saying why not
+    can_run <- function(tag_IDs) {
       info <- tag_info()
       if (!settings_ok(settings())) {
-        shiny::showNotification("Check the wavelet settings first.", type = "error")
-        return()
+        shiny::showNotification("Check the wavelet settings in step 3 first.", type = "error")
+        return(FALSE)
       }
       # Check thinning for the tags being run, which may not be the selected ones
       thin_errors <- thin_problems(settings(), info[info$tag_ID %in% tag_IDs, , drop = FALSE])$errors
       if (length(thin_errors) > 0) {
         shiny::showNotification(paste(thin_errors, collapse = " "), type = "error", duration = 10)
-        return()
+        return(FALSE)
       }
+      TRUE
+    }
+
+    # Ask before replacing existing wavelets
+    start_run <- function(tag_IDs) {
+      if (job_running(state) || !can_run(tag_IDs)) return()
+      info <- tag_info()
       existing <- intersect(tag_IDs, info$tag_ID[info$wavelet])
       if (length(existing) == 0) {
         run_wavelets(tag_IDs)
@@ -509,5 +517,16 @@ mod_wavelet_server <- function(id, state) {
       },
       deleteFile = FALSE
     )
+
+    # For Run all: make the wavelets of the imported tags that have none yet
+    list(run_pending = function(then) {
+      info <- tag_info()
+      todo <- if (is.null(info)) character() else info$tag_ID[!info$wavelet]
+      if (length(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      can_run(todo) && run_wavelets(todo, then = then)
+    })
   })
 }

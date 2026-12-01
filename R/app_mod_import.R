@@ -292,15 +292,16 @@ mod_import_server <- function(id, state) {
       rows
     }
 
-    import_tags <- function(tags) {
-      if (job_running(state)) return()
+    # Returns whether the import started. then: see start_job()
+    import_tags <- function(tags, then = NULL) {
+      if (job_running(state)) return(FALSE)
       gaps <- gap_settings()
       if (is.na(gaps$max_fill) || is.na(gaps$min_coverage)) {
         shiny::showNotification(
           "Fill gaps up to 0 to 360 minutes, and keep days with 0 to 100% of their records.",
           type = "error", duration = 10
         )
-        return()
+        return(FALSE)
       }
       # Tags that can't be imported are listed in the log, and not run
       log <- character()
@@ -342,10 +343,10 @@ mod_import_server <- function(id, state) {
         )
       }
       import_log(log)
-      if (length(units) == 0) return()
+      if (length(units) == 0) return(FALSE)
 
       start_job(
-        state, "Importing", units, unit_name = "tag",
+        state, "Importing", units, unit_name = "tag", then = then,
         on_result = function(res) {
           import_log(c(import_log(), job_result_lines(res, "imported")))
           state$refresh <- state$refresh + 1
@@ -577,6 +578,16 @@ mod_import_server <- function(id, state) {
         }
       )
       if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    # For Run all: import the tags not imported yet
+    list(run_pending = function(then) {
+      todo <- state$tags[!status()$Imported, , drop = FALSE]
+      if (nrow(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      import_tags(todo, then = then)
     })
   })
 }

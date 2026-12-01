@@ -2,7 +2,7 @@ test_that("run_job_units() runs each unit with only its arguments", {
   outside <- 10
   units <- list(
     job_unit("a", function(x) {
-      job_detail("halfway")
+      job_detail("halfway", fraction = 0.5)
       message("adding")
       x + 1
     }, args = list(x = 1)),
@@ -15,7 +15,7 @@ test_that("run_job_units() runs each unit with only its arguments", {
   results <- list()
   n <- run_job_units(
     units,
-    on_progress = function(i, label, detail) progress[[length(progress) + 1]] <<- list(i = i, label = label, detail = detail),
+    on_progress = function(i, label, detail, fraction) progress[[length(progress) + 1]] <<- list(i = i, label = label, detail = detail, fraction = fraction),
     on_result = function(i, res) results[[i]] <<- res
   )
 
@@ -28,7 +28,7 @@ test_that("run_job_units() runs each unit with only its arguments", {
   expect_false(results[[2]]$ok)
   expect_match(results[[2]]$log, "outside")
   expect_equal(results[[3]]$value, "1.5 min")
-  expect_equal(progress[[2]], list(i = 1, label = "a", detail = "halfway"))
+  expect_equal(progress[[2]], list(i = 1, label = "a", detail = "halfway", fraction = 0.5))
   expect_null(getOption("FishDiveR.job_detail"))
 })
 
@@ -37,7 +37,7 @@ test_that("run_job_units() stops before the next unit when asked", {
   units <- lapply(c("a", "b", "c"), function(l) job_unit(l, function() NULL))
   n <- run_job_units(
     units,
-    on_progress = function(i, label, detail) NULL,
+    on_progress = function(i, label, detail, fraction) NULL,
     on_result = function(i, res) ran <<- c(ran, res$label),
     stop_requested = function() length(ran) >= 2
   )

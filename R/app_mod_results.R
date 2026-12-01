@@ -86,18 +86,20 @@ mod_results_ui <- function(id) {
         shiny::h6("Log", class = "mt-3"),
         shiny::verbatimTextOutput(ns("log"))
       )
-    )
-,
+    ),
     bslib::card(
       bslib::card_header("Results table and methods"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
         "records, the position (from GPS files), the depth statistics and the principal component scores. The",
-        "methods text describes the settings used in each step, with references: check and edit it before use."
+        "methods text describes the settings used in each step, with references: check and edit it before use.",
+        "The R script has the FishDiveR code that repeats the analysis with those settings, to keep with your",
+        "results or to carry on in R."
       ),
       shiny::div(
         shiny::downloadButton(ns("download_table"), "Download results table (csv)", class = "btn-primary"),
-        shiny::downloadButton(ns("download_methods"), "Download methods text")
+        shiny::downloadButton(ns("download_methods"), "Download methods text"),
+        shiny::downloadButton(ns("download_script"), "Download R script")
       ),
       shiny::uiOutput(ns("methods_note")),
       shiny::verbatimTextOutput(ns("methods"))
@@ -146,13 +148,15 @@ mod_results_server <- function(id, state) {
       results_table(kmeans_result(), readRDS(file), data_folder = state$project, GPS = gps_files())
     })
 
+    # The seed set before k-means, if any
+    kmeans_seed <- function() {
+      seed <- read_project_settings(state$project)[["cluster-seed"]]
+      if (isTRUE(seed >= 0)) round(seed) else NULL
+    }
+
     methods <- shiny::reactive({
       state$refresh
-      seed <- read_project_settings(state$project)[["cluster-seed"]]
-      methods_text(
-        state$project, result_tags(), kmeans_result = kmeans_result(),
-        seed = if (isTRUE(seed >= 0)) round(seed) else NULL
-      )
+      methods_text(state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed())
     })
 
     output$download_table <- shiny::downloadHandler(
@@ -163,6 +167,17 @@ mod_results_server <- function(id, state) {
     output$download_methods <- shiny::downloadHandler(
       filename = function() "FishDiveR_methods.txt",
       content = function(file) writeLines(methods(), file)
+    )
+
+    output$download_script <- shiny::downloadHandler(
+      filename = function() "FishDiveR_script.R",
+      content = function(file) {
+        script <- r_script(
+          state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
+          GPS = gps_files()
+        )
+        writeLines(script, file)
+      }
     )
 
     output$methods_note <- shiny::renderUI({

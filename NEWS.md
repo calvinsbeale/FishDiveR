@@ -1,35 +1,46 @@
-# FishDiveR (development version)
+# FishDiveR 1.4.0
+
+## Highlights
+- Records with gaps, duplicate times or changes of sampling rate are put on a regular time grid, with short gaps filled and long ones left out of the statistics (`regularise_archive()`).
+- Days can run from noon to noon, and in local solar time from a GPS track (`import_tag_data()`'s `day_start` and `solar_longitude`).
+- Date-time formats are detected, depths recorded as negative numbers are found, and lines of text above the column names are skipped.
+- New `cluster_stability()` and `compare_clusters()` show how robust each cluster is, and match clusterings to each other.
+- New `results_table()`, `methods_text()` and `r_script()` give one table of results, a methods paragraph and an R script that repeats the analysis.
+- The app runs long steps in the background, with a Stop button, can run steps 2 to 4 for every tag with one click, and keeps each project's settings.
+- Fewer dependencies: 26 packages are installed with FishDiveR, down from 128.
+
+## Results to make again
+Results made with earlier versions in these cases change, so make them again:
+- Diel statistics from fixed `sunrise_time` and `sunset_time` for tags in a different time zone from the computer (they were read in the computer's time zone).
+- Diel statistics with `sunset_type` set to `"civil"`, `"nautical"` or `"astronomical"` (the times were one step out). The default is unchanged.
+- Diel statistics for records with a day of maximum depth 0 m, which shifted later days' diel statistics.
+- Wavelet statistics, PCA and clusters of records with gaps or clock changes, as days are now found by date.
+- `plot_clusters()` and `plot_cluster_TDR()` of results where any day was left out, which gave days the wrong cluster.
+
+## Running the analysis
+- In the app, **Run steps 2 to 4** (step 1) imports the tags, makes their wavelets, then their daily statistics, one step after another in the background, each with that step's current settings. It only runs each step for the tags not done yet, so after a stop it carries on where it left off, and stops at a step whose settings need attention.
+- Long steps (import, wavelets, daily statistics, PCA, k-means, cluster stability and example-day plots) run in a separate R process, so the app can be used while they run. A panel shows the tag being processed, the time taken, and for cluster stability the resample and time left, with a **Stop** button that stops after the current tag, or at once. Each tag's log appears as it finishes, and a large wavelet's memory is released when it ends. Needs the suggested 'callr' package; without it, steps run in the app as before. `options(FishDiveR.background = FALSE)` turns it off.
+- The app's wavelet step is much faster for long records: it no longer prints the whole wavelet to a hidden log after making it, which took minutes for a 500 MB wavelet (e.g. 40 s instead of 5 minutes for 87 days at 1 minute sampling).
+- Each step's settings are saved in `FishDiveR_settings.txt` in the project folder when changed, and restored when the project is opened, and each step shows a hint of what to do next.
+- The deployment and release times in the app's step 1, and the fixed sunrise and sunset times in step 4, are typed as digits only, with separators added as you type, and calendar and clock pickers.
+
+## Results and reproducibility
+- New `results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, coverage, position, depth statistics and principal component scores.
+- New `methods_text()` writes a methods paragraph from the settings saved by each step, with references. `create_depth_stats()`, `create_wavelet_stats()` and `import_tag_data()` now save their settings for it, and `k_clustering()` keeps its settings in the result (`$settings`).
+- New `r_script()` writes the FishDiveR code that repeats an analysis, from the same saved settings, e.g. to repeat an analysis made in the app or to carry it on in R. Settings that weren't saved are marked for you to fill in.
+- In the app, step 7 has downloads of the results table, the methods text and the R script.
 
 ## Defining a day
 - `import_tag_data()` has new `day_start` and `solar_longitude` arguments. `day_start = 12` gives days from noon to noon, which keep the nights of nocturnal and crepuscular animals whole. `solar_longitude` (a longitude, a data frame of daily longitudes, or a GPS file) gives days in local solar time, from solar midnight at each day's longitude, so days stay in step with the sun as an animal moves east or west, including across the date line. Each day is labelled with the date it starts on. `regularise_archive()`, `create_wavelet_stats()`, `create_depth_stats()` and `plot_clusters()` use the same days. In the app, step 2 has **Days run from** and **Time of day** settings.
 
 ## Depth checks and file headers
 - `import_tag_data()` checks the depths. With the new `depth_sign = "auto"`, a record whose depths are mostly below 0 is taken to record depth as negative numbers and is reversed, with a warning; `"positive"` or `"negative"` sets it. Depths above the surface (below 0, e.g. from sensor drift) are still set to 0 m, but are now reported: how many, how shallow and on which days, in `attr(archive, "depth_check")`, with a warning if more than 1% of records or any by more than 5 m. In the app, step 2 has a **Depths below the surface are** setting.
-- `import_tag_data()` finds the column names below lines of text at the top of a file (e.g. a tag's serial number and settings), which were read as data before. New `skip` sets the number of lines instead.
+- `import_tag_data()` finds the column names below lines of text at the top of a file (e.g. a tag's serial number and settings), which were read as data before. Event notes without a depth just below the column names, as some tags write, are kept as data rows. New `skip` sets the number of lines instead.
 
 ## Daily statistics
 - New `surface_threshold` in `create_depth_stats()` sets the depth counted as near the surface (7.5 m by default, as before). In the app, it is in step 4.
 - New `read_gps()` reads and checks a GPS file. More than one position on a date is an error. Longitudes from 0 to 360 are converted to -180 to 180. Missing days are an error, unless `fill = TRUE` (`fill_gps` in `create_depth_stats()`, and a step 4 option in the app): gaps of up to 7 days are then filled along the great circle between the positions either side at constant speed, with a warning giving the average speed needed, and a further warning above 2 m/s.
 - Polar day and night: where the sun doesn't reach the chosen sunset or sunrise type, `create_depth_stats()` now treats the day as all day (the sun stays above that height) or all night (it stays below), with a warning, rather than stopping. Days without both day and night records have diel differences of 0, as days spent at the surface already did.
-
-## Cluster stability and comparing clusterings
-- New `compare_clusters()` matches the cluster numbers of one clustering to a reference by the highest total F1 score (found exactly with the Hungarian algorithm), and gives each cluster's F1 score, the accuracy and the adjusted Rand index. K-means results are matched by tag and date, so it can compare, e.g., clusters from records thinned with `thin_archive()` with those from the full records.
-- New `cluster_stability()` reruns k-means on many random subsets of the days, matches each run's clusters to the clusters of all the days, and reports each cluster's mean F1 score and Jaccard similarity (with Hennig's 2007 guide to stability), and each day's agreement. In the app, step 6 has a **Stability** tab.
-
-## Results
-- New `results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, coverage, position, depth statistics and principal component scores.
-- New `methods_text()` writes a methods paragraph from the settings saved by each step, with references. `create_depth_stats()`, `create_wavelet_stats()` and `import_tag_data()` now save their settings for it, and `k_clustering()` keeps its settings in the result (`$settings`).
-- In the app, step 7 has downloads of the results table and the methods text.
-
-## App
-- Long steps (import, wavelets, daily statistics, PCA, k-means, cluster stability and example-day plots) run in a separate R process, so the app can be used while they run. A panel shows the tag being processed and the time taken, with a **Stop** button that stops after the current tag, or at once. Each tag's log appears as it finishes. Needs the suggested 'callr' package; without it, steps run in the app as before.
-- Each step's settings are saved in `FishDiveR_settings.txt` in the project folder when changed, and restored when the project is opened.
-- Each step shows a hint of what to do next, from the outputs in the project.
-- New **Cluster colours** setting in step 6, used by every cluster plot: the colours FishDiveR has always used, or colour-blind friendly colours. `k_clustering()`, `plot_cluster_TDR()`, `plot_clusters()` and `cluster_stability()` have a new `palette` argument: `"default"`, `"colourblind"` (Okabe-Ito for up to 8 clusters, viridis for more) or a vector of colours.
-
-## Fewer dependencies
-- 'dplyr' and 'tidyr' are no longer needed: their few uses are now in base R. 'rgl' and 'geometry' are now optional, needed only for the 3D cluster plot and its polygons. Without them, `k_clustering()` skips the 3D plot with a message, and the app shows the days on the first two principal components instead. Together this cuts the packages installed with FishDiveR from 67 to 26.
-- `k_clustering()`'s `cluster_means` is now a data frame rather than a tibble.
 
 ## Records with gaps
 - New `regularise_archive()` puts a depth record on a regular time grid from local midnight, as the wavelet analysis needs. Duplicate times, times out of order and changes of sampling rate are resolved. Gaps of up to `max_fill_mins` (5 minutes by default, at most 6 hours) are filled by linear interpolation, with a warning. Longer gaps are filled only so that the wavelet can run, and marked in a `long_gap` column. Each day's coverage by real records is recorded, and days below `min_coverage` (70% by default) are left out of the statistics.
@@ -59,21 +70,26 @@
 - Where the sun doesn't set, or doesn't get far enough below the horizon for the type chosen (at high latitudes), `create_depth_stats()` now says so, rather than that the GPS dates don't match the tag's.
 - In the app, step 4 has separate **Night starts at** and **Night ends at** choices for GPS-based times, with a help tip for each, in place of the single sunrise and sunset type.
 
+## Cluster stability and comparing clusterings
+- New `compare_clusters()` matches the cluster numbers of one clustering to a reference by the highest total F1 score (found exactly with the Hungarian algorithm), and gives each cluster's F1 score, the accuracy and the adjusted Rand index. K-means results are matched by tag and date, so it can compare, e.g., clusters from records thinned with `thin_archive()` with those from the full records.
+- New `cluster_stability()` reruns k-means on many random subsets of the days, matches each run's clusters to the clusters of all the days, and reports each cluster's mean F1 score and Jaccard similarity (with Hennig's 2007 guide to stability), and each day's agreement. In the app, step 6 has a **Stability** tab.
+- New **Cluster colours** setting in the app's step 6, used by every cluster plot: the colours FishDiveR has always used, or colour-blind friendly colours. `k_clustering()`, `plot_cluster_TDR()`, `plot_clusters()` and `cluster_stability()` have a new `palette` argument: `"default"`, `"colourblind"` (Okabe-Ito for up to 8 clusters, viridis for more) or a vector of colours.
+
 ## Fewer dependencies
-- FishDiveR no longer needs 'FactoMineR', 'Rfast', 'moments', 'colorspace' or 'suncalc', which cuts the packages installed with it from 128 to 67. Their calculations are now in FishDiveR, and give the same results:
+- FishDiveR no longer needs 'FactoMineR', 'Rfast', 'moments', 'colorspace', 'suncalc', 'dplyr' or 'tidyr', and 'rgl' and 'geometry' are now optional, which cuts the packages installed with it from 128 to 26. Their calculations are now in FishDiveR, and give the same results:
   - `pca_results()` runs the PCA itself, with the same scaling and component signs as `FactoMineR::PCA()`, and returns the same form of result (class "PCA"), so saved results from earlier versions still work. Results agree with 'FactoMineR' to within rounding (about 1e-10), and clusters are unchanged. With one component, the component's sign no longer depends on the random seed. The PCA is run once rather than twice, which is faster for large sets of tags.
   - `select_k()` measures the distances between days once with `stats::dist()`, rather than for each k, for the silhouette widths.
   - `create_depth_stats()` calculates skewness and kurtosis, and sunrise, sunset and twilight from GPS positions (from the SunCalc library by Vladimir Agafonkin). Times are identical to 'suncalc''s, except that a time 2 days from the UTC date is now found where 'suncalc' gave none (e.g. in time zones 14 hours ahead of UTC far east of the date line).
   - Cluster colours come from `grDevices::hcl.colors()`, which gives the same colours.
+  - 'rgl' and 'geometry' are needed only for the 3D cluster plot and its polygons. Without them, `k_clustering()` skips the 3D plot with a message, and the app shows the days on the first two principal components instead.
+- `k_clustering()`'s `cluster_means` is now a data frame rather than a tibble.
 - FishDiveR now needs R 3.6.0 or later.
 
 ## Fixes
 - `create_depth_stats()` with `diel = TRUE`: a day with a maximum depth of 0 m was left out of the diel statistics, which then shifted every later day's diel statistics onto the wrong date. Such days now have diel differences of 0, and diel statistics are matched to days by date.
 - `create_depth_stats()` with `diel = TRUE` no longer needs an `output_folder` when `output = FALSE`.
 - `plot_clusters()` with several tags: tags with and without diel times can now be plotted together (days without times are not shaded, with a message), and days of different tags on the same date now have their own panels instead of sharing one.
-
-## New features
-- In the app, the deployment and release times in step 1 are typed as digits only: the dashes, space and colons of `yyyy-mm-dd hh:mm:ss` are added as you type, dates pasted with other separators (e.g. `2024/3/5 8:30`) are tidied, a date without a time gets `00:00:00`, and impossible dates or times are marked. A calendar opens as soon as the box has the cursor, to pick the year, then the month, then the day; once the date is picked or typed, a clock follows, to pick the hour, then the minute, then the second. Calendar and clock buttons beside the box open them too. The fixed sunrise and sunset times in step 4 work the same way, as `hh:mm:ss` with the clock.
+- `pca_results(verbose = TRUE)` reports the variance kept rounded to one decimal place.
 
 # FishDiveR 1.3.0
 

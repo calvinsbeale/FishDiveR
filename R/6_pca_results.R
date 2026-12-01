@@ -193,7 +193,7 @@ pca_results <- function(pc_data,
     Max.C <- ev
 
     # Print cumulative variance being kept
-    if (verbose) message("Keeping ", Max.C, " PC's contributing to a cumulative ", eigenvalues[Max.C, "cumulative percentage of variance"], "% of variance")
+    if (verbose) message("Keeping ", Max.C, " principal components, explaining ", round(eigenvalues[Max.C, "cumulative percentage of variance"], 1), "% of the variance")
   } else {
     if (is.numeric(No_pcs)) {
       Max.C <- No_pcs
@@ -201,7 +201,7 @@ pca_results <- function(pc_data,
       stop("Please enter a valid integer for No_pcs")
     }
     # Print cumulative variance being kept
-    if (verbose) message("Keeping ", Max.C, " PC's contributing to a cumulative ", eigenvalues[Max.C, "cumulative percentage of variance"], "% of variance")
+    if (verbose) message("Keeping ", Max.C, " principal components, explaining ", round(eigenvalues[Max.C, "cumulative percentage of variance"], 1), "% of the variance")
   }
 
   # Keep the top 'Max.C' principal components

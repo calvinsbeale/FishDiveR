@@ -23,14 +23,24 @@ find_header_skip <- function(file, depth_col, n = 500) {
   sep <- seps[which.max(counts)]
 
   # Lines with a number in the depth column (with decimal commas after ';')
-  value <- vapply(strsplit(lines, sep, fixed = TRUE), function(f) {
+  fields <- strsplit(lines, sep, fixed = TRUE)
+  value <- vapply(fields, function(f) {
     if (length(f) >= depth_col) trimws(gsub("\"", "", f[depth_col])) else NA_character_
   }, character(1))
   if (sep == ";") value <- sub(",", ".", value, fixed = TRUE)
   is_number <- !is.na(suppressWarnings(as.numeric(value)))
   starts_run <- vapply(seq_len(length(lines) - 2), function(i) all(is_number[i:(i + 2)]), logical(1))
   first_data <- which(starts_run)[1]
-  if (is.na(first_data) || first_data <= 2) return(0)
+  if (is.na(first_data)) return(0)
+
+  # Data lines without a depth just before, e.g. event notes, are data too:
+  # they have as many separators as the data and an empty depth column
+  n_seps <- nchar(lines) - nchar(gsub(sep, "", lines, fixed = TRUE))
+  while (first_data > 1 && n_seps[first_data - 1] == n_seps[first_data] &&
+    !is.na(value[first_data - 1]) && value[first_data - 1] %in% c("", "NA")) {
+    first_data <- first_data - 1
+  }
+  if (first_data <= 2) return(0)
 
   # Lines skipped, in the file (counting blank lines), before the column names
   header <- lines[first_data - 1]

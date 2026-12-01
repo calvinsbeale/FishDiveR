@@ -61,7 +61,17 @@ mod_project_ui <- function(id) {
           shiny::actionButton(ns("edit_tag"), "Edit selected"),
           shiny::actionButton(ns("remove_tag"), "Remove selected"),
           shiny::actionButton(ns("load_table"), "Load tag table csv..."),
-          shiny::actionButton(ns("add_example"), "Add example tag")
+          shiny::actionButton(ns("add_example"), "Add example tag"),
+          shiny::div(
+            class = "mt-2",
+            # Handled by run_all_server()
+            shiny::actionButton(ns("run_all"), "Run steps 2 to 4", class = "btn-primary"),
+            help_tip(paste(
+              "Imports the tags, makes their wavelets, then their daily statistics, one step after another, in the",
+              "background. Each step uses its own current settings and only runs for tags it hasn't been run for,",
+              "so after a stop, Run steps 2 to 4 carries on where it left off. Check the settings in steps 2 to 4 first."
+            ))
+          )
         )
       )
     )

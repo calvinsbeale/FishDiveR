@@ -26,10 +26,12 @@ job_unit <- function(label, fun, args = list(), detail = NULL) {
 #'
 #' Called inside a unit's function, e.g. between the stages of the PCA.
 #' Does nothing outside a job.
+#' @param fraction Optional fraction of the unit done, from 0 to 1, for the
+#'   progress bar.
 #' @noRd
-job_detail <- function(detail) {
+job_detail <- function(detail, fraction = NULL) {
   report <- getOption("FishDiveR.job_detail")
-  if (is.function(report)) report(detail)
+  if (is.function(report)) report(detail, fraction)
   invisible(NULL)
 }
 
@@ -38,8 +40,8 @@ job_detail <- function(detail) {
 #' Used both in the background process and here when no background process is
 #' available. Before each unit, stops if `stop_requested()` is TRUE.
 #'
-#' @param on_progress function(i, label, detail), called as each unit starts
-#'   and when job_detail() is called.
+#' @param on_progress function(i, label, detail, fraction), called as each
+#'   unit starts and when job_detail() is called.
 #' @param on_result function(i, result), called as each unit finishes. The
 #'   result is a list from run_logged() with `label` and `seconds` added.
 #' @returns The number of units run.
@@ -50,8 +52,8 @@ run_job_units <- function(units, on_progress, on_result, stop_requested = functi
   for (i in seq_along(units)) {
     if (isTRUE(stop_requested())) break
     unit <- units[[i]]
-    on_progress(i, unit$label, unit$detail)
-    old <- options(FishDiveR.job_detail = function(detail) on_progress(i, unit$label, detail))
+    on_progress(i, unit$label, unit$detail, NULL)
+    old <- options(FishDiveR.job_detail = function(detail, fraction) on_progress(i, unit$label, detail, fraction))
 
     fun <- unit$fun
     environment(fun) <- ns
@@ -120,8 +122,8 @@ job_process_main <- function(units, dir, dev_path) {
   ns <- asNamespace("FishDiveR")
   ns$run_job_units(
     units,
-    on_progress = function(i, label, detail) {
-      ns$write_job_file(list(i = i, label = label, detail = detail), file.path(dir, "progress.rds"))
+    on_progress = function(i, label, detail, fraction) {
+      ns$write_job_file(list(i = i, label = label, detail = detail, fraction = fraction), file.path(dir, "progress.rds"))
     },
     on_result = function(i, res) ns$write_job_file(res, file.path(dir, paste0("result_", i, ".rds"))),
     stop_requested = function() file.exists(file.path(dir, "stop"))
@@ -158,30 +160,32 @@ job_running <- function(state) {
 #'   "failed", and lines for the step's log on any units not run
 #'   (job_status_lines()).
 #' @param unit_name Name for a unit in the panel, e.g. "tag".
+#' @param then Optional function(), called once the job has ended with every
+#'   unit run and no stop asked for, when the next job can start: the next
+#'   step of Run all (run_all_server()).
 #' @returns TRUE if the job started (or ran here), FALSE if another job is
 #'   still running.
 #' @noRd
-start_job <- function(state, title, units, on_result = NULL, on_done = NULL, unit_name = NULL) {
+start_job <- function(state, title, units, on_result = NULL, on_done = NULL, unit_name = NULL, then = NULL) {
   on_result <- if (is.null(on_result)) function(res) NULL else on_result
   on_done <- if (is.null(on_done)) function(results, status, note) NULL else on_done
 
   if (job_running(state) || length(units) == 0) return(FALSE)
 
-  if (!job_background_available()) {
-    run_job_here(title, units, on_result, on_done, unit_name)
-    return(TRUE)
-  }
-
-  job <- tryCatch(background_job(title, units, on_result, on_done, unit_name), error = function(e) e)
-  if (inherits(job, "error")) {
+  if (job_background_available()) {
+    job <- tryCatch(background_job(title, units, on_result, on_done, unit_name), error = function(e) e)
+    if (!inherits(job, "error")) {
+      job$then <- then
+      state$job <- job
+      return(TRUE)
+    }
     shiny::showNotification(
       paste("Could not start a background R process, so running here:", conditionMessage(job)),
       type = "warning", duration = 8
     )
-    run_job_here(title, units, on_result, on_done, unit_name)
-    return(TRUE)
   }
-  state$job <- job
+  run_job_here(title, units, on_result, on_done, unit_name)
+  if (is.function(then)) shiny::isolate(then())
   TRUE
 }
 
@@ -236,9 +240,9 @@ run_job_here <- function(title, units, on_result, on_done, unit_name) {
   shiny::withProgress(message = title, value = 0, {
     run_job_units(
       units,
-      on_progress = function(i, label, detail) {
+      on_progress = function(i, label, detail, fraction) {
         shiny::setProgress(
-          value = (i - 1) / length(units),
+          value = (i - 1 + if (is.null(fraction)) 0 else fraction) / length(units),
           detail = paste0(job_unit_text(i, length(units), label, unit_name), if (!is.null(detail)) paste0(". ", detail))
         )
       },
@@ -377,23 +381,27 @@ job_panel_ui <- function() {
 #' incomplete, so that unit should be run again.
 #' @noRd
 job_server <- function(input, output, session, state) {
-  view <- shiny::reactiveVal(NULL)
+  # The panel's frame (with the Stop button) is only redrawn when the title
+  # or stopping change, so the button isn't replaced under the mouse; the
+  # progress inside it is redrawn on each check
+  frame <- shiny::reactiveVal(NULL)
+  progress <- shiny::reactiveVal(NULL)
 
   shiny::observe({
     job <- state$job
     if (is.null(job)) {
-      view(NULL)
+      frame(NULL)
+      progress(NULL)
       return()
     }
     shiny::invalidateLater(500)
     if (poll_job(job)) {
-      view(list(
-        title = job$title,
+      frame(list(title = job$title, stopping = job$stopping, run_all = shiny::isolate(state$run_all)))
+      progress(list(
         text = job_unit_text(job$progress$i, length(job$labels), job$progress$label, job$unit_name),
         detail = job$progress$detail,
-        fraction = (job$progress$i - 1) / length(job$labels),
-        elapsed = as.numeric(difftime(Sys.time(), job$started, units = "secs")),
-        stopping = job$stopping
+        fraction = (job$progress$i - 1 + if (is.null(job$progress$fraction)) 0 else job$progress$fraction) / length(job$labels),
+        elapsed = format_duration(as.numeric(difftime(Sys.time(), job$started, units = "secs")))
       ))
     } else {
       state$job <- NULL
@@ -401,31 +409,63 @@ job_server <- function(input, output, session, state) {
         paste0(job$title, switch(job$status, done = ": finished.", stopped = ": stopped.", failed = ": failed. See the step's log.")),
         type = if (job$status == "done") "message" else "warning", duration = if (job$status == "done") 5 else 10
       )
+      # Start the next step of Run all, unless this one was stopped
+      if (job$status == "done" && !job$stopping && is.function(job$then)) {
+        run_job_callback(job, job$then)
+      } else {
+        state$run_all <- NULL
+      }
     }
   })
 
   output$job_panel <- shiny::renderUI({
-    v <- view()
-    if (is.null(v)) return(NULL)
+    f <- frame()
+    if (is.null(f)) return(NULL)
     shiny::div(
       class = "fd-job card shadow",
       shiny::div(
         class = "card-body",
-        shiny::div(class = "d-flex justify-content-between align-items-baseline", shiny::strong(v$title), shiny::span(class = "text-muted small", format_duration(v$elapsed))),
-        shiny::div(class = "small", v$text),
-        if (!is.null(v$detail)) shiny::div(class = "small text-muted", v$detail),
+        if (!is.null(f$run_all)) {
+          shiny::div(class = "small text-muted", paste0("Run steps 2 to 4: on step ", f$run_all$step))
+        },
         shiny::div(
-          class = "progress my-2", style = "height: 6px;",
-          shiny::div(
-            class = "progress-bar progress-bar-striped progress-bar-animated",
-            style = paste0("width: ", max(3, round(100 * v$fraction)), "%;")
-          )
+          class = "d-flex justify-content-between align-items-baseline",
+          shiny::strong(f$title),
+          shiny::span(class = "text-muted small", shiny::textOutput("job_elapsed", inline = TRUE))
         ),
+        shiny::uiOutput("job_progress"),
         shiny::div(
           class = "d-flex justify-content-between align-items-center",
-          shiny::span(class = "small text-muted", if (v$stopping) "Stopping after this one." else "You can use the other steps meanwhile."),
-          shiny::actionButton("job_stop", if (v$stopping) "Stop now" else "Stop", class = "btn-sm btn-outline-danger")
+          shiny::span(
+            class = "small text-muted",
+            if (f$stopping && !is.null(f$run_all)) {
+              "Stopping after this one, then not going on."
+            } else if (f$stopping) {
+              "Stopping after this one."
+            } else {
+              "You can use the other steps meanwhile."
+            }
+          ),
+          shiny::actionButton("job_stop", if (f$stopping) "Stop now" else "Stop", class = "btn-sm btn-outline-danger")
         )
+      )
+    )
+  })
+
+  output$job_elapsed <- shiny::renderText({
+    p <- progress()
+    if (is.null(p)) "" else p$elapsed
+  })
+
+  output$job_progress <- shiny::renderUI({
+    p <- progress()
+    if (is.null(p)) return(NULL)
+    shiny::tagList(
+      shiny::div(class = "small", p$text),
+      if (!is.null(p$detail)) shiny::div(class = "small text-muted", p$detail),
+      shiny::div(
+        class = "progress my-2", style = "height: 6px;",
+        shiny::div(class = "progress-bar", style = paste0("width: ", max(3, round(100 * p$fraction)), "%;"))
       )
     )
   })
@@ -433,7 +473,8 @@ job_server <- function(input, output, session, state) {
   shiny::observeEvent(input$job_stop, {
     job <- state$job
     if (is.null(job)) return()
-    last <- job$progress$i >= length(job$labels)
+    # On a job's last unit, stopping after it only stops Run all going on
+    last <- job$progress$i >= length(job$labels) && !is.function(job$then)
     if (!job$stopping && !last) {
       job$stopping <- TRUE
       file.create(file.path(job$dir, "stop"))
@@ -464,5 +505,51 @@ job_server <- function(input, output, session, state) {
   session$onSessionEnded(function() {
     job <- shiny::isolate(state$job)
     if (!is.null(job) && job$proc$is_alive()) job$proc$kill()
+  })
+}
+
+#' Run all: import, wavelets and daily statistics for every tag not done yet
+#'
+#' Each step runs as its own job, with that step's current settings, and the
+#' next starts when it has finished. Stopping a step, or a problem with a
+#' step's settings, ends Run all.
+#'
+#' @param steps Named list of functions(then), one per step, in order. Each
+#'   starts its step for the tags not done yet, calling then() when it has
+#'   finished (at once if there is nothing to do), and returns FALSE if the
+#'   step could not start.
+#' @noRd
+run_all_server <- function(input, state, steps) {
+  run_step <- function(i) {
+    if (i > length(steps)) {
+      state$run_all <- NULL
+      shiny::showNotification(
+        "Run steps 2 to 4 has finished. Check each step's log, then go on to step 5, PCA.",
+        type = "message", duration = NULL
+      )
+      return()
+    }
+    # The app's step number: import is step 2
+    state$run_all <- list(step = i + 1)
+    started <- tryCatch(steps[[i]](then = function() run_step(i + 1)), error = function(e) {
+      shiny::showNotification(paste0("Run steps 2 to 4: ", conditionMessage(e)), type = "error", duration = 10)
+      FALSE
+    })
+    if (!isTRUE(started)) {
+      state$run_all <- NULL
+      shiny::showNotification(
+        paste0("Run steps 2 to 4 stopped at step ", i + 1, ", ", names(steps)[i], ". Check its settings, then run again."),
+        type = "warning", duration = 10
+      )
+    }
+  }
+
+  shiny::observeEvent(input[["project-run_all"]], {
+    if (job_running(state)) return()
+    if (is.null(state$project) || nrow(state$tags) == 0) {
+      shiny::showNotification("Open a project folder and add tags first.", type = "error")
+      return()
+    }
+    run_step(1)
   })
 }

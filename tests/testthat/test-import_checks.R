@@ -25,6 +25,22 @@ test_that("lines of text before the column names are skipped", {
   expect_error(import(skip = -1), "skip must be")
 })
 
+test_that("event lines without a depth after the column names are not taken as text", {
+  # As written by Wildlife Computers tags
+  data <- c(
+    "Time,Depth,Temp,Events",
+    "08:29:00 07-May-2023,,,System configuration record",
+    "08:29:00 07-May-2023,,,Zero depth offset value: 0",
+    sprintf("08:30:%02d 07-May-2023,%d,27,", 0:59, 1:60)
+  )
+  file <- tempfile(fileext = ".csv")
+  writeLines(data, file)
+  expect_equal(find_header_skip(file, depth_col = 2), 0)
+  writeLines(c("Serial,123", "Firmware,4.5", data), file)
+  expect_equal(find_header_skip(file, depth_col = 2), 2)
+  unlink(file)
+})
+
 test_that("depths recorded as negative numbers are reversed, and depths above the surface reported", {
   expected <- import()
   lines <- readLines(archive_file())

@@ -292,13 +292,14 @@ mod_stats_server <- function(id, state) {
       if (length(log) == 0) "No statistics made yet this session." else paste(log, collapse = "\n")
     })
 
-    run_stats <- function(tag_IDs) {
-      if (job_running(state)) return()
+    # Returns whether the run started. then: see start_job()
+    run_stats <- function(tag_IDs, then = NULL) {
+      if (job_running(state)) return(FALSE)
       info <- tag_info()
       problems <- diel_problems(info[info$tag_ID %in% tag_IDs, , drop = FALSE])
       if (length(problems) > 0) {
         shiny::showNotification(paste(problems, collapse = " "), type = "error", duration = 10)
-        return()
+        return(FALSE)
       }
 
       # Each tag's wavelet statistics, then its depth statistics
@@ -355,7 +356,7 @@ mod_stats_server <- function(id, state) {
 
       stats_log(character())
       start_job(
-        state, "Daily statistics", units, unit_name = "tag",
+        state, "Daily statistics", units, unit_name = "tag", then = then,
         on_result = function(res) {
           lines <- if (!res$ok) {
             job_result_lines(res, time = TRUE)
@@ -427,6 +428,17 @@ mod_stats_server <- function(id, state) {
       first <- intersect("date_only", names(stats))
       stats <- stats[, c(first, setdiff(names(stats), first)), drop = FALSE]
       DT::datatable(stats, rownames = FALSE, selection = "none", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
+    })
+
+    # For Run all: make the statistics the imported tags don't have yet
+    list(run_pending = function(then) {
+      info <- tag_info()
+      todo <- if (is.null(info)) character() else info$tag_ID[is.na(info$depth_days) | (info$wavelet & is.na(info$wave_days))]
+      if (length(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      run_stats(todo, then = then)
     })
   })
 }

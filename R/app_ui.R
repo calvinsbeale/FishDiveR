@@ -11,46 +11,53 @@ app_ui <- function() {
     theme = bslib::bs_theme(version = 5, primary = "#1B6A8F"),
     # Let pages grow and scroll, so stacked cards in narrow windows don't overlap
     fillable = FALSE,
-    header = app_css(),
+    header = shiny::tagList(app_css(), job_panel_ui()),
     bslib::nav_panel(
       "1. Project & tags",
       value = "project",
+      hint_output("project"),
       mod_project_ui("project"),
       next_button("project")
     ),
     bslib::nav_panel(
       "2. Import",
       value = "import",
+      hint_output("import"),
       mod_import_ui("import"),
       next_button("import")
     ),
     bslib::nav_panel(
       "3. Wavelets",
       value = "wavelets",
+      hint_output("wavelets"),
       mod_wavelet_ui("wavelet"),
       next_button("wavelets")
     ),
     bslib::nav_panel(
       "4. Daily stats",
       value = "stats",
+      hint_output("stats"),
       mod_stats_ui("stats"),
       next_button("stats")
     ),
     bslib::nav_panel(
       "5. PCA",
       value = "pca",
+      hint_output("pca"),
       mod_pca_ui("pca"),
       next_button("pca")
     ),
     bslib::nav_panel(
       "6. Clustering",
       value = "clustering",
+      hint_output("clustering"),
       mod_cluster_ui("cluster"),
       next_button("clustering")
     ),
     bslib::nav_panel(
       "7. Results",
       value = "results",
+      hint_output("results"),
       mod_results_ui("results")
     ),
     bslib::nav_spacer(),
@@ -69,7 +76,12 @@ app_server <- function(project_folder = NULL) {
     state <- shiny::reactiveValues(
       project = NULL,
       tags = empty_tag_metadata(),
-      refresh = 0
+      refresh = 0,
+      palette = "default",
+      # The running job, if any (start_job())
+      job = NULL,
+      # Which step of Run all is running, if any (run_all_server())
+      run_all = NULL
     )
 
     if (!is.null(project_folder)) {
@@ -90,11 +102,22 @@ app_server <- function(project_folder = NULL) {
     })
 
     mod_project_server("project", state)
-    mod_import_server("import", state)
-    mod_wavelet_server("wavelet", state)
-    mod_stats_server("stats", state)
+    # Steps 2 to 4 return how to run them for Run all
+    import_step <- mod_import_server("import", state)
+    wavelet_step <- mod_wavelet_server("wavelet", state)
+    stats_step <- mod_stats_server("stats", state)
     mod_pca_server("pca", state)
     mod_cluster_server("cluster", state)
     mod_results_server("results", state)
+
+    # Keep each step's settings in the project, and show what to do next
+    project_settings_server(input, session, state)
+    step_hints_server(output, state)
+
+    # Long steps run in a separate R process, shown in a panel with a Stop button
+    job_server(input, output, session, state)
+    run_all_server(input, state, list(
+      import = import_step$run_pending, wavelets = wavelet_step$run_pending, `daily stats` = stats_step$run_pending
+    ))
   }
 }

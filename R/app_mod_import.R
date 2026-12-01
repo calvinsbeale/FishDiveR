@@ -45,6 +45,45 @@ mod_import_ui <- function(id) {
           value = 70, min = 0, max = 100, step = 5
         )
       ),
+      bslib::layout_column_wrap(
+        width = "180px",
+        fill = FALSE,
+        shiny::selectInput(
+          ns("day_start"),
+          shiny::tagList(
+            "Days run from ",
+            help_tip(paste(
+              "Noon-to-noon days keep each night whole, which suits nocturnal and crepuscular animals.",
+              "Each day is labelled with the date it starts on. Every later step uses the same days."
+            ))
+          ),
+          choices = c("Midnight to midnight" = "0", "Noon to noon" = "12")
+        ),
+        shiny::selectInput(
+          ns("day_clock"),
+          shiny::tagList(
+            "Time of day ",
+            help_tip(paste(
+              "Local solar time starts each day at solar midnight (or noon), when the sun is lowest (or highest),",
+              "at each day's longitude from the tag's GPS file. Days then stay in step with the sun as the animal",
+              "moves east or west, which one time zone does not."
+            ))
+          ),
+          choices = c("Tag's time zone" = "zone", "Local solar time (GPS file)" = "solar")
+        ),
+        shiny::selectInput(
+          ns("depth_sign"),
+          shiny::tagList(
+            "Depths below the surface are ",
+            help_tip(paste(
+              "Most tags record depth as positive numbers, but some record it as negative numbers. 'Detected'",
+              "reverses the depths if most are below 0, with a warning. Depths then above the surface,",
+              "usually small errors of the pressure sensor, are set to 0 m and reported."
+            ))
+          ),
+          choices = c("Detected" = "auto", "Positive numbers" = "positive", "Negative numbers" = "negative")
+        )
+      ),
       shiny::uiOutput(ns("outdated_note")),
       DT::DTOutput(ns("tag_table"), fill = FALSE),
       shiny::div(
@@ -163,7 +202,10 @@ mod_import_server <- function(id, state) {
       min_coverage <- if (is.null(input$min_coverage)) 70 else input$min_coverage
       list(
         max_fill = if (is.numeric(max_fill) && !is.na(max_fill) && max_fill >= 0 && max_fill <= 360) max_fill else NA,
-        min_coverage = if (is.numeric(min_coverage) && !is.na(min_coverage) && min_coverage >= 0 && min_coverage <= 100) min_coverage else NA
+        min_coverage = if (is.numeric(min_coverage) && !is.na(min_coverage) && min_coverage >= 0 && min_coverage <= 100) min_coverage else NA,
+        day_start = if (is.null(input$day_start)) 0 else as.numeric(input$day_start),
+        solar = identical(input$day_clock, "solar"),
+        depth_sign = if (is.null(input$depth_sign)) "auto" else input$depth_sign
       )
     })
 
@@ -175,7 +217,7 @@ mod_import_server <- function(id, state) {
       gaps <- gap_settings()
       if (!is.na(gaps$max_fill) && !is.na(gaps$min_coverage)) {
         gap_changed <- vapply(status$tag_ID, function(tag) {
-          paste(changed_gap_settings(tag, state$project, gaps$max_fill, gaps$min_coverage), collapse = ", ")
+          paste(changed_gap_settings(tag, state$project, gaps$max_fill, gaps$min_coverage, gaps$day_start, gaps$solar, gaps$depth_sign), collapse = ", ")
         }, character(1))
         both <- nzchar(status$Settings_changed) & nzchar(gap_changed)
         status$Settings_changed <- paste0(status$Settings_changed, ifelse(both, ", ", ""), gap_changed)
@@ -250,28 +292,37 @@ mod_import_server <- function(id, state) {
       rows
     }
 
-    import_tags <- function(tags) {
+    # Returns whether the import started. then: see start_job()
+    import_tags <- function(tags, then = NULL) {
+      if (job_running(state)) return(FALSE)
       gaps <- gap_settings()
       if (is.na(gaps$max_fill) || is.na(gaps$min_coverage)) {
         shiny::showNotification(
           "Fill gaps up to 0 to 360 minutes, and keep days with 0 to 100% of their records.",
           type = "error", duration = 10
         )
-        return()
+        return(FALSE)
       }
+      # Tags that can't be imported are listed in the log, and not run
       log <- character()
-      shiny::withProgress(message = "Importing", value = 0, {
-        for (i in seq_len(nrow(tags))) {
-          tag <- tags[i, ]
-          shiny::incProgress(1 / nrow(tags), detail = tag$tag_ID)
-
-          problems <- validate_tag(tag)
-          if (length(problems) > 0) {
-            log <- c(log, paste0("== ", tag$tag_ID, ": skipped (", paste(problems, collapse = "; "), ")"), "")
-            next
-          }
-
-          res <- run_logged(import_tag_data(
+      units <- list()
+      for (i in seq_len(nrow(tags))) {
+        tag <- tags[i, ]
+        problems <- validate_tag(tag)
+        if (gaps$solar && (is.na(tag$GPS) || !nzchar(tag$GPS) || !file.exists(tag$GPS))) {
+          problems <- c(problems, "local solar time needs the tag's GPS file")
+        }
+        if (length(problems) > 0) {
+          log <- c(log, paste0("== ", tag$tag_ID, ": skipped (", paste(problems, collapse = "; "), ")"), "")
+          next
+        }
+        units[[length(units) + 1]] <- job_unit(
+          tag$tag_ID,
+          function(...) {
+            import_tag_data(...)
+            invisible(NULL)
+          },
+          args = list(
             tag_ID = tag$tag_ID,
             tag_deploy_UTC = tag$tag_deploy_UTC,
             tag_release_UTC = tag$tag_release_UTC,
@@ -282,15 +333,30 @@ mod_import_server <- function(id, state) {
             time_zone = tag$time_zone,
             max_fill_mins = gaps$max_fill,
             min_coverage = gaps$min_coverage,
+            depth_sign = gaps$depth_sign,
+            day_start = gaps$day_start,
+            solar_longitude = if (gaps$solar) tag$GPS else NULL,
             output = TRUE,
             output_folder = state$project,
             verbose = TRUE
-          ))
-          log <- c(log, paste0("== ", tag$tag_ID, ": ", if (res$ok) "imported" else "FAILED"), res$log, "")
-        }
-      })
+          )
+        )
+      }
       import_log(log)
-      state$refresh <- state$refresh + 1
+      if (length(units) == 0) return(FALSE)
+
+      start_job(
+        state, "Importing", units, unit_name = "tag", then = then,
+        on_result = function(res) {
+          import_log(c(import_log(), job_result_lines(res, "imported")))
+          state$refresh <- state$refresh + 1
+        },
+        on_done = function(results, status, note) {
+          import_log(c(import_log(), note))
+          # A unit stopped part way may have changed its files
+          if (status != "done") state$refresh <- state$refresh + 1
+        }
+      )
     }
 
     shiny::observeEvent(input$import_selected, {
@@ -304,6 +370,7 @@ mod_import_server <- function(id, state) {
     })
 
     shiny::observeEvent(input$remove_selected, {
+      if (job_running(state)) return()
       rows <- selected_rows()
       if (length(rows) > 0) remove_tags(state$tags$tag_ID[rows])
     })
@@ -511,6 +578,16 @@ mod_import_server <- function(id, state) {
         }
       )
       if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    # For Run all: import the tags not imported yet
+    list(run_pending = function(then) {
+      todo <- state$tags[!status()$Imported, , drop = FALSE]
+      if (nrow(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      import_tags(todo, then = then)
     })
   })
 }

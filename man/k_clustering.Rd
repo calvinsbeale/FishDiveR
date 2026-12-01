@@ -12,7 +12,8 @@ k_clustering(
   polygon = FALSE,
   output = TRUE,
   output_folder = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  palette = "default"
 )
 }
 \arguments{
@@ -37,6 +38,11 @@ Defaults to TRUE.}
 \code{output_folder} must be provided. Defaults to NULL.}
 
 \item{verbose}{Logical. If TRUE, progress messages are shown. Defaults to FALSE.}
+
+\item{palette}{Colours of the clusters: "default", the colours FishDiveR
+has always used; "colourblind", the Okabe-Ito colours, which people with
+colour blindness can tell apart, for up to 8 clusters, and the viridis
+colours for more; or a vector of at least as many colours as clusters.}
 }
 \value{
 An object of class 'kmeans' containing the k-means clustering data

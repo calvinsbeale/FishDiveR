@@ -68,7 +68,7 @@ the \code{long_gap} column. \code{\link[=create_depth_stats]{create_depth_stats(
 
 Each day's coverage is the percentage of its grid times that have a real
 record. Days with less than \code{min_coverage} are left out of the wavelet
-and depth statistics. A day with a filled gap of 6 hours has 75\%
+and depth statistics. A day with a filled gap of 6 hours has 75\\%
 coverage.
 }
 \examples{

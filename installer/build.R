@@ -39,11 +39,16 @@ lib <- file.path(r_dir, "library")
 
 # 2. Copy the packages FishDiveR and its app need to run, at the versions this R
 # uses. Packages only needed to compile others (LinkingTo) are left out.
+# Besides the imports: the app itself (shiny, bslib, DT), closing R with the
+# window (later), running steps in the background (callr), and the 3D cluster
+# view with shaded clusters (rgl, geometry).
 split_field <- function(field) {
   value <- read.dcf("DESCRIPTION", field)[1, 1]
   trimws(sub("\\(.*\\)", "", strsplit(value, ",")[[1]]))
 }
-direct <- c(split_field("Imports"), "shiny", "bslib", "DT", "later")
+direct <- c(
+  split_field("Imports"), "shiny", "bslib", "DT", "later", "callr", "rgl", "geometry"
+)
 installed <- utils::installed.packages()
 base_pkgs <- rownames(installed)[installed[, "Priority"] %in% "base"]
 needed <- unique(c(direct, unlist(tools::package_dependencies(

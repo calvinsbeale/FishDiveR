@@ -14,6 +14,7 @@ create_wavelet(
   lower_period_mins = 5,
   upper_period_hours = 24,
   pval = FALSE,
+  full_wavelet = FALSE,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
@@ -53,6 +54,15 @@ Defaults to 24 hours.}
 \item{pval}{Produce p-values or not. True or False. Default set to FALSE, see
 \code{\link[WaveletComp:analyze.wavelet]{WaveletComp::analyze.wavelet()}} for further details. P-values not used in
 further analysis, and increase computation time and file size.}
+
+\item{full_wavelet}{TRUE or FALSE. Keep the complete 'WaveletComp' object?
+By default (FALSE), the wavelet returned and saved leaves out the complex
+\code{Wave} matrix and the \code{Ampl} matrix, which FishDiveR doesn't use (\code{Ampl} is
+the square root of \code{Power}), and is saved uncompressed. The file is then
+about a third smaller, and making and saving it takes about half the time
+for long records. Use TRUE to keep them, e.g. for
+\code{\link[WaveletComp:reconstruct]{WaveletComp::reconstruct()}}; the file is then saved compressed, as before
+version 1.4.0.}
 
 \item{output}{Logical. If TRUE, output is saved to \code{output_folder}.
 Defaults to FALSE.}

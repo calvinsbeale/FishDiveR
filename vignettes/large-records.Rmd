@@ -128,6 +128,8 @@ nrow(tdr)
 attr(tdr, "TDR_plot")
 ```
 
+The memory above is needed while the wavelet is made. The wavelet `create_wavelet()` returns and saves leaves out two matrices FishDiveR doesn't use, so it is about a third smaller, and it is saved uncompressed, as it hardly compresses: for 29 days at 1 s thinned to 5 s, making and saving it took 45 s instead of 92 s, and the file was 1.2 GB instead of 1.9 GB. Use `full_wavelet = TRUE` to keep the whole WaveletComp object.
+
 The wavelet power spectrum figure made by `create_wavelet()` is thinned for drawing in the same spirit, so long records are drawn in full; the saved wavelet itself is not changed. To redraw a tag's figures from its saved wavelet without recalculating it, use `load_existing_wavelet = TRUE`:
 
 ```{r redraw, eval = FALSE}

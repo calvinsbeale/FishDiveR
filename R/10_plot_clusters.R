@@ -8,12 +8,10 @@
 #' @name plot_clusters
 #'
 #' @import ggplot2
-#' @import dplyr
 #' @importFrom patchwork wrap_plots
 #' @importFrom utils head
 #' @importFrom data.table uniqueN
 #' @importFrom data.table setDT
-#' @importFrom colorspace qualitative_hcl
 #'
 #' @inheritParams pca_data
 #' @inheritParams plot_cluster_TDR
@@ -68,7 +66,8 @@ plot_clusters <- function(tag_vector = tag_list,
                           dpi = 300,
                           output = FALSE,
                           output_folder = NULL,
-                          verbose = FALSE) {
+                          verbose = FALSE,
+                          palette = "default") {
   # Check if tag_vector is a character vector
   if (!is.character(tag_vector)) {
     stop("tag_vector should be a vector of characters. Check input.")
@@ -143,6 +142,7 @@ plot_clusters <- function(tag_vector = tag_list,
       # Load the archive data for each tag
       archive_days <- readRDS(file.path(data_folder, tag, "archive_days.rds"))
       time_zone <- attr(archive_days, "time_zone")
+      day_def <- get_day_definition(archive_days)
       archive_days$tag_ID <- tag # Add tag_ID column
 
       # Print maximum depth
@@ -194,7 +194,7 @@ plot_clusters <- function(tag_vector = tag_list,
 
       # Times since local midnight, in the tag's own time zone, before tags
       # with different time zones are combined
-      archive_days <- add_day_times(archive_days, time_zone)
+      archive_days <- add_day_times(archive_days, time_zone, day_def)
 
       # Fix the time zone to UTC before adding to list to prevent sunrise and sunset changing
       if ("sunrise" %in% names(archive_days)) {
@@ -223,6 +223,7 @@ plot_clusters <- function(tag_vector = tag_list,
     # Load the archive data for the single tag
     archive_days <- readRDS(file.path(data_folder, tag_vector, "archive_days.rds"))
     time_zone <- attr(archive_days, "time_zone")
+    day_def <- get_day_definition(archive_days)
     archive_days$tag_ID <- tag_vector # Add tag_ID column
 
     if (verbose) message(paste0("Maximum depth is ", max(archive_days$depth)))
@@ -271,7 +272,7 @@ plot_clusters <- function(tag_vector = tag_list,
     }
 
     # Times since local midnight
-    archive_days <- add_day_times(archive_days, time_zone)
+    archive_days <- add_day_times(archive_days, time_zone, day_def)
 
     # Directly assign the unique dates and tag ID for the single tag
     unique_dates <- unique(archive_days$date_only)
@@ -378,45 +379,8 @@ plot_clusters <- function(tag_vector = tag_list,
     message("\n More than 5 clusters, facet plots will be small. \n")
   }
 
-  # Custom select colours
-  custom_palette <- c(
-    "1" = "#E41A1C", # Red
-    "2" = "#377EB8", # Blue
-    "3" = "#FF7F00", # Orange
-    "4" = "#984EA3", # Purple
-    "5" = "#4DAF4A", # Green
-    "6" = "#00CED1", # Dark Turquoise
-    "7" = "#A65628", # Brown
-    "8" = "#F781BF", # Pink
-    "9" = "#999999", # Grey
-    "10" = "#344111", # Dark green
-    "11" = "#8A2BE2", # Blue Violet
-    "12" = "#FF69B4", # Hot Pink
-    "13" = "#CD5C5C", # Indian Red
-    "14" = "#7FFF00", # Chartreuse
-    "15" = "#D2691E" # Chocolate
-  )
-
-  # Function to generate additional distinct colors
-  generate_additional_colors <- function(n, existing_colors) {
-    total_colors <- n
-    additional_colors <- colorspace::qualitative_hcl(total_colors, palette = "Set3")
-    additional_colors <- additional_colors[(length(existing_colors) + 1):total_colors]
-    names(additional_colors) <- as.character((length(existing_colors) + 1):total_colors)
-    combined_palette <- c(existing_colors, additional_colors)
-    return(combined_palette)
-  }
-
-  # Generate a palette for k clusters
-  if (k > 15) {
-    additional <- k - 15
-    custom_palette <- generate_additional_colors(n = k, existing_colors = custom_palette)
-
-    # Ensure custom_palette has names
-    if (is.null(names(custom_palette))) {
-      names(custom_palette) <- as.character(1:length(custom_palette))
-    }
-  }
+  # Colours of the clusters
+  custom_palette <- cluster_palette(k, palette)
 
   # Create the lists for the facet plots
   plots_list <- list()
@@ -482,8 +446,10 @@ plot_clusters <- function(tag_vector = tag_list,
     plot_data <- as.data.frame(plot_data)
     plot_data$time <- axis_time(plot_data$day_secs)
 
-    # Create a sequence of specific times incrementing by 6 hours
-    time_breaks <- axis_time(c(6, 12, 18) * 3600)
+    # Create a sequence of specific times incrementing by 6 hours (from the
+    # hour days start, e.g. noon for noon-to-noon days)
+    offset <- if ("day_offset" %in% names(plot_data)) plot_data$day_offset[1] else 0
+    time_breaks <- axis_time(offset + c(6, 12, 18) * 3600)
 
     # Start the plot, with night shading underneath the depth line if required
     cluster_plot <- ggplot(data = plot_data, aes(x = time, y = depth))
@@ -491,7 +457,13 @@ plot_clusters <- function(tag_vector = tag_list,
     # Days without sunrise and sunset times (tags without diel statistics)
     # can't be shaded
     day_rows <- plot_data[!duplicated(plot_data$date_number), ]
-    has_sun <- if ("sunrise_secs" %in% names(day_rows)) !is.na(day_rows$sunrise_secs) & !is.na(day_rows$sunset_secs) else rep(FALSE, nrow(day_rows))
+    has_sun <- if ("sunrise_secs" %in% names(day_rows)) {
+      !is.na(day_rows$sunrise_secs) & !is.na(day_rows$sunset_secs)
+    } else if ("day_offset" %in% names(day_rows) && "daytime" %in% names(plot_data)) {
+      day_rows$date_number %in% plot_data$date_number[!is.na(plot_data$daytime)]
+    } else {
+      rep(FALSE, nrow(day_rows))
+    }
     if (diel_shade && any(!has_sun)) {
       message(
         "No night shading for ", paste0(day_rows$tag_ID[!has_sun], " ", day_rows$date_only[!has_sun], collapse = ", "),
@@ -499,7 +471,29 @@ plot_clusters <- function(tag_vector = tag_list,
       )
     }
 
-    if (diel_shade && any(has_sun)) {
+    if (diel_shade && any(has_sun) && !"sunrise_secs" %in% names(day_rows)) {
+      # Other day definitions: one rectangle per run of night records in each
+      # day, to the next record
+      pd <- plot_data[plot_data$date_number %in% day_rows$date_number[has_sun], c("date_number", "day_secs", "daytime")]
+      pd <- pd[order(pd$date_number, pd$day_secs), ]
+      is_night <- !is.na(pd$daytime) & pd$daytime == 0
+      step <- stats::median(diff(pd$day_secs)[diff(pd$date_number) == 0])
+      run <- cumsum(c(TRUE, diff(is_night) != 0 | diff(pd$date_number) != 0))
+      runs <- data.frame(date_number = pd$date_number, run = run, secs = pd$day_secs)[is_night, ]
+      if (nrow(runs) > 0) {
+        night <- data.frame(
+          date_number = tapply(runs$date_number, runs$run, `[`, 1),
+          xmin = axis_time(tapply(runs$secs, runs$run, min)),
+          xmax = axis_time(tapply(runs$secs, runs$run, max) + step)
+        )
+        cluster_plot <- cluster_plot +
+          geom_rect(
+            data = night,
+            aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+            inherit.aes = FALSE, fill = "grey85"
+          )
+      }
+    } else if (diel_shade && any(has_sun)) {
       # One rectangle per night period (midnight to sunrise, sunset to midnight)
       # for each day, using that day's sunrise and sunset. Spanning -Inf to Inf
       # fills the panel whatever the Y-axis limits.

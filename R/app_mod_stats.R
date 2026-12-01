@@ -1,5 +1,59 @@
 # App step 4: daily wavelet and depth statistics for each tag.
 
+# Choices for when night starts ("sunset") or ends ("sunrise"), with how far
+# the sun is below the horizon, for create_depth_stats()'s sunset_type and
+# sunrise_type
+#' @noRd
+sun_type_choices <- function(event = c("sunset", "sunrise")) {
+  event <- match.arg(event)
+  deg <- intToUtf8(176)
+  twilight <- if (event == "sunset") "dusk" else "dawn"
+  stats::setNames(
+    c(event, "civil", "nautical", "astronomical"),
+    c(
+      paste0(if (event == "sunset") "Sunset" else "Sunrise", " (sun at the horizon)"),
+      paste0("Civil ", twilight, " (sun 6", deg, " below)"),
+      paste0("Nautical ", twilight, " (sun 12", deg, " below)"),
+      paste0("Astronomical ", twilight, " (sun 18", deg, " below)")
+    )
+  )
+}
+
+# Help for the sun type choices
+#' @noRd
+sun_type_tip <- function(event = c("sunset", "sunrise")) {
+  event <- match.arg(event)
+  deg <- intToUtf8(176)
+  line <- function(name, text) shiny::p(class = "mb-1 text-start", shiny::strong(name), text)
+  if (event == "sunset") {
+    lines <- list(
+      shiny::p(class = "mb-1 text-start", "When night starts each day, worked out from the tag's GPS position."),
+      line("Sunset:", " the top of the sun goes below the horizon."),
+      line(paste0("Civil dusk (6", deg, "):"), " the end of civil twilight. Until then there is enough light to see outdoors; the brightest stars appear."),
+      line(paste0("Nautical dusk (12", deg, "):"), " the horizon at sea can no longer be seen, and only a faint glow is left in the sky."),
+      line(paste0("Astronomical dusk (18", deg, "):"), " the sky is fully dark.")
+    )
+  } else {
+    lines <- list(
+      shiny::p(class = "mb-1 text-start", "When night ends each day, worked out from the tag's GPS position."),
+      line(paste0("Astronomical dawn (18", deg, "):"), " the sky starts to lighten."),
+      line(paste0("Nautical dawn (12", deg, "):"), " the horizon at sea can be seen again."),
+      line(paste0("Civil dawn (6", deg, "):"), " the start of civil twilight: enough light to see outdoors."),
+      line("Sunrise:", " the top of the sun comes above the horizon.")
+    )
+  }
+  shiny::tagList(
+    lines,
+    shiny::p(
+      class = "mb-0 text-start",
+      paste0(
+        "Near the equator each 6", deg, " step takes about 25 minutes, and longer towards the poles, ",
+        "where in summer the sun may not get far enough below the horizon."
+      )
+    )
+  )
+}
+
 #' @noRd
 mod_stats_ui <- function(id) {
   ns <- shiny::NS(id)
@@ -33,14 +87,46 @@ mod_stats_ui <- function(id) {
         shiny::conditionalPanel(
           "input.diel_source == 'gps'",
           ns = ns,
-          shiny::selectInput(
-            ns("sunset_type"), "Sunrise and sunset type",
-            choices = c("Civil" = "civil", "Nautical" = "nautical", "Astronomical" = "astronomical"),
-            width = "200px"
+          bslib::layout_column_wrap(
+            width = "200px",
+            fill = FALSE,
+            shiny::selectInput(
+              ns("sunset_type"),
+              shiny::tagList("Night starts at ", help_tip(sun_type_tip("sunset"), wide = TRUE)),
+              choices = sun_type_choices("sunset")
+            ),
+            shiny::selectInput(
+              ns("sunrise_type"),
+              shiny::tagList("Night ends at ", help_tip(sun_type_tip("sunrise"), wide = TRUE)),
+              choices = sun_type_choices("sunrise")
+            )
+          ),
+          shiny::checkboxInput(
+            ns("fill_gps"),
+            shiny::tagList(
+              "Fill gaps of up to 7 days in GPS files ",
+              help_tip(paste(
+                "Days without a position are filled along a straight line between the positions either side, at the",
+                "same speed throughout. The log gives the average speed needed, with a warning above 2 m/s.",
+                "Without this, a GPS file with missing days stops with an error listing them."
+              ))
+            ),
+            value = FALSE
+          ),
+          shiny::checkboxInput(
+            ns("fixed_no_gps"),
+            shiny::tagList(
+              "Tags without a GPS file use fixed times ",
+              help_tip(paste(
+                "Tags with a GPS file use it; tags without one use the fixed sunrise and sunset times below.",
+                "The methods text says which tags used which. Without this, a tag without a GPS file stops the step."
+              ))
+            ),
+            value = FALSE
           )
         ),
         shiny::conditionalPanel(
-          "input.diel_source == 'fixed'",
+          "input.diel_source == 'fixed' || input.fixed_no_gps",
           ns = ns,
           bslib::layout_column_wrap(
             width = "160px",
@@ -49,6 +135,18 @@ mod_stats_ui <- function(id) {
             masked_input(ns("sunset_time"), "Fixed sunset (local)", pattern = "hh:mm:ss", value = "18:00:00")
           )
         )
+      ),
+      shiny::numericInput(
+        ns("surface_threshold"),
+        shiny::tagList(
+          "Near the surface: shallower than (m) ",
+          help_tip(paste(
+            "Records shallower than this count as near the surface, for the proportion of time near the surface",
+            "and its diel difference. 7.5 m suits large fish; shallow divers such as seabirds, turtles and seals",
+            "may need less."
+          ))
+        ),
+        value = 7.5, min = 0, step = 0.5
       ),
       shiny::checkboxInput(
         ns("mask_ends"),
@@ -107,6 +205,12 @@ mod_stats_server <- function(id, state) {
 
     is_time <- function(x) isTRUE(grepl("^\\d{2}:\\d{2}:\\d{2}$", x))
 
+    # The surface threshold, the create_depth_stats() default until set
+    surface_threshold <- function() {
+      x <- input$surface_threshold
+      if (is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0) x else 7.5
+    }
+
     # One row per imported tag
     tag_info <- shiny::reactive({
       state$refresh
@@ -132,7 +236,7 @@ mod_stats_server <- function(id, state) {
     diel_source <- function(info) {
       if (!isTRUE(input$diel)) return(rep("Not used", nrow(info)))
       if (input$diel_source == "fixed") return(rep("Fixed times", nrow(info)))
-      ifelse(info$has_gps, "GPS file", "No GPS file")
+      ifelse(info$has_gps, "GPS file", if (isTRUE(input$fixed_no_gps)) "Fixed times" else "No GPS file")
     }
 
     # Problems with the diel settings for some tags, which stop them running
@@ -146,7 +250,7 @@ mod_stats_server <- function(id, state) {
       if (length(no_gps) > 0) {
         msgs <- c(msgs, paste0(
           "No GPS file for ", paste(no_gps, collapse = ", "), ". Add one in step 1, ",
-          "choose fixed times for all tags, or turn off diel statistics."
+          "tick 'Tags without a GPS file use fixed times', choose fixed times for all tags, or turn off diel statistics."
         ))
       }
       msgs
@@ -199,62 +303,89 @@ mod_stats_server <- function(id, state) {
       if (length(log) == 0) "No statistics made yet this session." else paste(log, collapse = "\n")
     })
 
-    run_stats <- function(tag_IDs) {
+    # Returns whether the run started. then: see start_job()
+    run_stats <- function(tag_IDs, then = NULL) {
+      if (job_running(state)) return(FALSE)
       info <- tag_info()
       problems <- diel_problems(info[info$tag_ID %in% tag_IDs, , drop = FALSE])
       if (length(problems) > 0) {
         shiny::showNotification(paste(problems, collapse = " "), type = "error", duration = 10)
-        return()
+        return(FALSE)
       }
 
-      log <- character()
-      shiny::withProgress(message = "Daily statistics", value = 0, {
-        for (i in seq_along(tag_IDs)) {
-          tag <- tag_IDs[i]
-          row <- info[info$tag_ID == tag, ]
-          shiny::setProgress(value = (i - 1) / length(tag_IDs), detail = paste0(tag, " (", i, " of ", length(tag_IDs), ")"))
-          started <- Sys.time()
+      # Each tag's wavelet statistics, then its depth statistics
+      units <- lapply(tag_IDs, function(tag) {
+        row <- info[info$tag_ID == tag, ]
+        use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
+        job_unit(
+          tag,
+          function(tag, project, wavelet, mask_ends, depth_args) {
+            wave_res <- if (wavelet) {
+              job_detail("Wavelet statistics")
+              run_logged({
+                wavelet <- readRDS(file.path(project, tag, "1_Wavelets", paste0(tag, "_wavelet.rds")))
+                create_wavelet_stats(
+                  wavelet, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE,
+                  mask_ends = mask_ends
+                )
+                invisible(NULL)
+              })
+            } else {
+              list(ok = FALSE, log = "Skipped wavelet statistics: no wavelet yet.")
+            }
+            gc()
 
-          wave_res <- if (row$wavelet) {
-            run_logged({
-              wavelet <- readRDS(file.path(state$project, tag, "1_Wavelets", paste0(tag, "_wavelet.rds")))
-              create_wavelet_stats(
-                wavelet, tag_ID = tag, output = TRUE, output_folder = state$project, verbose = TRUE,
-                mask_ends = isTRUE(input$mask_ends)
-              )
+            job_detail("Depth statistics")
+            depth_res <- run_logged({
+              archive <- readRDS(file.path(project, tag, "archive_days.rds"))
+              do.call(create_depth_stats, c(list(archive = archive, tag_ID = tag), depth_args))
               invisible(NULL)
             })
-          } else {
-            list(ok = FALSE, log = "Skipped wavelet statistics: no wavelet yet.")
-          }
-          gc()
-
-          use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
-          depth_res <- run_logged({
-            archive <- readRDS(file.path(state$project, tag, "archive_days.rds"))
-            create_depth_stats(
-              archive = archive,
-              tag_ID = tag,
+            list(wave = wave_res, depth = depth_res)
+          },
+          args = list(
+            tag = tag,
+            project = state$project,
+            wavelet = isTRUE(row$wavelet),
+            mask_ends = isTRUE(input$mask_ends),
+            depth_args = list(
               diel = isTRUE(input$diel),
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
               sunset_time = if (isTRUE(input$diel) && !use_gps) input$sunset_time else NULL,
               GPS = if (use_gps) row$gps else FALSE,
-              sunset_type = input$sunset_type,
+              sunset_type = if (is.null(input$sunset_type)) "sunset" else input$sunset_type,
+              sunrise_type = if (is.null(input$sunrise_type)) "sunrise" else input$sunrise_type,
+              fill_gps = isTRUE(input$fill_gps),
+              surface_threshold = surface_threshold(),
               output = TRUE,
               output_folder = state$project,
               verbose = TRUE
             )
-            invisible(NULL)
-          })
-
-          minutes <- round(as.numeric(difftime(Sys.time(), started, units = "mins")), 1)
-          status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
-          log <- c(log, paste0("== ", tag, ": ", status, " (", minutes, " min)"), wave_res$log, depth_res$log, "")
-          stats_log(log)
-        }
-        shiny::setProgress(1)
+          )
+        )
       })
-      state$refresh <- state$refresh + 1
+
+      stats_log(character())
+      start_job(
+        state, "Daily statistics", units, unit_name = "tag", then = then,
+        on_result = function(res) {
+          lines <- if (!res$ok) {
+            job_result_lines(res, time = TRUE)
+          } else {
+            wave_res <- res$value$wave
+            depth_res <- res$value$depth
+            status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
+            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, "")
+          }
+          stats_log(c(stats_log(), lines))
+          state$refresh <- state$refresh + 1
+        },
+        on_done = function(results, status, note) {
+          stats_log(c(stats_log(), note))
+          # A unit stopped part way may have changed its files
+          if (status != "done") state$refresh <- state$refresh + 1
+        }
+      )
     }
 
     shiny::observeEvent(input$run_selected, {
@@ -308,6 +439,17 @@ mod_stats_server <- function(id, state) {
       first <- intersect("date_only", names(stats))
       stats <- stats[, c(first, setdiff(names(stats), first)), drop = FALSE]
       DT::datatable(stats, rownames = FALSE, selection = "none", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
+    })
+
+    # For Run all: make the statistics the imported tags don't have yet
+    list(run_pending = function(then) {
+      info <- tag_info()
+      todo <- if (is.null(info)) character() else info$tag_ID[is.na(info$depth_days) | (info$wavelet & is.na(info$wave_days))]
+      if (length(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      run_stats(todo, then = then)
     })
   })
 }

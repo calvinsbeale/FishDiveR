@@ -86,6 +86,23 @@ mod_results_ui <- function(id) {
         shiny::h6("Log", class = "mt-3"),
         shiny::verbatimTextOutput(ns("log"))
       )
+    ),
+    bslib::card(
+      bslib::card_header("Results table and methods"),
+      shiny::p(
+        "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
+        "records, the position (from GPS files), the depth statistics and the principal component scores. The",
+        "methods text describes the settings used in each step, with references: check and edit it before use.",
+        "The R script has the FishDiveR code that repeats the analysis with those settings, to keep with your",
+        "results or to carry on in R."
+      ),
+      shiny::div(
+        shiny::downloadButton(ns("download_table"), "Download results table (csv)", class = "btn-primary"),
+        shiny::downloadButton(ns("download_methods"), "Download methods text"),
+        shiny::downloadButton(ns("download_script"), "Download R script")
+      ),
+      shiny::uiOutput(ns("methods_note")),
+      shiny::verbatimTextOutput(ns("methods"))
     )
   )
 }
@@ -117,6 +134,60 @@ mod_results_server <- function(id, state) {
 
     k <- shiny::reactive(length(unique(kmeans_result()$cluster)))
     result_tags <- shiny::reactive(unique(as.character(kmeans_result()$tag_ID)))
+
+    ## Results table and methods text
+    gps_files <- shiny::reactive({
+      tags <- state$tags
+      has_gps <- !is.na(tags$GPS) & nzchar(tags$GPS)
+      stats::setNames(tags$GPS[has_gps], tags$tag_ID[has_gps])
+    })
+
+    table_data <- shiny::reactive({
+      file <- file.path(input$source, "5_k-means", "combined_stats.rds")
+      shiny::req(file.exists(file))
+      results_table(kmeans_result(), readRDS(file), data_folder = state$project, GPS = gps_files())
+    })
+
+    # The seed set before k-means, if any
+    kmeans_seed <- function() {
+      seed <- read_project_settings(state$project)[["cluster-seed"]]
+      if (isTRUE(seed >= 0)) round(seed) else NULL
+    }
+
+    methods <- shiny::reactive({
+      state$refresh
+      methods_text(state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed())
+    })
+
+    output$download_table <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_results_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(table_data(), file, row.names = FALSE)
+    )
+
+    output$download_methods <- shiny::downloadHandler(
+      filename = function() "FishDiveR_methods.txt",
+      content = function(file) writeLines(methods(), file)
+    )
+
+    output$download_script <- shiny::downloadHandler(
+      filename = function() "FishDiveR_script.R",
+      content = function(file) {
+        script <- r_script(
+          state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
+          GPS = gps_files()
+        )
+        writeLines(script, file)
+      }
+    )
+
+    output$methods_note <- shiny::renderUI({
+      if (length(sources()) == 0) shiny::p(class = "text-muted mt-2", "Run k-means in step 6 first.")
+    })
+
+    output$methods <- shiny::renderText({
+      shiny::req(length(sources()) > 0)
+      methods()
+    })
 
     output$source_note <- shiny::renderUI({
       if (length(sources()) == 0) {
@@ -195,7 +266,8 @@ mod_results_server <- function(id, state) {
         X_lim = x_lim,
         Y_lim = c(0, s$y_max, s$y_step),
         date_breaks = s$date_breaks,
-        legend = s$legend
+        legend = s$legend,
+        palette = state$palette
       ))
       shiny::validate(shiny::need(res$ok, paste(res$log, collapse = "\n")))
       res$value
@@ -247,32 +319,48 @@ mod_results_server <- function(id, state) {
     })
 
     shiny::observeEvent(input$create_days, {
+      if (job_running(state)) return()
       if (!isTRUE(input$no_days >= 1) || !isTRUE(input$days_every >= 1) || !isTRUE(input$days_y_max > 0) ||
         !isTRUE(input$days_y_step > 0) || !isTRUE(input$dpi > 0)) {
         shiny::showNotification("Fill in all the plot settings.", type = "error")
         return()
       }
-      started <- Sys.time()
-      res <- shiny::withProgress(message = "Plotting example days", value = 0.5, run_logged({
-        plot_clusters(
+      shaded <- isTRUE(input$diel_shade)
+      unit <- job_unit(
+        "Example days",
+        function(...) {
+          plot_clusters(...)
+          invisible(NULL)
+        },
+        args = list(
           tag_vector = result_tags(),
           data_folder = state$project,
           kmeans_result = kmeans_result(),
           No_days = round(input$no_days),
           every_nth = round(input$days_every),
           Y_lim = c(0, input$days_y_max, input$days_y_step),
-          diel_shade = isTRUE(input$diel_shade),
+          diel_shade = shaded,
           dpi = input$dpi,
           output = TRUE,
           output_folder = state$project,
-          verbose = TRUE
+          verbose = TRUE,
+          palette = state$palette
         )
-        invisible(NULL)
-      }))
-      took <- format_duration(as.numeric(difftime(Sys.time(), started, units = "secs")))
-      days_time(paste0(if (res$ok) "Last plots took " else "Failed after ", took, if (isTRUE(input$diel_shade)) " (with night shading)." else "."))
-      results_log(c(paste0("== Example days: ", if (res$ok) "done" else "FAILED", " (", took, ")"), res$log))
-      state$refresh <- state$refresh + 1
+      )
+      start_job(
+        state, "Plotting example days", list(unit),
+        on_done = function(results, status, note) {
+          if (length(results) == 0) {
+            results_log(c("== Example days: stopped", note))
+            return()
+          }
+          res <- results[[1]]
+          took <- format_duration(res$seconds)
+          days_time(paste0(if (res$ok) "Last plots took " else "Failed after ", took, if (shaded) " (with night shading)." else "."))
+          results_log(c(paste0("== Example days: ", if (res$ok) "done" else "FAILED", " (", took, ")"), res$log, note))
+          state$refresh <- state$refresh + 1
+        }
+      )
     })
 
     output$days_time <- shiny::renderText(days_time())

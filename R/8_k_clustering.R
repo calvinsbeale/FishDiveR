@@ -8,16 +8,8 @@
 #' @import ggplot2
 #' @importFrom scales muted
 #' @importFrom scales alpha
-#' @importFrom rgl plot3d
-#' @importFrom rgl triangles3d
-#' @importFrom rgl legend3d
-#' @importFrom colorspace qualitative_hcl
-#' @importFrom geometry convhulln
 #' @importFrom stats kmeans
 #' @importFrom grDevices rainbow
-#' @importFrom tidyr replace_na
-#' @importFrom tidyr pivot_longer
-#' @importFrom dplyr mutate
 #' @importFrom grDevices colorRampPalette
 #'
 #' @inheritParams select_k
@@ -27,6 +19,10 @@
 #'   points. Defaults to FALSE.
 #' @param output TRUE or FALSE. Whether or not to output the results.
 #'   Defaults to TRUE.
+#' @param palette Colours of the clusters: "default", the colours FishDiveR
+#'   has always used; "colourblind", the Okabe-Ito colours, which people with
+#'   colour blindness can tell apart, for up to 8 clusters, and the viridis
+#'   colours for more; or a vector of at least as many colours as clusters.
 #'
 #' @details
 #' This function relies on random initialisation in k-means clustering.
@@ -71,8 +67,8 @@ k_clustering <- function(kmeans_data,
                          polygon = FALSE,
                          output = TRUE,
                          output_folder = NULL,
-                         verbose = FALSE
-                         ) {
+                         verbose = FALSE,
+                         palette = "default") {
   # Check if kmeans_data is a data frame
   if (!is.data.frame(kmeans_data)) {
     stop("kmeans_data must be a data frame. \n")
@@ -141,6 +137,9 @@ k_clustering <- function(kmeans_data,
     return(euclidean_distance)
   })
 
+  # The settings used, for the methods text (see methods_text())
+  kmeans_result$settings <- list(k = k, nstart = nstart, standardise = standardise, iter.max = 50)
+
   # Assign tag_ID column
   kmeans_result$tag_ID <- tag_IDs
 
@@ -165,51 +164,23 @@ k_clustering <- function(kmeans_data,
   # Use intersect to find common column names between the dataframe and the desired columns
   existing_pcs <- intersect(names(numeric_data), desired_pcs)
 
-  # Custom select colours
-  custom_palette <- c(
-    "1" = "#E41A1C", # Red
-    "2" = "#377EB8", # Blue
-    "3" = "#FF7F00", # Orange
-    "4" = "#984EA3", # Purple
-    "5" = "#4DAF4A", # Green
-    "6" = "#00CED1", # Dark Turquoise
-    "7" = "#A65628", # Brown
-    "8" = "#F781BF", # Pink
-    "9" = "#999999", # Grey
-    "10" = "#344111", # Dark green
-    "11" = "#8A2BE2", # Blue Violet
-    "12" = "#FF69B4", # Hot Pink
-    "13" = "#CD5C5C", # Indian Red
-    "14" = "#7FFF00", # Chartreuse
-    "15" = "#D2691E" # Chocolate
-  )
-
-  # Function to generate additional distinct colors
-  generate_additional_colors <- function(n, existing_colors) {
-    total_colors <- n
-    additional_colors <- colorspace::qualitative_hcl(total_colors, palette = "Set3")
-    additional_colors <- additional_colors[(length(existing_colors) + 1):total_colors]
-    names(additional_colors) <- as.character((length(existing_colors) + 1):total_colors)
-    combined_palette <- c(existing_colors, additional_colors)
-    return(combined_palette)
-  }
-
-  # Generate a palette for k clusters
-  if (k > 15) {
-    additional <- k - 15
-    custom_palette <- generate_additional_colors(n = k, existing_colors = custom_palette)
-
-    # Ensure custom_palette has names
-    if (is.null(names(custom_palette))) {
-      names(custom_palette) <- as.character(1:length(custom_palette))
-    }
-  }
+  # Colours of the clusters
+  custom_palette <- cluster_palette(k, palette)
 
   # Skip all output to meet CRAN speed tests
   if (output) {
 
-    # Create the 3d plot of the top three PC's
-    if (length(existing_pcs) == length(desired_pcs)) {
+    # Create the 3d plot of the top three PC's. It needs the 'rgl' package,
+    # and the polygons the 'geometry' package, which are optional
+    has_rgl <- requireNamespace("rgl", quietly = TRUE)
+    if (!has_rgl && verbose) {
+      message("The 3D cluster plot needs the 'rgl' package: install.packages(\"rgl\")")
+    }
+    if (polygon && has_rgl && !requireNamespace("geometry", quietly = TRUE)) {
+      if (verbose) message("The cluster polygons need the 'geometry' package: install.packages(\"geometry\")")
+      polygon <- FALSE
+    }
+    if (has_rgl && length(existing_pcs) == length(desired_pcs)) {
       top_3_pcs <- numeric_data[, existing_pcs]
 
       # Extract cluster assignments from k-means result
@@ -265,7 +236,7 @@ k_clustering <- function(kmeans_data,
           }
         }
       }
-    } else {
+    } else if (has_rgl) {
       if (verbose) message("One or more of PC1, PC2, PC3 do not exist. Skipping 3d cluster plot.")
     }
 
@@ -338,7 +309,7 @@ k_clustering <- function(kmeans_data,
     cluster_means <- aggregate(numeric_data, by = list(cluster = kmeans_result$cluster), FUN = mean)
 
     # Reshape data to long format for ggplot
-    cluster_means <- tidyr::pivot_longer(cluster_means, -cluster, names_to = "Variable", values_to = "Mean")
+    cluster_means <- stack_rows(cluster_means, "cluster", "Variable", "Mean")
 
     # Ensure 'Variable' is an ordered factor based on its unique appearance order
     cluster_means$Variable <- factor(cluster_means$Variable, levels = unique(cluster_means$Variable))

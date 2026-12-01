@@ -6,7 +6,9 @@
 #'
 #' @details
 #' Data are cropped to full days from midnight to midnight in local time based on
-#' the time zone supplied. If \code{output = TRUE}, the cropped data are saved as
+#' the time zone supplied, or as set by \code{day_start} and
+#' \code{solar_longitude}. All later steps use the same days. If
+#' \code{output = TRUE}, the cropped data are saved as
 #' \code{archive_days.rds} in the tag's folder within \code{output_folder},
 #' with the settings used (archive, deployment and release times, columns and
 #' time zone) in \code{import_settings.rds}. The app uses these to warn when a
@@ -19,6 +21,12 @@
 #' statistics. Days with less than \code{min_coverage} percent of their records
 #' are left out of the statistics. The sampling check of the records before
 #' they were put on the grid is kept as \code{attr(archive, "sampling_report")}.
+#'
+#' Depths above the surface (below 0) are usually small errors of the pressure
+#' sensor, and are set to 0 m. How many there were, and on which days, is kept
+#' as \code{attr(archive, "depth_check")}. A warning is given if more than 1\%
+#' of records are above the surface, or any by more than 5 m, which may show
+#' the sensor drifting.
 #'
 #' @name import_tag_data
 #'
@@ -51,6 +59,24 @@
 #'   for analysis (default 5, at most 360). See [regularise_archive()].
 #' @param min_coverage The percentage of a day's records that must be real (not
 #'   filled) for the day to be analysed (default 70).
+#' @param skip "auto" (the default) to find the column names below any lines
+#'   of text at the top of the file (e.g. the tag's serial number and
+#'   settings), or the number of lines to skip before the column names.
+#' @param depth_sign "auto" (the default), "positive" or "negative": whether
+#'   depths below the surface are recorded as positive or negative numbers.
+#'   With "auto", depths are reversed if most of them are below 0, with a
+#'   warning. Depths then above the surface (below 0, e.g. from the pressure
+#'   sensor drifting) are set to 0 m; see Details.
+#' @param day_start The hour each day starts: 0 (the default) for days from
+#'   midnight to midnight, or 12 for days from noon to noon, which keep the
+#'   nights of nocturnal animals whole. Each day is labelled with the date it
+#'   starts on.
+#' @param solar_longitude NULL (the default) for days in the tag's time zone,
+#'   or for days in local solar time: a longitude (e.g. of the deployment), a
+#'   data frame of 'date' and 'lon', or the path of a GPS csv file (as for
+#'   [create_depth_stats()]). Days then start at solar midnight (or, with
+#'   \code{day_start = 12}, solar noon) at each day's longitude, so they stay in
+#'   step with the sun as the animal moves east or west.
 #' @param output Logical. If TRUE, output is saved to \code{output_folder}.
 #'   Defaults to FALSE.
 #' @param output_folder Output folder path. If \code{output = TRUE},
@@ -101,6 +127,10 @@ import_tag_data <- function(tag_ID,
                             date_format = NULL,
                             max_fill_mins = 5,
                             min_coverage = 70,
+                            skip = "auto",
+                            depth_sign = "auto",
+                            day_start = 0,
+                            solar_longitude = NULL,
                             output = FALSE,
                             output_folder = NULL,
                             verbose = FALSE) {
@@ -133,11 +163,29 @@ import_tag_data <- function(tag_ID,
   if (!is.null(date_format) && (!is.character(date_format) || length(date_format) != 1 || !grepl("%", date_format))) {
     stop("date_format must be NULL, to detect it, or a strptime() format such as '%d/%m/%Y %H:%M:%S'.")
   }
+  if (!identical(skip, "auto") && (!is.numeric(skip) || length(skip) != 1 || is.na(skip) || skip < 0 || skip != round(skip))) {
+    stop("skip must be \"auto\" or a number of lines to skip before the column names.")
+  }
+  if (!is.character(depth_sign) || length(depth_sign) != 1 || !depth_sign %in% c("auto", "positive", "negative")) {
+    stop("depth_sign must be \"auto\", \"positive\" (depths below the surface are positive numbers) or \"negative\".")
+  }
+  # Longitudes for local solar time, from a GPS file if given one
+  if (is.character(solar_longitude)) {
+    if (length(solar_longitude) != 1 || !file.exists(solar_longitude)) stop("solar_longitude must be a longitude, a data frame of 'date' and 'lon', or the path of a GPS csv file.")
+    solar_longitude <- suppressWarnings(read_gps(solar_longitude, fill = TRUE, max_gap_days = Inf))
+  }
+  day_def <- day_definition(day_start, solar_longitude)
+
+  # Lines of text before the column names, e.g. the tag's serial number and
+  # settings, are skipped
+  if (identical(skip, "auto")) skip <- find_header_skip(archive, depth_col)
+  if (skip > 0 && verbose) message("Skipped ", skip, " line(s) before the column names.")
 
   # Read the data using fread, with the date-times as text to read below
   cols <- if (is.na(temp_col)) c(date_time_col, depth_col) else c(date_time_col, depth_col, temp_col)
   tag_archive <- data.table::fread(
     archive,
+    skip = if (skip > 0) skip else "__auto__",
     select = cols, col.names = c("date", "depth", if (!is.na(temp_col)) "temp"),
     colClasses = list(character = date_time_col)
   )
@@ -235,15 +283,16 @@ import_tag_data <- function(tag_ID,
     }
   }
 
-  # Convert deployment and retrieval date_times to local time zone for cropping to full local days
-  deploy_local <- lubridate::with_tz(as.POSIXct(tag_deploy_UTC, tz = "UTC"), tzone = time_zone)
-  release_local <- lubridate::with_tz(as.POSIXct(tag_release_UTC, tz = "UTC"), tzone = time_zone)
-
-  # Find the start of the first full day after deployment and end of the last full day before retrieval
-  start_full_day <- lubridate::ceiling_date(deploy_local, unit = "day")
-
-  # Find the end of the last full day before retrieval
-  end_full_day <- lubridate::floor_date(release_local, unit = "day")
+  # Crop to full days: from the start of the first full day after deployment
+  # to the end of the last full day before release. Days run from local
+  # midnight unless day_start or solar_longitude say otherwise.
+  bounds <- day_bounds(deploy_date, release_date, time_zone, day_def)
+  start_full_day <- bounds$start[bounds$start >= deploy_date][1]
+  end_full_day <- rev(bounds$start[bounds$start <= release_date])[1]
+  if (is.na(start_full_day) || is.na(end_full_day) || end_full_day <= start_full_day) {
+    stop("There is no full day between the deployment and release times.")
+  }
+  if (verbose && !is_default_days(day_def)) message("Days run from ", describe_days(day_def), ".")
 
   # Filter the data directly using logical indexing
   tag_archive <- tag_archive[tag_archive$date >= start_full_day & tag_archive$date < end_full_day, ]
@@ -255,14 +304,13 @@ import_tag_data <- function(tag_ID,
   sampling_interval <- as.numeric(difftime(tag_archive$date[2], tag_archive$date[1], units = "secs"))
   if (verbose) message(paste0("Depth sampling interval is ", sampling_interval, " seconds"))
 
-  # Count values less than 0 in the depth column before correction
-  values_above_zero <- sum(tag_archive$depth < 0)
-
-  # Fix depth above the surface (<0)
-  tag_archive$depth <- ifelse(tag_archive$depth < 0, 0, tag_archive$depth)
-
-  # Report the number of values changed
-  if (verbose) message("Number of depth values corrected (above 0):", values_above_zero)
+  # Check the depths: reverse them if recorded as negative numbers below the
+  # surface, and set those above the surface (below 0, e.g. from sensor
+  # drift) to 0
+  tag_archive$date_only <- day_of(tag_archive$date, time_zone, day_def)
+  depth_report <- check_depths(tag_archive$depth, tag_archive$date_only, depth_sign = depth_sign, verbose = verbose)
+  tag_archive$depth <- attr(depth_report, "depth")
+  attr(depth_report, "depth") <- NULL
 
   # Print mean, SD and maximum depths
   if (verbose) message(paste0(
@@ -295,17 +343,16 @@ import_tag_data <- function(tag_ID,
   # Print the number of days in the full days data set
   if (verbose) message(paste0("Number of full days in dataset: ", num_days + 1))
 
-  # Create date_only column
-  tag_archive$date_only <- as.Date(format(lubridate::with_tz(tag_archive$date, tzone = time_zone), "%Y-%m-%d"))
-
-  # Set time zone attribute
+  # Set time zone and day definition attributes
   attr(tag_archive, "time_zone") <- time_zone
+  attr(tag_archive, "day_definition") <- day_def
 
   # Put the records on a regular time grid, filling short gaps
   tag_archive <- regularise_archive(
     tag_archive,
     max_fill_mins = max_fill_mins, min_coverage = min_coverage, verbose = verbose
   )
+  attr(tag_archive, "depth_check") <- depth_report
 
   if (isTRUE(output)) {
     if (is.null(output_folder)) {
@@ -327,7 +374,15 @@ import_tag_data <- function(tag_ID,
       temp_col = temp_col,
       time_zone = time_zone,
       max_fill_mins = max_fill_mins,
-      min_coverage = min_coverage
+      min_coverage = min_coverage,
+      skip = skip,
+      depth_sign = depth_report$sign,
+      day_start = day_start,
+      solar_longitude = day_def$solar,
+      interval_s = attr(tag_archive, "interval_s"),
+      days_kept = sum(attr(tag_archive, "day_coverage")$kept),
+      days_total = nrow(attr(tag_archive, "day_coverage")),
+      depth_check = depth_report[c("sign", "sign_detected", "records", "above_surface", "percent_above", "shallowest")]
     ), file = file.path(output_folder, tag_ID, "import_settings.rds"))
 
     if (verbose) message(paste0("Output file: ", output_folder, "/", tag_ID, "/archive_days.rds"))

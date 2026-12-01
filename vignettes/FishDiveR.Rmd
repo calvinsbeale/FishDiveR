@@ -61,6 +61,8 @@ dir.create(project, showWarnings = FALSE)
 
 `import_tag_data()` reads a csv archive with a date-time column and a depth column, crops it to the deployment, and then to whole days (midnight to midnight) in the local time zone. The cropped record is saved as `archive_days.rds` in the tag's folder.
 
+Days can instead run from noon to noon (`day_start = 12`), which keeps the nights of nocturnal animals whole, or in local solar time from the animal's longitude (`solar_longitude`). Lines of text above the column names are skipped, depths recorded as negative numbers are reversed, and depths above the surface are set to 0 m and reported in `attr(archive_days, "depth_check")`.
+
 ```{r import}
 archive_days <- import_tag_data(
   tag_ID = "data",
@@ -154,7 +156,9 @@ dim(wave_stats)
 
 `create_depth_stats()` calculates daily statistics from the full-resolution depth record: mean, standard deviation, minimum and maximum depth, mean vertical speed, maximum descent and ascent speeds, skewness and kurtosis of depth, and the proportion of time near the surface.
 
-With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`.
+With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`. With a GPS file, `sunset_type` sets when night starts and `sunrise_type` when it ends: `"sunset"` and `"sunrise"` (the sun at the horizon, the default), or `"civil"`, `"nautical"` or `"astronomical"` dusk and dawn (the sun 6, 12 or 18 degrees below the horizon). `sunrise_type` is the same as `sunset_type` unless set, so `sunset_type = "civil"` below uses civil dusk and dawn. Each tag is run on its own, so tags without a GPS file can use fixed times while the others use their GPS files; `methods_text()` says which tags used which.
+
+Near the poles, days when the sun doesn't reach the chosen height are all day or all night, and have diel differences of 0. A GPS file needs one position per day; `fill_gps = TRUE` fills gaps of up to 7 days along a straight line, reporting the speed needed. `surface_threshold` sets the depth counted as near the surface (7.5 m by default).
 
 ```{r depth-stats}
 depth_stats <- create_depth_stats(
@@ -223,6 +227,17 @@ table(Cluster = kmeans_result$cluster)
 
 With only ten days, these clusters are just for illustration: real analyses need many more days for meaningful clusters.
 
+`k_clustering()` and the plots below take `palette = "colourblind"` for colours that people with colour blindness can tell apart.
+
+### How stable are the clusters?
+
+K-means numbers its clusters at random, so the same behaviour can be cluster 1 in one run and cluster 3 in the next. `compare_clusters()` matches the clusters of two runs by the highest total F1 score, e.g. to compare clusters from records thinned with `thin_archive()` with those from the full records. `cluster_stability()` uses it to rerun k-means on many random subsets of the days and see how often each cluster is found again: mean Jaccard similarities above 0.75 suggest a stable cluster, and below 0.5 one that dissolves (Hennig 2007).
+
+```{r stability}
+stability <- cluster_stability(kmeans_data, k = 4, kmeans_result = kmeans_result, n_resamples = 20, nstart = 10, seed = 1)
+stability$clusters
+```
+
 ## 6. Plot the results
 
 `plot_cluster_TDR()` plots a tag's depth record with each day coloured by its cluster.
@@ -256,6 +271,15 @@ plots <- plot_clusters(
 
 ```{r example-days-figure, echo = FALSE, out.width = "70%", fig.alt = "The most typical day of each of the four clusters, stacked, with night shaded grey."}
 include_saved_figure(file.path(project, "data", "6_Cluster-plots.K=4_shaded", "Cluster_facet.png"))
+```
+
+## Export the results
+
+`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app. The script is commented for readers who don't know FishDiveR, so it can be shared with a paper for reviewers and readers to repeat the analysis.
+
+```{r export}
+results <- results_table(kmeans_result, kmeans_data, data_folder = project)
+head(results[, 1:6])
 ```
 
 ## Analysing several tags together

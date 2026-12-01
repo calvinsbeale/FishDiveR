@@ -51,5 +51,8 @@ utils::globalVariables(c(
   "temp",
   "group",
   "percent",
-  "midpoint"
+  "midpoint",
+  "PC1",
+  "PC2",
+  "f1"
 ))

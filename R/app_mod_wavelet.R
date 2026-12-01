@@ -346,22 +346,19 @@ mod_wavelet_server <- function(id, state) {
 
     # Run new wavelets with the current settings, or with redraw = TRUE load
     # each tag's saved wavelet and redraw its figures with its own settings
-    run_wavelets <- function(tag_IDs, redraw = FALSE) {
-      log <- character()
-      shiny::withProgress(message = if (redraw) "Redrawing wavelet figures" else "Wavelet analysis", value = 0, {
-        for (i in seq_along(tag_IDs)) {
-          tag <- tag_IDs[i]
-          shiny::setProgress(value = (i - 1) / length(tag_IDs), detail = paste0(tag, " (", i, " of ", length(tag_IDs), "). Long records can take a while."))
-
-          s <- settings()
-          if (redraw) {
-            meta <- read_wavelet_meta(state$project, tag)
-            s <- list(lower_period_mins = meta$LP, upper_period_hours = meta$UP * 24, suboctaves = meta$SO)
-          }
-
-          started <- Sys.time()
-          res <- run_logged({
-            archive <- readRDS(file.path(state$project, tag, "archive_days.rds"))
+    # Returns whether the run started. then: see start_job()
+    run_wavelets <- function(tag_IDs, redraw = FALSE, then = NULL) {
+      if (job_running(state)) return(FALSE)
+      units <- lapply(tag_IDs, function(tag) {
+        s <- settings()
+        if (redraw) {
+          meta <- read_wavelet_meta(state$project, tag)
+          s <- list(lower_period_mins = meta$LP, upper_period_hours = meta$UP * 24, suboctaves = meta$SO)
+        }
+        job_unit(
+          tag,
+          function(tag, project, s, redraw) {
+            archive <- readRDS(file.path(project, tag, "archive_days.rds"))
             # Thin the copy given to the wavelet; the imported record is unchanged
             if (!redraw) {
               sampling_s <- as.numeric(difftime(archive$date[2], archive$date[1], units = "secs"))
@@ -369,8 +366,9 @@ mod_wavelet_server <- function(id, state) {
                 archive <- thin_archive(archive, s$thin_s, verbose = TRUE)
               }
             }
-            # Hide WaveletComp's console printout
-            utils::capture.output(create_wavelet(
+            # Hide WaveletComp's console printout. The wavelet is assigned so
+            # capture.output() doesn't print it too, which takes minutes
+            utils::capture.output(wavelet <- create_wavelet(
               archive = archive,
               tag_ID = tag,
               load_existing_wavelet = redraw,
@@ -378,7 +376,7 @@ mod_wavelet_server <- function(id, state) {
               upper_period_hours = s$upper_period_hours,
               suboctaves = s$suboctaves,
               output = TRUE,
-              output_folder = state$project,
+              output_folder = project,
               verbose = TRUE,
               plot_wavelet = TRUE,
               plot_width = 1200,
@@ -386,31 +384,47 @@ mod_wavelet_server <- function(id, state) {
               interactive_mode = FALSE
             ))
             invisible(NULL)
-          })
-          gc()
-
-          minutes <- round(as.numeric(difftime(Sys.time(), started, units = "mins")), 1)
-          log <- c(log, paste0("== ", tag, ": ", if (res$ok) "done" else "FAILED", " (", minutes, " min)"), res$log, "")
-          wavelet_log(log)
-        }
-        shiny::setProgress(1)
+          },
+          args = list(tag = tag, project = state$project, s = s, redraw = redraw),
+          detail = "Long records can take a while."
+        )
       })
-      state$refresh <- state$refresh + 1
+
+      wavelet_log(character())
+      start_job(
+        state, if (redraw) "Redrawing wavelet figures" else "Wavelet analysis", units, unit_name = "tag", then = then,
+        on_result = function(res) {
+          wavelet_log(c(wavelet_log(), job_result_lines(res, time = TRUE)))
+          state$refresh <- state$refresh + 1
+        },
+        on_done = function(results, status, note) {
+          wavelet_log(c(wavelet_log(), note))
+          # A unit stopped part way may have changed its files
+          if (status != "done") state$refresh <- state$refresh + 1
+        }
+      )
     }
 
-    # Ask before replacing existing wavelets
-    start_run <- function(tag_IDs) {
+    # Whether the settings can be run for these tags, saying why not
+    can_run <- function(tag_IDs) {
       info <- tag_info()
       if (!settings_ok(settings())) {
-        shiny::showNotification("Check the wavelet settings first.", type = "error")
-        return()
+        shiny::showNotification("Check the wavelet settings in step 3 first.", type = "error")
+        return(FALSE)
       }
       # Check thinning for the tags being run, which may not be the selected ones
       thin_errors <- thin_problems(settings(), info[info$tag_ID %in% tag_IDs, , drop = FALSE])$errors
       if (length(thin_errors) > 0) {
         shiny::showNotification(paste(thin_errors, collapse = " "), type = "error", duration = 10)
-        return()
+        return(FALSE)
       }
+      TRUE
+    }
+
+    # Ask before replacing existing wavelets
+    start_run <- function(tag_IDs) {
+      if (job_running(state) || !can_run(tag_IDs)) return()
+      info <- tag_info()
       existing <- intersect(tag_IDs, info$tag_ID[info$wavelet])
       if (length(existing) == 0) {
         run_wavelets(tag_IDs)
@@ -503,5 +517,16 @@ mod_wavelet_server <- function(id, state) {
       },
       deleteFile = FALSE
     )
+
+    # For Run all: make the wavelets of the imported tags that have none yet
+    list(run_pending = function(then) {
+      info <- tag_info()
+      todo <- if (is.null(info)) character() else info$tag_ID[!info$wavelet]
+      if (length(todo) == 0) {
+        then()
+        return(TRUE)
+      }
+      can_run(todo) && run_wavelets(todo, then = then)
+    })
   })
 }

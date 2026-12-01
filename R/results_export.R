@@ -1,0 +1,293 @@
+#' One table of the results, with a row per day
+#'
+#' `results_table` puts each day's cluster together with its tag, date,
+#' distance from the cluster centre, depth statistics and principal component
+#' scores, and optionally its position and the proportion of its records that
+#' were real, ready for further statistics.
+#'
+#' @param kmeans_result The k-means result, from [k_clustering()].
+#' @param kmeans_data The data clustered, from [combine_data()].
+#' @param data_folder Optional. The folder of the tags' outputs, to add each
+#'   day's coverage (the percentage of its records that were real, not filled).
+#' @param GPS Optional. The GPS csv file of each tag, as a character vector
+#'   named by tag ID, to add each day's position ('lat', 'lon', and
+#'   'gps_filled' for positions filled in a gap). See [read_gps()].
+#' @param output Logical. If TRUE, the table is saved as a csv file in
+#'   \code{output_folder}. Defaults to FALSE.
+#' @param output_folder The folder to save the table in, if
+#'   \code{output = TRUE}.
+#'
+#' @returns A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
+#'   'distance' (from the cluster centre, in the standardised units clustered),
+#'   optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
+#'   statistics and principal component scores.
+#'
+#' @export
+#'
+#' @examples
+#' filepath <- system.file("extdata", package = "FishDiveR")
+#' kmeans_data <- readRDS(file.path(filepath, "data/5_k-means/combined_stats.rds"))
+#' kmeans_result <- readRDS(file.path(filepath, "data/5_k-means/kmeans_result.rds"))
+#' head(results_table(kmeans_result, kmeans_data))
+results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = NULL, output = FALSE, output_folder = NULL) {
+  if (!is.list(kmeans_result) || is.null(kmeans_result$cluster)) stop("kmeans_result must be a k-means result from k_clustering().")
+  if (!is.data.frame(kmeans_data)) stop("kmeans_data must be a data frame.")
+  if (length(kmeans_result$cluster) != nrow(kmeans_data)) {
+    stop("kmeans_result has ", length(kmeans_result$cluster), " days, but kmeans_data has ", nrow(kmeans_data), ".")
+  }
+  if (isTRUE(output) && is.null(output_folder)) stop("When output = TRUE, output_folder must be provided.")
+
+  data <- as.data.frame(kmeans_data)
+  tag_ID <- if ("tag_ID" %in% names(data)) as.character(data$tag_ID) else as.character(kmeans_result$tag_ID)
+  date_only <- if ("date_only" %in% names(data)) as.Date(data$date_only) else as.Date(kmeans_result$date_only)
+  out <- data.frame(
+    tag_ID = tag_ID,
+    date_only = date_only,
+    cluster = unname(kmeans_result$cluster),
+    distance = if (!is.null(kmeans_result$distances)) kmeans_result$distances else NA_real_,
+    stringsAsFactors = FALSE
+  )
+
+  key <- paste(out$tag_ID, out$date_only)
+  if (!is.null(data_folder)) {
+    out$coverage <- NA_real_
+    for (tag in unique(out$tag_ID)) {
+      file <- file.path(data_folder, tag, "archive_days.rds")
+      if (!file.exists(file)) next
+      coverage <- attr(readRDS(file), "day_coverage")
+      if (is.null(coverage)) next
+      rows <- out$tag_ID == tag
+      out$coverage[rows] <- coverage$coverage[match(out$date_only[rows], coverage$date)]
+    }
+  }
+  if (!is.null(GPS)) {
+    if (is.null(names(GPS))) stop("GPS must be named by tag ID, e.g. c(tag1 = \"GPS1.csv\").")
+    out$lat <- out$lon <- NA_real_
+    out$gps_filled <- NA
+    for (tag in intersect(names(GPS), unique(out$tag_ID))) {
+      file <- GPS[[tag]]
+      if (is.null(file) || is.na(file) || !nzchar(file) || !file.exists(file)) next
+      gps <- suppressWarnings(read_gps(file, fill = TRUE, max_gap_days = Inf))
+      rows <- out$tag_ID == tag
+      at <- match(out$date_only[rows], gps$date)
+      out$lat[rows] <- gps$lat[at]
+      out$lon[rows] <- gps$lon[at]
+      out$gps_filled[rows] <- gps$filled[at]
+    }
+    out <- out[c(setdiff(names(out), c("lat", "lon", "gps_filled")), "lat", "lon", "gps_filled")]
+  }
+
+  stats <- data[setdiff(names(data), c("tag_ID", "date_only"))]
+  out <- cbind(out, stats)
+  rownames(out) <- NULL
+  if (isTRUE(output)) {
+    dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
+    k <- length(unique(out$cluster))
+    utils::write.csv(out, file.path(output_folder, paste0("Results_by_day_k=", k, ".csv")), row.names = FALSE)
+  }
+  out
+}
+
+#' Write a methods paragraph for the analysis
+#'
+#' `methods_text` writes a description of the analysis for a paper's methods,
+#' from the settings saved by each step in the tags' output folders, with
+#' references. Check and edit it before use: it describes what was run, not
+#' why.
+#'
+#' @param data_folder The folder of the tags' outputs (the project folder).
+#' @param tag_vector The tags analysed together.
+#' @param kmeans_result Optional. The k-means result; if NULL, the one saved
+#'   in the '5_k-means' folder is used.
+#' @param seed Optional. The random seed set before k-means, to report it.
+#' @param stability Optional. The result of [cluster_stability()]; if NULL,
+#'   one saved for the same number of clusters is used, if any.
+#' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
+#'   '5_k-means' folder. Defaults to FALSE.
+#'
+#' @returns The methods text and references, as a character string.
+#'
+#' @export
+#'
+#' @examples
+#' \donttest{
+#' filepath <- system.file("extdata", package = "FishDiveR")
+#' cat(methods_text(file.path(filepath), "data"))
+#' }
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, output = FALSE) {
+  if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
+  group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
+  read_if <- function(...) {
+    file <- file.path(...)
+    if (file.exists(file)) readRDS(file) else NULL
+  }
+  per_tag <- function(...) lapply(stats::setNames(tag_vector, tag_vector), function(tag) read_if(data_folder, tag, ...))
+  import <- per_tag("import_settings.rds")
+  wavelet <- per_tag("1_Wavelets", "wavelet_meta.rds")
+  wave_stats <- per_tag("3_Stats", "wavelet_stats_settings.rds")
+  depth <- per_tag("3_Stats", "depth_stats_settings.rds")
+  pca <- read_if(data_folder, group, "4_PCA", "pc_results.rds")
+  if (is.null(kmeans_result)) kmeans_result <- read_if(data_folder, group, "5_k-means", "kmeans_result.rds")
+
+  # Values of a setting across tags, e.g. "5" or "5 to 10"
+  values <- function(settings, name, fmt = format) {
+    v <- unlist(lapply(settings, function(s) if (!is.null(s[[name]])) fmt(s[[name]])))
+    if (length(v) == 0) return(NA_character_)
+    v <- unique(v)
+    if (length(v) == 1) v else paste(paste(v[-length(v)], collapse = ", "), "and", v[length(v)])
+  }
+  known <- function(x) length(x) == 1 && !is.na(x)
+  n <- length(tag_vector)
+  refs <- c(
+    beale = "Beale, C. S., et al. (2026). FishDiveR: wavelet analyses and machine learning provide robust classification of animal behaviour from time-depth data. Movement Ecology, 14, 8. https://doi.org/10.1186/s40462-025-00622-w",
+    fishdiver = paste0("Beale, C. S. (", format(Sys.Date(), "%Y"), "). FishDiveR: Classify Aquatic Animal Behaviours from Vertical Movement Data. R package version ", utils::packageVersion("FishDiveR"), "."),
+    r = paste0("R Core Team (", R.version$year, "). R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria.")
+  )
+  used <- c("fishdiver", "beale", "r")
+  text <- character()
+
+  # Import
+  text <- c(text, paste0(
+    "Depth records of ", n, " tag", if (n > 1) "s", " were analysed with the FishDiveR package (", utils::packageVersion("FishDiveR"),
+    "; Beale et al. 2026) in R (R Core Team ", R.version$year, ")."
+  ))
+  if (any(!vapply(import, is.null, logical(1)))) {
+    day_text <- {
+      day_start <- values(import, "day_start")
+      solar <- any(vapply(import, function(s) !is.null(s$solar_longitude), logical(1)))
+      hour <- if (identical(day_start, "12")) "noon to noon" else if (identical(day_start, "0") || is.na(day_start)) "midnight to midnight" else paste0("starting at ", day_start, ":00")
+      paste0(hour, if (solar) " in local solar time (solar midnight from each day's longitude)" else " in local time")
+    }
+    interval <- values(import, "interval_s", function(x) format_seconds(x))
+    fill <- values(import, "max_fill_mins")
+    coverage <- values(import, "min_coverage")
+    kept <- sum(unlist(lapply(import, `[[`, "days_kept")))
+    total <- sum(unlist(lapply(import, `[[`, "days_total")))
+    above <- unlist(lapply(import, function(s) s$depth_check$above_surface))
+    flipped <- sum(vapply(import, function(s) identical(s$depth_check$sign, "negative"), logical(1)))
+    text <- c(text, paste0(
+      "Records were cropped to full days (", day_text, ") between deployment and release",
+      if (known(interval)) paste0(", and put on a regular time grid at the sampling interval (", interval, ")") else "",
+      ". ",
+      if (known(fill)) paste0("Gaps of up to ", fill, " min were filled by linear interpolation; longer gaps were left out of the statistics", if (known(coverage)) paste0(", and days with less than ", coverage, "% of their records were left out"), ". ") else "",
+      if (total > 0) paste0(kept, " of ", total, " days were kept. ") else "",
+      if (flipped > 0) paste0("Depths recorded as negative numbers were reversed for ", flipped, " tag", if (flipped > 1) "s", ". ") else "",
+      if (length(above) > 0 && sum(above) > 0) paste0(format(sum(above), big.mark = ","), " depth records above the surface (pressure sensor error) were set to 0 m.") else ""
+    ))
+  }
+
+  # Wavelets
+  if (any(!vapply(wavelet, is.null, logical(1)))) {
+    lp <- values(wavelet, "LP")
+    up <- values(wavelet, "UP", function(x) format(x * 24))
+    so <- values(wavelet, "SO")
+    mask <- any(vapply(wave_stats, function(s) isTRUE(s$mask_ends), logical(1)))
+    text <- c(text, paste0(
+      "A continuous wavelet transform (Morlet wavelet; WaveletComp, Roesch and Schmidbauer 2018) of each record was computed for periods from ",
+      lp, " min to ", up, " h, with ", so, " suboctaves. The wavelet power, amplitude and phase were summarised for each period and day, ",
+      "leaving out the power within the cone of influence of long gaps", if (mask) " and of the ends of each record" else "", "."
+    ))
+    refs <- c(refs, waveletcomp = "Roesch, A., & Schmidbauer, H. (2018). WaveletComp: Computational Wavelet Analysis. R package version 1.1.")
+    used <- c(used, "waveletcomp")
+  }
+
+  # Depth statistics
+  if (any(!vapply(depth, is.null, logical(1)))) {
+    surface <- values(depth, "surface_threshold")
+    diel <- any(vapply(depth, function(s) isTRUE(s$diel), logical(1)))
+    # Tags may use GPS positions or fixed times for day and night
+    source_of <- vapply(depth, function(s) if (is.null(s$diel_source)) "none" else s$diel_source, character(1))
+    gps_tags <- depth[source_of == "GPS"]
+    fixed_tags <- depth[source_of == "fixed"]
+    mixed <- length(gps_tags) > 0 && length(fixed_tags) > 0
+    tag_list <- function(x) {
+      ids <- names(x)
+      paste0(if (length(ids) > 1) "tags " else "tag ", if (length(ids) == 1) ids else paste(paste(ids[-length(ids)], collapse = ", "), "and", ids[length(ids)]))
+    }
+    diel_text <- if (!diel) {
+      ""
+    } else {
+      gps_text <- if (length(gps_tags) > 0) {
+        set_type <- values(gps_tags, "sunset_type", function(x) sun_type_label(x, "sunset"))
+        rise_type <- values(gps_tags, "sunrise_type", function(x) sun_type_label(x, "sunrise"))
+        filled <- sum(unlist(lapply(gps_tags, `[[`, "gps_days_filled")))
+        polar <- Reduce(`+`, lapply(gps_tags, function(s) if (is.null(s$polar_days)) c(0, 0) else s$polar_days))
+        refs <- c(refs, suncalc = "Agafonkin, V. SunCalc. https://github.com/mourner/suncalc")
+        used <- c(used, "suncalc")
+        paste0(
+          "with night from ", set_type, " to ", rise_type, ", from daily positions (sun position as in SunCalc; Agafonkin)",
+          if (mixed) paste0(" for ", tag_list(gps_tags)) else "",
+          if (filled > 0) paste0("; ", filled, " missing daily positions were filled along a great circle at constant speed") else "",
+          if (sum(polar) > 0) paste0("; ", polar[1], " days without night and ", polar[2], " without day had diel differences of 0") else ""
+        )
+      }
+      fixed_text <- if (length(fixed_tags) > 0) {
+        paste0(
+          "with day from ", values(fixed_tags, "sunrise_time"), " to ", values(fixed_tags, "sunset_time"), " local time",
+          if (mixed) paste0(" for ", tag_list(fixed_tags), ", which had no positions") else ""
+        )
+      }
+      paste0(
+        " Diel differences (night minus day, standardised by each day's maximum depth) were calculated ",
+        paste(c(gps_text, fixed_text), collapse = ", and "), "."
+      )
+    }
+    text <- c(text, paste0(
+      "Daily depth statistics were the mean, standard deviation, minimum and maximum depth, mean absolute vertical velocity, ",
+      "maximum descent and ascent rates, skewness and kurtosis of depth, and the proportion of time shallower than ", surface, " m.",
+      diel_text
+    ))
+  }
+
+  # PCA
+  if (!is.null(pca)) {
+    kept_pcs <- ncol(pca$var$coord)
+    variance <- pca$eig[kept_pcs, 3]
+    stats_used <- unique(gsub("^p[0-9]+_", "", rownames(pca$var$coord)))
+    stats_used <- tolower(gsub("_", " ", wavelet_stat_names(stats_used)))
+    text <- c(text, paste0(
+      "Principal component analysis of the ", if (isTRUE(pca$call$scale.unit)) "standardised " else "",
+      "daily wavelet statistics (", paste(stats_used, collapse = ", "), " at each period) kept ", kept_pcs,
+      " principal component", if (kept_pcs > 1) "s", ", explaining ", round(variance, 1), "% of the variance."
+    ))
+  }
+
+  # K-means
+  if (!is.null(kmeans_result)) {
+    k <- length(unique(kmeans_result$cluster))
+    s <- kmeans_result$settings
+    text <- c(text, paste0(
+      "The principal component scores and depth statistics of ", length(kmeans_result$cluster), " days were ",
+      if (is.null(s) || isTRUE(s$standardise)) "standardised and " else "",
+      "clustered by k-means (Hartigan and Wong 1979) into ", k, " clusters",
+      if (!is.null(s)) paste0(", with ", s$nstart, " random starts") else "",
+      if (!is.null(seed)) paste0(" (random seed ", seed, ")") else "", "."
+    ))
+    refs <- c(refs, kmeans = "Hartigan, J. A., & Wong, M. A. (1979). Algorithm AS 136: A K-means clustering algorithm. Journal of the Royal Statistical Society Series C, 28, 100-108.")
+    used <- c(used, "kmeans")
+    if (is.null(stability)) stability <- read_if(data_folder, group, "5_k-means", paste0("cluster_stability_k=", k, ".rds"))
+    if (!is.null(stability)) {
+      st <- stability$settings
+      text <- c(text, paste0(
+        "Cluster stability was assessed by repeating k-means on ", st$n_resamples, " random subsets of ", round(100 * st$fraction),
+        "% of the days, matching clusters to those of all the days by the highest total F1 score (Hungarian algorithm). ",
+        "Mean F1 scores of the clusters ranged from ", round(min(stability$clusters$f1_mean), 2), " to ", round(max(stability$clusters$f1_mean), 2),
+        ", and mean Jaccard similarities (Hennig 2007) from ", round(min(stability$clusters$jaccard_mean), 2), " to ",
+        round(max(stability$clusters$jaccard_mean), 2), "."
+      ))
+      refs <- c(refs, hennig = "Hennig, C. (2007). Cluster-wise assessment of cluster stability. Computational Statistics & Data Analysis, 52, 258-271.")
+      used <- c(used, "hennig")
+    }
+  }
+
+  result <- paste0(
+    gsub("  +", " ", paste(trimws(text), collapse = " ")), "\n\nReferences\n",
+    paste(sort(unname(refs[unique(used)])), collapse = "\n"), "\n"
+  )
+  if (isTRUE(output)) {
+    folder <- file.path(data_folder, group, "5_k-means")
+    dir.create(folder, recursive = TRUE, showWarnings = FALSE)
+    writeLines(result, file.path(folder, "Methods.txt"))
+  }
+  result
+}

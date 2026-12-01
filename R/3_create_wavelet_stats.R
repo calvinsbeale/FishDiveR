@@ -79,9 +79,11 @@ create_wavelet_stats <- function(wavelet,
     stop("Wavelet must be a list")
   }
 
-  # Check the length of the list
-  if (length(wavelet) != 22) {
-    stop("Wavelet length is not equal to 22. Check wavelet has not been modified.")
+  # Check it has the parts used. Wavelets made since FishDiveR 1.4.0 leave out
+  # Wave and Ampl (see create_wavelet()'s full_wavelet)
+  missing <- setdiff(c("Power", "Phase", "Period", "Scale", "dt", "nc", "nr", "series"), names(wavelet))
+  if (length(missing) > 0) {
+    stop("The wavelet has no ", paste(missing, collapse = ", "), ". Check it was made by create_wavelet() and hasn't been modified.")
   }
 
   # Check if 'wavelet' inherits from the class "analyze.wavelet"
@@ -117,13 +119,14 @@ create_wavelet_stats <- function(wavelet,
   if (is.null(time_zone)) time_zone <- attr(dates, "tzone")
   if (is.null(time_zone) || !nzchar(time_zone)) time_zone <- "UTC"
   sampling_interval <- as.numeric(difftime(dates[2], dates[1], units = "secs"))
-  first_midnight <- lubridate::floor_date(lubridate::with_tz(dates[1], time_zone), "day")
-  last_midnight <- lubridate::ceiling_date(lubridate::with_tz(dates[nc], time_zone), "day", change_on_boundary = TRUE)
-  # "DSTday" steps calendar days, which are 23 or 25 hours at clock changes
-  midnights <- seq(first_midnight, last_midnight, by = "DSTday")
+  # Days start at local midnight unless the archive had another day
+  # definition (see import_tag_data()). Days with a clock change are 23 or 25
+  # hours.
+  bounds <- day_bounds(dates[1], dates[nc], time_zone, get_day_definition(wavelet))
+  midnights <- bounds$start
   day <- findInterval(as.numeric(dates), as.numeric(midnights))
   n_days <- length(midnights) - 1
-  day_dates <- as.Date(format(midnights[seq_len(n_days)], "%Y-%m-%d", tz = time_zone))
+  day_dates <- bounds$date
   day_first <- match(seq_len(n_days), day)
   day_last <- nc + 1 - match(seq_len(n_days), rev(day))
   expected <- diff(as.numeric(midnights)) / sampling_interval
@@ -172,9 +175,11 @@ create_wavelet_stats <- function(wavelet,
   for (d in seq_len(n_days)) {
     if (!is.na(dropped$reason[d])) next
     cols <- day_first[d]:day_last[d]
-    blockAmpl <- wavelet$Ampl[, cols, drop = FALSE]
     blockPhase <- wavelet$Phase[, cols, drop = FALSE]
     blockPower <- wavelet$Power[, cols, drop = FALSE]
+    # Wavelets made since FishDiveR 1.4.0 leave out Ampl, the square root of
+    # Power (see create_wavelet()'s full_wavelet)
+    blockAmpl <- if (is.null(wavelet$Ampl)) sqrt(blockPower) else wavelet$Ampl[, cols, drop = FALSE]
     row_stats(blockAmpl, blockPhase, blockPower, d, seq_len(wavelet$nr))
 
     # Periods whose power is affected by a gap or edge on this day, longest
@@ -263,6 +268,8 @@ create_wavelet_stats <- function(wavelet,
     dir.create(file.path(output_folder, tag_ID, "3_Stats"), recursive = TRUE, showWarnings = FALSE)
 
     utils::write.csv(waveStats, file = file.path(output_folder, tag_ID, "3_Stats", paste0(tag_ID, "_waveStats.csv")), row.names = FALSE)
+    # The settings used, for the methods text (see methods_text())
+    saveRDS(list(mask_ends = mask_ends, min_coverage = min_coverage), file.path(output_folder, tag_ID, "3_Stats", "wavelet_stats_settings.rds"))
     if (verbose) message(paste0("\nOutput file: ", output_folder, "/", tag_ID, "/3_Stats/", tag_ID, "_waveStats.csv \n"))
   }
 

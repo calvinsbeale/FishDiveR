@@ -281,6 +281,50 @@ test_that("Next buttons move through the steps", {
   })
 })
 
+test_that("Run steps 2 to 4 runs each step for the tags not done yet", {
+  # Runs whole wavelets: too slow for CRAN's check time
+  skip_on_cran()
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("DT")
+
+  project <- file.path(tempdir(), "app_project_run_all")
+  unlink(project, recursive = TRUE)
+  dir.create(project)
+  write_tag_metadata(example_tag(), file.path(project, "tag_metadata.csv"))
+  tag_file <- function(...) file.path(project, "example", ...)
+
+  shiny::testServer(app_server(project), {
+    # Without wavelet settings, Run all stops after the import
+    session$setInputs(`project-run_all` = 1)
+    expect_true(file.exists(tag_file("archive_days.rds")))
+    expect_false(file.exists(tag_file("1_Wavelets", "example_wavelet.rds")))
+    expect_null(state$run_all)
+
+    # Then carries on from the wavelets
+    imported <- file.mtime(tag_file("archive_days.rds"))
+    session$setInputs(`wavelet-lower_period_mins` = 60, `wavelet-upper_period_hours` = 24, `wavelet-suboctaves` = 12)
+    session$setInputs(`project-run_all` = 2)
+    expect_equal(file.mtime(tag_file("archive_days.rds")), imported)
+    expect_true(file.exists(tag_file("1_Wavelets", "example_wavelet.rds")))
+    expect_true(file.exists(tag_file("3_Stats", "example_waveStats.csv")))
+    expect_true(file.exists(tag_file("3_Stats", "example_depthStats.csv")))
+    expect_null(state$run_all)
+  })
+})
+
+test_that("A job's then() runs once it has finished, and not if it never started", {
+  state <- shiny::reactiveValues(job = NULL)
+  called <- FALSE
+  shiny::withReactiveDomain(shiny::MockShinySession$new(), shiny::isolate({
+    expect_true(start_job(state, "Test", list(job_unit("a", function() 1)), then = function() called <<- TRUE))
+    expect_true(called)
+    called <- FALSE
+    expect_false(start_job(state, "Test", list(), then = function() called <<- TRUE))
+    expect_false(called)
+  }))
+})
+
 test_that("run_app() checks project_folder", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -468,7 +512,7 @@ test_that("app makes daily statistics and runs PCA across tags", {
       tag_ID = tags$tag_ID[i], tag_deploy_UTC = tags$tag_deploy_UTC[i], tag_release_UTC = tags$tag_release_UTC[i],
       archive = tags$archive[i], time_zone = tags$time_zone[i], output = TRUE, output_folder = project
     ))
-    utils::capture.output(suppressWarnings(create_wavelet(
+    utils::capture.output(wavelet <- suppressWarnings(create_wavelet(
       archive, tags$tag_ID[i], lower_period_mins = 60, upper_period_hours = 24, output = TRUE,
       output_folder = project, plot_wavelet = FALSE, interactive_mode = FALSE
     )))
@@ -476,10 +520,11 @@ test_that("app makes daily statistics and runs PCA across tags", {
   state <- shiny::reactiveValues(project = project, tags = tags, refresh = 0)
 
   shiny::testServer(mod_stats_server, args = list(state = state), {
-    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_time = "06:00:00", sunset_time = "18:00:00")
+    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_type = "sunrise", sunrise_time = "06:00:00", sunset_time = "18:00:00")
     expect_equal(diel_source(tag_info()), c("GPS file", "GPS file"))
     session$setInputs(run_all = 1)
     expect_match(paste(stats_log(), collapse = "\n"), "example: done")
+    expect_match(paste(stats_log(), collapse = "\n"), "Night is from civil dusk to sunrise")
     expect_equal(tag_info()$wave_days, c(10L, 10L))
     expect_equal(tag_info()$depth_days, c(10L, 10L))
 
@@ -522,11 +567,19 @@ test_that("app makes daily statistics and runs PCA across tags", {
 
     session$setInputs(run_kmeans = 1)
     expect_match(cluster_log()[1], "k = 3: done")
-    expect_s3_class(scene(), "rglscene")
+    if (has_rgl()) expect_s3_class(scene(), "rglWebGL") else expect_equal(scene(), "2d")
     expect_equal(length(unique(saved_kmeans()$cluster)), 3)
     expect_true(file.exists(variables_file()))
     counts <- cluster_day_counts(saved_kmeans())
     expect_equal(counts$Total, c(10, 10))
+
+    # Stability of the clusters, saved with the k-means result
+    session$setInputs(n_resamples = 10, fraction = 80, palette = "colourblind")
+    expect_equal(state$palette, "colourblind")
+    session$setInputs(run_stability = 1)
+    expect_match(cluster_log()[1], "Cluster stability: done")
+    expect_equal(nrow(saved_stability()$clusters), 3)
+    expect_s3_class(plot_stability(saved_stability(), state$palette), "ggplot")
   })
 
   shiny::testServer(mod_results_server, args = list(state = state), {
@@ -547,6 +600,24 @@ test_that("app makes daily statistics and runs PCA across tags", {
     expect_match(results_log()[1], "Example days: done \\(")
     expect_match(days_time(), "Last plots took .* \\(with night shading\\)")
     expect_true("Cluster_facet.png" %in% days_files())
+
+    # Results table and methods text
+    table <- table_data()
+    expect_equal(nrow(table), 20)
+    expect_equal(names(table)[1:5], c("tag_ID", "date_only", "cluster", "distance", "coverage"))
+    expect_true(all(table$coverage == 100))
+    text <- methods()
+    expect_match(text, "Depth records of 2 tags were analysed")
+    expect_match(text, "clustered by k-means")
+    expect_match(text, "Cluster stability was assessed")
+    expect_match(text, "Hennig, C. (2007)", fixed = TRUE)
+
+    # R script of the analysis
+    script <- paste(readLines(output$download_script), collapse = "\n")
+    expect_silent(parse(text = script))
+    expect_match(script, "tags <- c(\"example\", \"example2\")", fixed = TRUE)
+    expect_match(script, "k_clustering(", fixed = TRUE)
+    expect_match(script, "cluster_stability(", fixed = TRUE)
   })
 })
 
@@ -566,7 +637,7 @@ test_that("diel statistics need a GPS file for every tag in GPS mode", {
   state <- shiny::reactiveValues(project = project, tags = tag, refresh = 0)
 
   shiny::testServer(mod_stats_server, args = list(state = state), {
-    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_time = "06:00:00", sunset_time = "18:00:00")
+    session$setInputs(diel = TRUE, diel_source = "gps", sunset_type = "civil", sunrise_type = "sunrise", sunrise_time = "06:00:00", sunset_time = "18:00:00")
     expect_equal(diel_source(tag_info()), "No GPS file")
     expect_match(diel_problems(tag_info()), "No GPS file for example")
     session$setInputs(run_all = 1)
@@ -576,6 +647,55 @@ test_that("diel statistics need a GPS file for every tag in GPS mode", {
     expect_equal(diel_source(tag_info()), "Fixed times")
     expect_length(diel_problems(tag_info()), 0)
   })
+})
+
+test_that("tags without a GPS file can use fixed times while the others use GPS", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("DT")
+
+  project <- file.path(tempdir(), "app_project_mixed_gps")
+  unlink(project, recursive = TRUE)
+  dir.create(project)
+  tags <- rbind(example_tag(), transform(example_tag(), tag_ID = "no_gps", GPS = NA_character_))
+  for (i in seq_len(nrow(tags))) {
+    suppressMessages(import_tag_data(
+      tag_ID = tags$tag_ID[i], tag_deploy_UTC = tags$tag_deploy_UTC[i], tag_release_UTC = tags$tag_release_UTC[i],
+      archive = tags$archive[i], time_zone = tags$time_zone[i], output = TRUE, output_folder = project
+    ))
+  }
+  state <- shiny::reactiveValues(project = project, tags = tags, refresh = 0)
+
+  shiny::testServer(mod_stats_server, args = list(state = state), {
+    session$setInputs(
+      diel = TRUE, diel_source = "gps", sunset_type = "sunset", sunrise_type = "sunrise",
+      sunrise_time = "06:00:00", sunset_time = "18:00:00", fixed_no_gps = FALSE
+    )
+    expect_equal(diel_source(tag_info()), c("GPS file", "No GPS file"))
+    expect_match(diel_problems(tag_info()), "Tags without a GPS file use fixed times")
+
+    session$setInputs(fixed_no_gps = TRUE)
+    expect_equal(diel_source(tag_info()), c("GPS file", "Fixed times"))
+    expect_length(diel_problems(tag_info()), 0)
+    session$setInputs(run_all = 1)
+    expect_equal(tag_info()$depth_days, c(10L, 10L))
+  })
+
+  settings <- function(tag) readRDS(file.path(project, tag, "3_Stats", "depth_stats_settings.rds"))
+  expect_equal(settings("example")$diel_source, "GPS")
+  expect_equal(settings("no_gps")$diel_source, "fixed")
+  expect_equal(settings("no_gps")$sunrise_time, "06:00:00")
+
+  # The methods text says which tags used which
+  methods <- methods_text(project, c("example", "no_gps"))
+  expect_match(methods, "night from sunset to sunrise, from daily positions", fixed = TRUE)
+  expect_match(methods, "Agafonkin) for tag example, and with day from", fixed = TRUE)
+  expect_match(methods, "day from 06:00:00 to 18:00:00 local time for tag no_gps, which had no positions.", fixed = TRUE)
+
+  # And the R script uses GPS for one and fixed times for the other
+  script <- r_script(project, c("example", "no_gps"), GPS = c(example = tags$GPS[1]))
+  expect_match(script, "sunrise_time = \"06:00:00\"", fixed = TRUE)
+  expect_match(script, "GPS = file.path(raw_data, \"GPS.csv\")", fixed = TRUE)
+  expect_match(script, "as the tag has no GPS file", fixed = TRUE)
 })
 
 test_that("the app summarises gaps and marks imports with other gap settings", {

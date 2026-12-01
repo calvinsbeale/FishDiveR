@@ -18,7 +18,8 @@ plot_clusters(
   dpi = 300,
   output = FALSE,
   output_folder = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  palette = "default"
 )
 }
 \arguments{
@@ -61,6 +62,11 @@ Defaults to FALSE.}
 \code{output_folder} must be provided. Defaults to NULL.}
 
 \item{verbose}{Logical. If TRUE, progress messages are shown. Defaults to FALSE.}
+
+\item{palette}{Colours of the clusters: "default", the colours FishDiveR
+has always used; "colourblind", the Okabe-Ito colours, which people with
+colour blindness can tell apart, for up to 8 clusters, and the viridis
+colours for more; or a vector of at least as many colours as clusters.}
 }
 \value{
 A plot list of all plots created of each cluster in the data. When

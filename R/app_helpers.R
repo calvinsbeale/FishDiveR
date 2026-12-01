@@ -16,15 +16,21 @@ app_css <- function() {
       .fd-left-col > .card:last-child { margin-bottom: 0; }
     }
     .fd-scroll { min-height: 0; overflow-y: auto; }
+    .fd-wide-tip .tooltip-inner { max-width: min(360px, 90vw); text-align: left; }
+    #results-methods { white-space: pre-wrap; word-break: normal; }
+    .fd-job { position: fixed; left: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); z-index: 1050; }
   "))
 }
 
 #' A small "?" that shows an explanation when hovered over
+#'
+#' wide: a wider tooltip, for longer explanations
 #' @noRd
-help_tip <- function(text) {
+help_tip <- function(text, wide = FALSE) {
   bslib::tooltip(
     shiny::span(class = "badge rounded-pill text-bg-secondary", style = "cursor: help;", "?"),
-    text
+    text,
+    options = if (wide) list(customClass = "fd-wide-tip") else list()
   )
 }
 

@@ -6,9 +6,7 @@
 #' @name pca_results
 #'
 #' @import ggplot2
-#' @importFrom FactoMineR PCA
 #' @importFrom stats reorder
-#' @importFrom tidyr gather
 #' @importFrom utils head
 #'
 #' @inheritParams pca_data
@@ -24,8 +22,10 @@
 #' @param interactive_mode TRUE or FALSE. Used for testing the package. Default
 #'   FALSE.
 #'
-#' @returns A PCA object from 'FactoMineR' package containing the output of the
-#'   Principal Component Analysis.
+#' @returns The Principal Component Analysis, as a list of class 'PCA' in the
+#'   same form as the output of `FactoMineR::PCA()`: `eig` (eigenvalues and
+#'   percentages of variance), `var` (loadings of each variable), `ind`
+#'   (scores of each day), `svd` and `call` (the data and how it was scaled).
 #'
 #' @export
 #'
@@ -159,7 +159,8 @@ pca_results <- function(pc_data,
   temp_data <- pc_data[, !non_numeric_cols]
 
   # Run PCA on the data frame, keeping the top 50 principal components
-  pc_results <- FactoMineR::PCA(temp_data, scale.unit = standardise, graph = FALSE, ncp = 50)
+  pc_all <- run_pca(temp_data, scale.unit = standardise, ncp = max(50, No_pcs))
+  pc_results <- pc_all
 
   # Extract the eigenvalues and variance explained
   eigenvalues <- as.data.frame(pc_results$eig)
@@ -192,7 +193,7 @@ pca_results <- function(pc_data,
     Max.C <- ev
 
     # Print cumulative variance being kept
-    if (verbose) message("Keeping ", Max.C, " PC's contributing to a cumulative ", eigenvalues[Max.C, "cumulative percentage of variance"], "% of variance")
+    if (verbose) message("Keeping ", Max.C, " principal components, explaining ", round(eigenvalues[Max.C, "cumulative percentage of variance"], 1), "% of the variance")
   } else {
     if (is.numeric(No_pcs)) {
       Max.C <- No_pcs
@@ -200,11 +201,11 @@ pca_results <- function(pc_data,
       stop("Please enter a valid integer for No_pcs")
     }
     # Print cumulative variance being kept
-    if (verbose) message("Keeping ", Max.C, " PC's contributing to a cumulative ", eigenvalues[Max.C, "cumulative percentage of variance"], "% of variance")
+    if (verbose) message("Keeping ", Max.C, " principal components, explaining ", round(eigenvalues[Max.C, "cumulative percentage of variance"], 1), "% of the variance")
   }
 
-  # Run PCA on the data frame, keeping the top 'Max.c' principal components
-  pc_results <- FactoMineR::PCA(temp_data, scale.unit = standardise, graph = FALSE, ncp = Max.C)
+  # Keep the top 'Max.C' principal components
+  pc_results <- keep_components(pc_all, Max.C)
 
   # Plot the eigenvalues if plot_eigenvalues == TRUE
   if (plot_eigenvalues && output) {
@@ -234,7 +235,7 @@ pca_results <- function(pc_data,
     rownames(loadings_df) <- seq(1:nrow(loadings_df))
 
     # Create long data frame for plotting
-    loadings_long <- tidyr::gather(loadings_df, Principal.Component, Loading, -Variable)
+    loadings_long <- stack_columns(loadings_df, "Variable", "Principal.Component", "Loading")
 
     # Create 'variable_type' column
     loadings_long$variable_type <- as.factor(gsub("^p[0-9]+_", "", loadings_df$Variable))
@@ -284,16 +285,8 @@ pca_results <- function(pc_data,
     # Create a new column for descriptive names
     loadings_long$DescriptiveName <- as.factor(gsub("p[0-9]+_", "", loadings_long$Variable))
 
-    # Recode using dplyr::recode
-    loadings_long$DescriptiveName <- dplyr::recode(loadings_long$DescriptiveName,
-      "Amplitude_mean" = "Mean Amplitude",
-      "Phase_mean" = "Mean Phase",
-      "Phase_variance" = "Variance of Phase",
-      "Power_mean" = "Mean Power",
-      "Amplitude_variance" = "Variance of Amplitude",
-      "Power_variance" = "Power Variance",
-      "Mean_sq_power" = "Mean Squared Power"
-    )
+    # Display names of the wavelet statistics
+    loadings_long$DescriptiveName <- wavelet_stat_names(loadings_long$DescriptiveName)
 
     # Copy descriptive names (these are a factor though)
     cleaned_colnames <- loadings_long$DescriptiveName
@@ -453,7 +446,6 @@ pca_results <- function(pc_data,
 #'
 #' @import ggplot2
 #' @importFrom stats reorder
-#' @importFrom tidyr gather
 #' @importFrom gridExtra arrangeGrob
 #'
 #' @inheritParams pca_data
@@ -494,7 +486,7 @@ pca_scores <- function(pc_results = results,
                        output = FALSE,
                        output_folder = NULL,
                        verbose = FALSE) {
-  # Check if pc_results is from FactoMineR PCA
+  # Check pc_results is from pca_results()
   if ("PCA" %in% class(pc_results)) {
     # Check for required components 'eig', 'var', 'ind'
     required_components <- c("eig", "var", "ind")
@@ -502,7 +494,7 @@ pca_scores <- function(pc_results = results,
       stop("\n pc_results is missing one or more required components: 'eig', 'var', 'ind'.")
     }
   } else {
-    stop("\n pc_results does not appear to be a PCA output from FactoMineR.")
+    stop("\n pc_results does not appear to be the output of pca_results().")
   }
   if (!is.logical(plot_loadings)) {
     stop("\n plot_loadings must be TRUE or FALSE.")
@@ -568,7 +560,7 @@ pca_scores <- function(pc_results = results,
   rownames(loadings_df) <- seq(1:nrow(loadings_df))
 
   # Create long data frame for plotting
-  loadings_long <- tidyr::gather(loadings_df, Principal.Component, Loading, -Variable)
+  loadings_long <- stack_columns(loadings_df, "Variable", "Principal.Component", "Loading")
 
   # Specify the loading threshold
   load <- 0.5
@@ -674,16 +666,8 @@ pca_scores <- function(pc_results = results,
       # Create a new column for descriptive names
       loadings$DescriptiveName <- loadings$CleanVariable # Initialize with existing clean variable names
 
-      # Recode using dplyr::recode
-      loadings$DescriptiveName <- dplyr::recode(loadings$DescriptiveName,
-        "Amplitude_mean" = "Mean Amplitude",
-        "Phase_mean" = "Mean Phase",
-        "Phase_variance" = "Variance of Phase",
-        "Power_mean" = "Mean Power",
-        "Amplitude_variance" = "Variance of Amplitude",
-        "Power_variance" = "Power Variance",
-        "Mean_sq_power" = "Mean Squared Power"
-      )
+      # Display names of the wavelet statistics
+      loadings$DescriptiveName <- wavelet_stat_names(loadings$DescriptiveName)
 
       # Create plot title
       plot_title <- paste0("Principal Component ", c)

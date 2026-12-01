@@ -63,6 +63,68 @@ test_that("create_depth_stats() creates a csv file", {
   expect_true(file.exists(expected_filepath))
 })
 
+test_that("GPS night times use the chosen sunrise and sunset types", {
+  archive_days <- readRDS(system.file("extdata", "data", "archive_days.rds", package = "FishDiveR"))
+  tz <- attr(archive_days, "time_zone")
+  gps_file <- system.file("extdata", "data", "GPS.csv", package = "FishDiveR")
+  folder <- file.path(tempdir(), "sun_types")
+  unlink(folder, recursive = TRUE)
+
+  # The night times saved with the archive for each day
+  night_times <- function(...) {
+    create_depth_stats(
+      archive_days, tag_ID = "data", diel = TRUE, GPS = gps_file, ..., output = TRUE, output_folder = folder
+    )
+    saved <- readRDS(file.path(folder, "data", "archive_days.rds"))
+    saved <- saved[!duplicated(saved$date_only), ]
+    data.frame(date = saved$date_only, sunrise = saved$sunrise, sunset = saved$sunset)
+  }
+  suncalc_times <- function(dates, keep, lat = -2) {
+    sunlight_times(dates, lat = lat, lon = 0, tz = tz, events = keep)[[keep]]
+  }
+
+  default <- night_times()
+  expect_equal(default$sunrise, suncalc_times(default$date, "sunrise"), ignore_attr = TRUE)
+  expect_equal(default$sunset, suncalc_times(default$date, "sunset"), ignore_attr = TRUE)
+
+  morning <- c(civil = "dawn", nautical = "nauticalDawn", astronomical = "nightEnd")
+  evening <- c(civil = "dusk", nautical = "nauticalDusk", astronomical = "night")
+  for (type in names(morning)) {
+    times <- night_times(sunset_type = type)
+    expect_equal(times$sunrise, suncalc_times(times$date, morning[[type]]), ignore_attr = TRUE)
+    expect_equal(times$sunset, suncalc_times(times$date, evening[[type]]), ignore_attr = TRUE)
+  }
+
+  # Night can start and end at different types
+  times <- night_times(sunset_type = "civil", sunrise_type = "sunrise")
+  expect_equal(times$sunrise, suncalc_times(times$date, "sunrise"), ignore_attr = TRUE)
+  expect_equal(times$sunset, suncalc_times(times$date, "dusk"), ignore_attr = TRUE)
+
+  expect_error(night_times(sunset_type = "dusk"), "sunset_type must be one of")
+  expect_error(night_times(sunrise_type = "dawn"), "sunrise_type must be one of")
+
+  # At 60 degrees south in January, the sun sets but astronomical night never comes
+  south <- file.path(tempdir(), "GPS_south.csv")
+  writeLines(c("date,lat,lon", paste0(format(as.Date("2000-01-01") + 0:9), ",-60,0")), south)
+  expect_no_error(create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south))
+  # Those days are all day, with no difference between day and night
+  expect_warning(
+    polar <- create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south, sunset_type = "astronomical"),
+    "on 10 day(s), so they are all day (10) or all night (0)",
+    fixed = TRUE
+  )
+  diel_cols <- c("st_mean_diff", "st_sd_diff", "st_range_diff", "st_absVV_diff", "st_dscVV_diff", "st_ascVV_diff", "surf_prop_diff")
+  expect_true(all(unlist(polar[, diel_cols, with = FALSE]) == 0))
+  # Night starting at astronomical dusk but ending at sunrise: night is from
+  # midnight to sunrise
+  expect_warning(
+    mixed <- create_depth_stats(archive_days, tag_ID = "data", diel = TRUE, GPS = south, sunset_type = "astronomical", sunrise_type = "sunrise"),
+    "so night starts or ends at midnight"
+  )
+  expect_true(all(unlist(mixed[, "st_mean_diff", with = FALSE]) != 0))
+  unlink(c(folder, south), recursive = TRUE)
+})
+
 test_that("diel statistics keep days spent at the surface, matched by date", {
   archive_days <- readRDS(system.file("extdata", "data", "archive_days.rds", package = "FishDiveR"))
   diel_stats <- function(archive) {

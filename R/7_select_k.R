@@ -10,7 +10,6 @@
 #' @importFrom cluster clusGap
 #' @importFrom stats dist
 #' @importFrom cowplot plot_grid
-#' @importFrom Rfast Dist
 #'
 #' @inheritParams pca_data
 #' @param kmeans_data Data frame containing the combined PC scores and depth
@@ -132,6 +131,9 @@ select_k <- function(kmeans_data,
 
   sil_values <- list() # create an empty list to store silhouette width
 
+  # Distances between days, for the silhouette widths. The same for every k
+  distance_matrix <- stats::dist(kmeans_data)
+
   for (k in k_values) {
     # Run the k-means clustering
     kmeans_result <- kmeans(kmeans_data, centers = k, nstart = 1500, iter.max = 25)
@@ -141,9 +143,6 @@ select_k <- function(kmeans_data,
 
     # Calculate the silhouette scores, and average silhouette width for each k
     if (k > 1 && length(unique(kmeans_result$cluster)) > 1) {
-      # Calculate distance matrix
-      distance_matrix <- Rfast::Dist(kmeans_data)
-
       # Extract the summary of the silhouette widths using distance matrix computation on kmeans_data - the reduced dimension data
       sil_summary <- summary(cluster::silhouette(as.numeric(kmeans_result$cluster), distance_matrix))
 

@@ -66,7 +66,7 @@ parse_date_times <- function(x, format, tz = "UTC") {
 #'
 #' Tries each format of date_format_candidates() on a sample of the values:
 #' the first 500, and 500 spread through the column. A format must match and
-#' read at least 99% of them. Where both day/month and month/day orders read
+#' read at least 99\% of them. Where both day/month and month/day orders read
 #' every value (no day above 12), the one whose dates are in order and span the
 #' time expected from the rows' spacing is used, if `ordered`. Otherwise
 #' day/month is used, and `ambiguous` is TRUE.

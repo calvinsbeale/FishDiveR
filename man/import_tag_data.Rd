@@ -16,6 +16,10 @@ import_tag_data(
   date_format = NULL,
   max_fill_mins = 5,
   min_coverage = 70,
+  skip = "auto",
+  depth_sign = "auto",
+  day_start = 0,
+  solar_longitude = NULL,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -58,6 +62,28 @@ for analysis (default 5, at most 360). See \code{\link[=regularise_archive]{regu
 \item{min_coverage}{The percentage of a day's records that must be real (not
 filled) for the day to be analysed (default 70).}
 
+\item{skip}{"auto" (the default) to find the column names below any lines
+of text at the top of the file (e.g. the tag's serial number and
+settings), or the number of lines to skip before the column names.}
+
+\item{depth_sign}{"auto" (the default), "positive" or "negative": whether
+depths below the surface are recorded as positive or negative numbers.
+With "auto", depths are reversed if most of them are below 0, with a
+warning. Depths then above the surface (below 0, e.g. from the pressure
+sensor drifting) are set to 0 m; see Details.}
+
+\item{day_start}{The hour each day starts: 0 (the default) for days from
+midnight to midnight, or 12 for days from noon to noon, which keep the
+nights of nocturnal animals whole. Each day is labelled with the date it
+starts on.}
+
+\item{solar_longitude}{NULL (the default) for days in the tag's time zone,
+or for days in local solar time: a longitude (e.g. of the deployment), a
+data frame of 'date' and 'lon', or the path of a GPS csv file (as for
+\code{\link[=create_depth_stats]{create_depth_stats()}}). Days then start at solar midnight (or, with
+\code{day_start = 12}, solar noon) at each day's longitude, so they stay in
+step with the sun as the animal moves east or west.}
+
 \item{output}{Logical. If TRUE, output is saved to \code{output_folder}.
 Defaults to FALSE.}
 
@@ -87,7 +113,9 @@ column. Data is cropped by deployment and release times.
 }
 \details{
 Data are cropped to full days from midnight to midnight in local time based on
-the time zone supplied. If \code{output = TRUE}, the cropped data are saved as
+the time zone supplied, or as set by \code{day_start} and
+\code{solar_longitude}. All later steps use the same days. If
+\code{output = TRUE}, the cropped data are saved as
 \code{archive_days.rds} in the tag's folder within \code{output_folder},
 with the settings used (archive, deployment and release times, columns and
 time zone) in \code{import_settings.rds}. The app uses these to warn when a
@@ -100,6 +128,12 @@ gaps are filled only so that the wavelet can run, and are left out of the
 statistics. Days with less than \code{min_coverage} percent of their records
 are left out of the statistics. The sampling check of the records before
 they were put on the grid is kept as \code{attr(archive, "sampling_report")}.
+
+Depths above the surface (below 0) are usually small errors of the pressure
+sensor, and are set to 0 m. How many there were, and on which days, is kept
+as \code{attr(archive, "depth_check")}. A warning is given if more than 1\\%
+of records are above the surface, or any by more than 5 m, which may show
+the sensor drifting.
 }
 \examples{
 # Set file path

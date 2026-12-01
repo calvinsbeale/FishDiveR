@@ -112,10 +112,21 @@ mod_stats_ui <- function(id) {
               ))
             ),
             value = FALSE
+          ),
+          shiny::checkboxInput(
+            ns("fixed_no_gps"),
+            shiny::tagList(
+              "Tags without a GPS file use fixed times ",
+              help_tip(paste(
+                "Tags with a GPS file use it; tags without one use the fixed sunrise and sunset times below.",
+                "The methods text says which tags used which. Without this, a tag without a GPS file stops the step."
+              ))
+            ),
+            value = FALSE
           )
         ),
         shiny::conditionalPanel(
-          "input.diel_source == 'fixed'",
+          "input.diel_source == 'fixed' || input.fixed_no_gps",
           ns = ns,
           bslib::layout_column_wrap(
             width = "160px",
@@ -225,7 +236,7 @@ mod_stats_server <- function(id, state) {
     diel_source <- function(info) {
       if (!isTRUE(input$diel)) return(rep("Not used", nrow(info)))
       if (input$diel_source == "fixed") return(rep("Fixed times", nrow(info)))
-      ifelse(info$has_gps, "GPS file", "No GPS file")
+      ifelse(info$has_gps, "GPS file", if (isTRUE(input$fixed_no_gps)) "Fixed times" else "No GPS file")
     }
 
     # Problems with the diel settings for some tags, which stop them running
@@ -239,7 +250,7 @@ mod_stats_server <- function(id, state) {
       if (length(no_gps) > 0) {
         msgs <- c(msgs, paste0(
           "No GPS file for ", paste(no_gps, collapse = ", "), ". Add one in step 1, ",
-          "choose fixed times for all tags, or turn off diel statistics."
+          "tick 'Tags without a GPS file use fixed times', choose fixed times for all tags, or turn off diel statistics."
         ))
       }
       msgs

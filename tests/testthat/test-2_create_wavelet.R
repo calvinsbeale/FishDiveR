@@ -52,7 +52,10 @@ test_that("create_wavelet() creates a WaveletComp object", {
   expect_true(is.list(my.w))
 
   # Check the length of the list
-  expect_length(my.w, 22)
+  # Without the Wave and Ampl matrices FishDiveR doesn't use
+  expect_length(my.w, 20)
+  expect_null(my.w$Wave)
+  expect_null(my.w$Ampl)
 
   # Check if 'my.w' is of class "analyze.wavelet"
   expect_s3_class(my.w, "analyze.wavelet")
@@ -67,4 +70,32 @@ test_that("create_wavelet() creates a WaveletComp object", {
   # Check that .png file is created in the save directory
   expected_filepath <- file.path(tempdir(), "data/2_Wavelet_Figures/data_wavelet_spectrum_no.p.png")
   expect_true(file.exists(expected_filepath))
+})
+
+test_that("wavelets leave out Wave and Ampl unless full_wavelet = TRUE, with the same statistics", {
+  archive_days <- readRDS(system.file("extdata", "data/archive_days.rds", package = "FishDiveR"))
+  folder <- file.path(tempdir(), "full_wavelet")
+  unlink(folder, recursive = TRUE)
+  make <- function(tag, full) {
+    suppressMessages(utils::capture.output(w <- create_wavelet(
+      archive_days, tag, lower_period_mins = 60, upper_period_hours = 24, full_wavelet = full,
+      output = TRUE, output_folder = folder, plot_wavelet = FALSE, interactive_mode = FALSE
+    )))
+    w
+  }
+  slim <- make("slim", FALSE)
+  full <- make("full", TRUE)
+  saved_slim <- readRDS(file.path(folder, "slim", "1_Wavelets", "slim_wavelet.rds"))
+  saved_full <- readRDS(file.path(folder, "full", "1_Wavelets", "full_wavelet.rds"))
+  expect_null(saved_slim$Wave)
+  expect_null(saved_slim$Ampl)
+  expect_false(is.null(saved_full$Wave))
+  expect_equal(saved_full$Ampl, sqrt(saved_full$Power))
+  expect_lt(
+    file.size(file.path(folder, "slim", "1_Wavelets", "slim_wavelet.rds")),
+    object.size(full) * 0.7
+  )
+
+  stats <- function(w, tag) suppressMessages(create_wavelet_stats(w, tag, output = FALSE))
+  expect_equal(stats(saved_slim, "x"), stats(saved_full, "x"))
 })

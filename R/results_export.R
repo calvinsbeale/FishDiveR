@@ -195,27 +195,41 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   if (any(!vapply(depth, is.null, logical(1)))) {
     surface <- values(depth, "surface_threshold")
     diel <- any(vapply(depth, function(s) isTRUE(s$diel), logical(1)))
-    source <- values(depth, "diel_source")
+    # Tags may use GPS positions or fixed times for day and night
+    source_of <- vapply(depth, function(s) if (is.null(s$diel_source)) "none" else s$diel_source, character(1))
+    gps_tags <- depth[source_of == "GPS"]
+    fixed_tags <- depth[source_of == "fixed"]
+    mixed <- length(gps_tags) > 0 && length(fixed_tags) > 0
+    tag_list <- function(x) {
+      ids <- names(x)
+      paste0(if (length(ids) > 1) "tags " else "tag ", if (length(ids) == 1) ids else paste(paste(ids[-length(ids)], collapse = ", "), "and", ids[length(ids)]))
+    }
     diel_text <- if (!diel) {
       ""
-    } else if (identical(source, "GPS")) {
-      set_type <- values(depth, "sunset_type", function(x) sun_type_label(x, "sunset"))
-      rise_type <- values(depth, "sunrise_type", function(x) sun_type_label(x, "sunrise"))
-      filled <- sum(unlist(lapply(depth, `[[`, "gps_days_filled")))
-      polar <- Reduce(`+`, lapply(depth, function(s) if (is.null(s$polar_days)) c(0, 0) else s$polar_days))
-      refs <- c(refs, suncalc = "Agafonkin, V. SunCalc. https://github.com/mourner/suncalc")
-      used <- c(used, "suncalc")
-      paste0(
-        " Diel differences (night minus day, standardised by each day's maximum depth) were calculated with night from ",
-        set_type, " to ", rise_type, ", from daily positions (sun position as in SunCalc; Agafonkin)",
-        if (filled > 0) paste0("; ", filled, " missing daily positions were filled along a great circle at constant speed") else "",
-        if (sum(polar) > 0) paste0("; ", polar[1], " days without night and ", polar[2], " without day had diel differences of 0") else "",
-        "."
-      )
     } else {
+      gps_text <- if (length(gps_tags) > 0) {
+        set_type <- values(gps_tags, "sunset_type", function(x) sun_type_label(x, "sunset"))
+        rise_type <- values(gps_tags, "sunrise_type", function(x) sun_type_label(x, "sunrise"))
+        filled <- sum(unlist(lapply(gps_tags, `[[`, "gps_days_filled")))
+        polar <- Reduce(`+`, lapply(gps_tags, function(s) if (is.null(s$polar_days)) c(0, 0) else s$polar_days))
+        refs <- c(refs, suncalc = "Agafonkin, V. SunCalc. https://github.com/mourner/suncalc")
+        used <- c(used, "suncalc")
+        paste0(
+          "with night from ", set_type, " to ", rise_type, ", from daily positions (sun position as in SunCalc; Agafonkin)",
+          if (mixed) paste0(" for ", tag_list(gps_tags)) else "",
+          if (filled > 0) paste0("; ", filled, " missing daily positions were filled along a great circle at constant speed") else "",
+          if (sum(polar) > 0) paste0("; ", polar[1], " days without night and ", polar[2], " without day had diel differences of 0") else ""
+        )
+      }
+      fixed_text <- if (length(fixed_tags) > 0) {
+        paste0(
+          "with day from ", values(fixed_tags, "sunrise_time"), " to ", values(fixed_tags, "sunset_time"), " local time",
+          if (mixed) paste0(" for ", tag_list(fixed_tags), ", which had no positions") else ""
+        )
+      }
       paste0(
-        " Diel differences (night minus day, standardised by each day's maximum depth) were calculated with day from ",
-        values(depth, "sunrise_time"), " to ", values(depth, "sunset_time"), " local time."
+        " Diel differences (night minus day, standardised by each day's maximum depth) were calculated ",
+        paste(c(gps_text, fixed_text), collapse = ", and "), "."
       )
     }
     text <- c(text, paste0(

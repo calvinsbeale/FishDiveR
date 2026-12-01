@@ -58,8 +58,26 @@ test_that("r_script() writes a script that repeats the analysis", {
   expect_match(script, "mask_ends = TRUE", fixed = TRUE)
   expect_match(script, "sunset_type = \"civil\"", fixed = TRUE)
   expect_match(script, "surface_threshold = 5", fixed = TRUE)
-  expect_match(script, paste0("GPS = ", deparse(tag$GPS)), fixed = TRUE)
+  # Original files are relative to their common folder
+  expect_match(script, paste0("raw_data <- ", deparse(dirname(tag$archive))), fixed = TRUE)
+  expect_match(script, "archive = file.path(raw_data, \"data-Archive.csv\")", fixed = TRUE)
+  expect_match(script, "GPS = file.path(raw_data, \"GPS.csv\")", fixed = TRUE)
   expect_match(script, "set.seed(1)", fixed = TRUE)
+
+  # Commented for readers: what it does, how to run it, each step's settings
+  flat <- gsub("\n# ", " ", script)
+  expect_match(script, "# What it does:", fixed = TRUE)
+  expect_match(script, "# To run it:", fixed = TRUE)
+  expect_match(script, paste0("if (packageVersion(\"FishDiveR\") != \"", utils::packageVersion("FishDiveR"), "\")"), fixed = TRUE)
+  expect_match(flat, "thinned to one record every 120 s", fixed = TRUE)
+  expect_match(script, "Days run|noon to noon")
+  expect_match(flat, "night from civil dusk to civil dawn", fixed = TRUE)
+  expect_match(flat, "shallower than 5 m.", fixed = TRUE)
+  expect_match(flat, "keeps the first 3, which explain", fixed = TRUE)
+  expect_match(script, "plot_cluster_TDR(", fixed = TRUE)
+  expect_match(script, "sessionInfo()", fixed = TRUE)
+  lines <- strsplit(script, "\n")[[1]]
+  expect_true(all(nchar(lines[startsWith(lines, "#")]) <= 80))
 
   # Run in another folder, it gives the same clusters
   rerun <- normalizePath(file.path(tempdir(), "r_script_rerun"), winslash = "/", mustWork = FALSE)
@@ -71,4 +89,6 @@ test_that("r_script() writes a script that repeats the analysis", {
   quietly(eval(parse(text = script), envir = env))
   expect_equal(env$kmeans_result$cluster, kmeans_result$cluster)
   expect_true(file.exists(file.path(rerun, "example", "5_k-means", "Methods.txt")))
+  # With the figures
+  expect_gt(length(list.files(rerun, pattern = "Cluster_1\\.png$", recursive = TRUE)), 0)
 })

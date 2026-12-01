@@ -156,7 +156,7 @@ dim(wave_stats)
 
 `create_depth_stats()` calculates daily statistics from the full-resolution depth record: mean, standard deviation, minimum and maximum depth, mean vertical speed, maximum descent and ascent speeds, skewness and kurtosis of depth, and the proportion of time near the surface.
 
-With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`. With a GPS file, `sunset_type` sets when night starts and `sunrise_type` when it ends: `"sunset"` and `"sunrise"` (the sun at the horizon, the default), or `"civil"`, `"nautical"` or `"astronomical"` dusk and dawn (the sun 6, 12 or 18 degrees below the horizon). `sunrise_type` is the same as `sunset_type` unless set, so `sunset_type = "civil"` below uses civil dusk and dawn.
+With `diel = TRUE` it adds the differences between night and day in these statistics, standardised by each day's maximum depth. Sunrise and sunset come from a GPS file with daily positions (columns `date`, `lat` and `lon`), or from fixed `sunrise_time` and `sunset_time`. With a GPS file, `sunset_type` sets when night starts and `sunrise_type` when it ends: `"sunset"` and `"sunrise"` (the sun at the horizon, the default), or `"civil"`, `"nautical"` or `"astronomical"` dusk and dawn (the sun 6, 12 or 18 degrees below the horizon). `sunrise_type` is the same as `sunset_type` unless set, so `sunset_type = "civil"` below uses civil dusk and dawn. Each tag is run on its own, so tags without a GPS file can use fixed times while the others use their GPS files; `methods_text()` says which tags used which.
 
 Near the poles, days when the sun doesn't reach the chosen height are all day or all night, and have diel differences of 0. A GPS file needs one position per day; `fill_gps = TRUE` fills gaps of up to 7 days along a straight line, reporting the speed needed. `surface_threshold` sets the depth counted as near the surface (7.5 m by default).
 
@@ -275,7 +275,7 @@ include_saved_figure(file.path(project, "data", "6_Cluster-plots.K=4_shaded", "C
 
 ## Export the results
 
-`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app.
+`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app. The script is commented for readers who don't know FishDiveR, so it can be shared with a paper for reviewers and readers to repeat the analysis.
 
 ```{r export}
 results <- results_table(kmeans_result, kmeans_data, data_folder = project)

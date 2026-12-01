@@ -21,6 +21,7 @@ app_setting_inputs <- c(
   "stats-sunrise_time" = "character",
   "stats-sunset_time" = "character",
   "stats-fill_gps" = "logical",
+  "stats-fixed_no_gps" = "logical",
   "stats-surface_threshold" = "numeric",
   "stats-mask_ends" = "logical",
   "pca-stats" = "multiple",

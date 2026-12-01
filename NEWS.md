@@ -5,7 +5,8 @@
 - Days can run from noon to noon, and in local solar time from a GPS track (`import_tag_data()`'s `day_start` and `solar_longitude`).
 - Date-time formats are detected, depths recorded as negative numbers are found, and lines of text above the column names are skipped.
 - New `cluster_stability()` and `compare_clusters()` show how robust each cluster is, and match clusterings to each other.
-- New `results_table()`, `methods_text()` and `r_script()` give one table of results, a methods paragraph and an R script that repeats the analysis.
+- New `results_table()`, `methods_text()` and `r_script()` give one table of results, a methods paragraph, and an R script that repeats the analysis, commented for readers and reviewers of a paper.
+- Wavelets are made and saved in about half the time, take about a third less disk space, and load faster.
 - The app runs long steps in the background, with a Stop button, can run steps 2 to 4 for every tag with one click, and keeps each project's settings.
 - Fewer dependencies: 26 packages are installed with FishDiveR, down from 128.
 
@@ -20,14 +21,15 @@ Results made with earlier versions in these cases change, so make them again:
 ## Running the analysis
 - In the app, **Run steps 2 to 4** (step 1) imports the tags, makes their wavelets, then their daily statistics, one step after another in the background, each with that step's current settings. It only runs each step for the tags not done yet, so after a stop it carries on where it left off, and stops at a step whose settings need attention.
 - Long steps (import, wavelets, daily statistics, PCA, k-means, cluster stability and example-day plots) run in a separate R process, so the app can be used while they run. A panel shows the tag being processed, the time taken, and for cluster stability the resample and time left, with a **Stop** button that stops after the current tag, or at once. Each tag's log appears as it finishes, and a large wavelet's memory is released when it ends. Needs the suggested 'callr' package; without it, steps run in the app as before. `options(FishDiveR.background = FALSE)` turns it off.
-- The app's wavelet step is much faster for long records: it no longer prints the whole wavelet to a hidden log after making it, which took minutes for a 500 MB wavelet (e.g. 40 s instead of 5 minutes for 87 days at 1 minute sampling).
+- `create_wavelet()` leaves out the `Wave` and `Ampl` matrices of the WaveletComp object, which FishDiveR doesn't use (`Ampl` is the square root of `Power`), and saves the wavelet uncompressed, as it hardly compresses. For 29 days at 1 s sampling thinned to 5 s, the wavelet step took 45 s instead of 92 s, the file was 1.2 GB instead of 1.9 GB, loading it for the daily statistics took 4 s instead of 11 s, and the statistics were identical. New `full_wavelet = TRUE` keeps the whole object, e.g. for `WaveletComp::reconstruct()`. Wavelets saved by earlier versions still work.
+- The app's wavelet step is much faster for long records: it no longer prints the whole wavelet to a hidden log after making it, which took almost 6 minutes for a 530 MB wavelet (87 days at 1 minute sampling), against 8 seconds to make it.
 - Each step's settings are saved in `FishDiveR_settings.txt` in the project folder when changed, and restored when the project is opened, and each step shows a hint of what to do next.
 - The deployment and release times in the app's step 1, and the fixed sunrise and sunset times in step 4, are typed as digits only, with separators added as you type, and calendar and clock pickers.
 
 ## Results and reproducibility
 - New `results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, coverage, position, depth statistics and principal component scores.
 - New `methods_text()` writes a methods paragraph from the settings saved by each step, with references. `create_depth_stats()`, `create_wavelet_stats()` and `import_tag_data()` now save their settings for it, and `k_clustering()` keeps its settings in the result (`$settings`).
-- New `r_script()` writes the FishDiveR code that repeats an analysis, from the same saved settings, e.g. to repeat an analysis made in the app or to carry it on in R. Settings that weren't saved are marked for you to fill in.
+- New `r_script()` writes the FishDiveR code that repeats an analysis, from the same saved settings, e.g. to repeat an analysis made in the app, to share with a paper, or to carry it on in R. It is commented for readers who don't know FishDiveR: what the analysis does and how to run the script, then what each step does and what its settings mean. Paths to the tags' files are relative to one folder set at the top, it checks the FishDiveR version, makes the main figures, and ends with `sessionInfo()`. Settings that weren't saved are marked for you to fill in.
 - In the app, step 7 has downloads of the results table, the methods text and the R script.
 
 ## Defining a day
@@ -38,6 +40,7 @@ Results made with earlier versions in these cases change, so make them again:
 - `import_tag_data()` finds the column names below lines of text at the top of a file (e.g. a tag's serial number and settings), which were read as data before. Event notes without a depth just below the column names, as some tags write, are kept as data rows. New `skip` sets the number of lines instead.
 
 ## Daily statistics
+- In the app, step 4's new **Tags without a GPS file use fixed times** uses fixed sunrise and sunset times for the tags without a GPS file, while the others use theirs. Before, diel statistics needed GPS files for all tags or fixed times for all. `methods_text()` says which tags used which.
 - New `surface_threshold` in `create_depth_stats()` sets the depth counted as near the surface (7.5 m by default, as before). In the app, it is in step 4.
 - New `read_gps()` reads and checks a GPS file. More than one position on a date is an error. Longitudes from 0 to 360 are converted to -180 to 180. Missing days are an error, unless `fill = TRUE` (`fill_gps` in `create_depth_stats()`, and a step 4 option in the app): gaps of up to 7 days are then filled along the great circle between the positions either side at constant speed, with a warning giving the average speed needed, and a further warning above 2 m/s.
 - Polar day and night: where the sun doesn't reach the chosen sunset or sunrise type, `create_depth_stats()` now treats the day as all day (the sun stays above that height) or all night (it stays below), with a warning, rather than stopping. Days without both day and night records have diel differences of 0, as days spent at the surface already did.

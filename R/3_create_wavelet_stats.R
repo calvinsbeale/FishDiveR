@@ -79,9 +79,11 @@ create_wavelet_stats <- function(wavelet,
     stop("Wavelet must be a list")
   }
 
-  # Check the length of the list
-  if (length(wavelet) != 22) {
-    stop("Wavelet length is not equal to 22. Check wavelet has not been modified.")
+  # Check it has the parts used. Wavelets made since FishDiveR 1.4.0 leave out
+  # Wave and Ampl (see create_wavelet()'s full_wavelet)
+  missing <- setdiff(c("Power", "Phase", "Period", "Scale", "dt", "nc", "nr", "series"), names(wavelet))
+  if (length(missing) > 0) {
+    stop("The wavelet has no ", paste(missing, collapse = ", "), ". Check it was made by create_wavelet() and hasn't been modified.")
   }
 
   # Check if 'wavelet' inherits from the class "analyze.wavelet"
@@ -173,9 +175,11 @@ create_wavelet_stats <- function(wavelet,
   for (d in seq_len(n_days)) {
     if (!is.na(dropped$reason[d])) next
     cols <- day_first[d]:day_last[d]
-    blockAmpl <- wavelet$Ampl[, cols, drop = FALSE]
     blockPhase <- wavelet$Phase[, cols, drop = FALSE]
     blockPower <- wavelet$Power[, cols, drop = FALSE]
+    # Wavelets made since FishDiveR 1.4.0 leave out Ampl, the square root of
+    # Power (see create_wavelet()'s full_wavelet)
+    blockAmpl <- if (is.null(wavelet$Ampl)) sqrt(blockPower) else wavelet$Ampl[, cols, drop = FALSE]
     row_stats(blockAmpl, blockPhase, blockPower, d, seq_len(wavelet$nr))
 
     # Periods whose power is affected by a gap or edge on this day, longest

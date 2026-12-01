@@ -37,6 +37,14 @@
 #' @param pval Produce p-values or not. True or False. Default set to FALSE, see
 #'   [WaveletComp::analyze.wavelet()] for further details. P-values not used in
 #'   further analysis, and increase computation time and file size.
+#' @param full_wavelet TRUE or FALSE. Keep the complete 'WaveletComp' object?
+#'   By default (FALSE), the wavelet returned and saved leaves out the complex
+#'   `Wave` matrix and the `Ampl` matrix, which FishDiveR doesn't use (`Ampl` is
+#'   the square root of `Power`), and is saved uncompressed. The file is then
+#'   about a third smaller, and making and saving it takes about half the time
+#'   for long records. Use TRUE to keep them, e.g. for
+#'   [WaveletComp::reconstruct()]; the file is then saved compressed, as before
+#'   version 1.4.0.
 #' @param plot_wavelet TRUE or FALSE. Plot the wavelet spectrum and mean power?
 #' @param max_period_ticks Number of ticks displayed on the period (y) axis in
 #'   plots.
@@ -89,6 +97,7 @@ create_wavelet <- function(archive,
                            lower_period_mins = 5,
                            upper_period_hours = 24,
                            pval = FALSE,
+                           full_wavelet = FALSE,
                            output = FALSE,
                            output_folder = NULL,
                            verbose = FALSE,
@@ -259,7 +268,9 @@ create_wavelet <- function(archive,
     if (isTRUE(output)) {
       # Create the directory if it doesn't exist
       dir.create(file.path(output_folder, tag_ID, "1_Wavelets"), recursive = TRUE, showWarnings = FALSE)
-      saveRDS(my.w, file = wavelet_file_path)
+      # A wavelet is mostly numbers that hardly compress: compressing a long
+      # record's wavelet took about a minute and saved only about 20% of the space
+      saveRDS(my.w, file = wavelet_file_path, compress = isTRUE(full_wavelet))
 
       if (verbose) message(paste0("\nWavelet saved to ", wavelet_file_path, "\n"))
     }
@@ -320,6 +331,9 @@ create_wavelet <- function(archive,
 
     # Create new wavelet
     my.w <- perform_wavelet_analysis()
+
+    # Leave out the matrices FishDiveR doesn't use, unless asked to keep them
+    if (!isTRUE(full_wavelet)) my.w <- slim_wavelet(my.w)
 
     # Keep the long gaps and day coverage from regularise_archive(), so
     # create_wavelet_stats() can leave out the power near the gaps
@@ -554,4 +568,19 @@ create_wavelet <- function(archive,
   }
 
   return(my.w)
+}
+
+#' Leave out a wavelet's matrices that FishDiveR doesn't use
+#'
+#' Drops the complex `Wave` matrix and the `Ampl` matrix, which is the square
+#' root of `Power`. [create_wavelet_stats()] works out the amplitude from the
+#' power when `Ampl` isn't there.
+#'
+#' @param my.w An "analyze.wavelet" object.
+#' @returns The wavelet without `Wave` and `Ampl`.
+#' @noRd
+slim_wavelet <- function(my.w) {
+  my.w$Wave <- NULL
+  my.w$Ampl <- NULL
+  my.w
 }

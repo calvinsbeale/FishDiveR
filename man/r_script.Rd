@@ -38,11 +38,20 @@ The script, as a character string.
 \code{r_script} writes the FishDiveR code that repeats an analysis, with the
 settings each step saved in the tags' output folders: the same settings
 \code{\link[=methods_text]{methods_text()}} describes. Use it to repeat an analysis made in the app
-(\code{\link[=run_app]{run_app()}}), to keep with your results, or as a start for scripting,
-e.g. to change a setting for every tag. Steps not run yet are left out, as
-are the settings of figures, which aren't saved.
+(\code{\link[=run_app]{run_app()}}), to share with a paper so that readers and reviewers can
+repeat it, or as a start for scripting, e.g. to change a setting for every
+tag.
 }
 \details{
+The script is commented for readers who don't know FishDiveR: a header says
+what the analysis does and how to run the script, and each step says what
+it does and what its settings mean. File paths are written relative to one
+folder of the tags' original files, set at the top, so the script runs on
+another computer by changing that line and the results folder. It checks
+the FishDiveR version, makes the main figures with FishDiveR's default
+settings (figures' settings aren't saved), and ends with \code{\link[utils:sessionInfo]{utils::sessionInfo()}}.
+Steps not run yet are left out.
+
 Settings that a step didn't save, e.g. from results made before FishDiveR
 1.4.0, are marked in the script with "CHECK" for you to fill in.
 }

@@ -37,6 +37,12 @@ WizardStyle=modern
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
+[InstallDelete]
+; On an upgrade, remove the previous version's R and packages first, so packages
+; it no longer needs aren't left behind. These folders hold only installed files.
+Type: filesandordirs; Name: "{app}\R"
+Type: filesandordirs; Name: "{app}\app"
+
 [Files]
 Source: "{#BuildDir}\FishDiveR\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 

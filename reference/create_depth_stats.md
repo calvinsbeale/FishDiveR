@@ -147,5 +147,5 @@ depthStats <- create_depth_stats(
 #> Running create_depth_stats() on tag ID data
 #> Reading in GPS locations. Night is from civil dusk to civil dawn.
 #> GPS dates read as day month-name year, e.g. '01-Jan-2000'
-#> Output folder: /tmp/RtmpRfu3Km/data/3_Stats/data_depthStats.csv
+#> Output folder: /tmp/RtmpChvXYo/data/3_Stats/data_depthStats.csv
 ```

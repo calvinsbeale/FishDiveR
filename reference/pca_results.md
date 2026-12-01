@@ -93,9 +93,9 @@ pc_results <- pca_results(
 )
 #> Non-numerical columns being excluded: tag_ID, date_only
 #> 7 principal components of 9 have eigenvalues >= 1
-#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/eigenvalues_cum_var.csv
+#> Output file: /tmp/RtmpChvXYo/data/4_PCA/eigenvalues_cum_var.csv
 #> Keeping 1 principal components, explaining 47.9% of the variance
-#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/pc_results.rds contains the selected number of principal components.
+#> Output file: /tmp/RtmpChvXYo/data/4_PCA/pc_results.rds contains the selected number of principal components.
 
 # \donttest{
 # Full example using the complete dataset
@@ -113,9 +113,9 @@ pc_results <- pca_results(
 )
 #> Non-numerical columns being excluded: tag_ID, date_only
 #> 7 principal components of 9 have eigenvalues >= 1
-#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/eigenvalues_cum_var.csv
+#> Output file: /tmp/RtmpChvXYo/data/4_PCA/eigenvalues_cum_var.csv
 #> Keeping 3 principal components, explaining 91.7% of the variance
-#> Output folder: /tmp/RtmpRfu3Km/data/4_PCA
-#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/pc_results.rds contains the selected number of principal components.
+#> Output folder: /tmp/RtmpChvXYo/data/4_PCA
+#> Output file: /tmp/RtmpChvXYo/data/4_PCA/pc_results.rds contains the selected number of principal components.
 # }
 ```

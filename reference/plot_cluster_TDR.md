@@ -22,7 +22,8 @@ plot_cluster_TDR(
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
-  minmax_bins = 0
+  minmax_bins = 0,
+  palette = "default"
 )
 ```
 
@@ -106,6 +107,13 @@ plot_cluster_TDR(
   are kept. E.g. 2000. Overrides every_nth and every_s if != 0. Defaults
   to 0.
 
+- palette:
+
+  Colours of the clusters: "default", the colours FishDiveR has always
+  used; "colourblind", the Okabe-Ito colours, which people with colour
+  blindness can tell apart, for up to 8 clusters, and the viridis
+  colours for more; or a vector of at least as many colours as clusters.
+
 ## Value
 
 Returns the cluster TDR plot. Additionally prints to file the TDR plot.
@@ -142,6 +150,6 @@ plot_cluster_TDR(
 #> Maximum depth is 262.2
 #> Data sampling interval is 60 seconds
 #> Plotting every 10 records
-#> Output file: /tmp/RtmpQAjQkT/data_TDR_k=4.png
+#> Output file: /tmp/RtmpRfu3Km/data_TDR_k=4.png
 
 ```

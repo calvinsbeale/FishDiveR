@@ -62,8 +62,12 @@ pca_results(
 
 ## Value
 
-A PCA object from 'FactoMineR' package containing the output of the
-Principal Component Analysis.
+The Principal Component Analysis, as a list of class 'PCA' in the same
+form as the output of
+[`FactoMineR::PCA()`](https://rdrr.io/pkg/FactoMineR/man/PCA.html):
+`eig` (eigenvalues and percentages of variance), `var` (loadings of each
+variable), `ind` (scores of each day), `svd` and `call` (the data and
+how it was scaled).
 
 ## Examples
 
@@ -89,9 +93,9 @@ pc_results <- pca_results(
 )
 #> Non-numerical columns being excluded: tag_ID, date_only
 #> 7 principal components of 9 have eigenvalues >= 1
-#> Output file: /tmp/RtmpQAjQkT/data/4_PCA/eigenvalues_cum_var.csv
-#> Keeping 1 PC's contributing to a cumulative 47.9402033916319% of variance
-#> Output file: /tmp/RtmpQAjQkT/data/4_PCA/pc_results.rds contains the selected number of principal components.
+#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/eigenvalues_cum_var.csv
+#> Keeping 1 principal components, explaining 47.9% of the variance
+#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/pc_results.rds contains the selected number of principal components.
 
 # \donttest{
 # Full example using the complete dataset
@@ -109,9 +113,9 @@ pc_results <- pca_results(
 )
 #> Non-numerical columns being excluded: tag_ID, date_only
 #> 7 principal components of 9 have eigenvalues >= 1
-#> Output file: /tmp/RtmpQAjQkT/data/4_PCA/eigenvalues_cum_var.csv
-#> Keeping 3 PC's contributing to a cumulative 91.691872847357% of variance
-#> Output folder: /tmp/RtmpQAjQkT/data/4_PCA
-#> Output file: /tmp/RtmpQAjQkT/data/4_PCA/pc_results.rds contains the selected number of principal components.
+#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/eigenvalues_cum_var.csv
+#> Keeping 3 principal components, explaining 91.7% of the variance
+#> Output folder: /tmp/RtmpRfu3Km/data/4_PCA
+#> Output file: /tmp/RtmpRfu3Km/data/4_PCA/pc_results.rds contains the selected number of principal components.
 # }
 ```

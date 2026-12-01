@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,7 +65,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Getting started with FishDiveR</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.3.0.9000-windows-prototype/vignettes/FishDiveR.Rmd" class="external-link"><code>vignettes/FishDiveR.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/vignettes/FishDiveR.Rmd" class="external-link"><code>vignettes/FishDiveR.Rmd</code></a></small>
       <div class="d-none name"><code>FishDiveR.Rmd</code></div>
     </div>
 
@@ -125,7 +125,7 @@ folder.</p>
 <code class="sourceCode R"><span><span class="co"># Use rgl's off-screen device, as k_clustering() can draw a 3D plot</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>rgl.useNULL <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://calvinsbeale.github.io/FishDiveR/">FishDiveR</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; FishDiveR version 1.3.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
+<span><span class="co">#&gt; FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
 <span><span class="co">#&gt;  Type 'citation("FishDiveR")' for citing this R package in publications.</span></span>
 <span></span>
 <span><span class="co"># Example data shipped with the package</span></span>
@@ -142,6 +142,12 @@ folder.</p>
 column and a depth column, crops it to the deployment, and then to whole
 days (midnight to midnight) in the local time zone. The cropped record
 is saved as <code>archive_days.rds</code> in the tag’s folder.</p>
+<p>Days can instead run from noon to noon (<code>day_start = 12</code>),
+which keeps the nights of nocturnal animals whole, or in local solar
+time from the animal’s longitude (<code>solar_longitude</code>). Lines
+of text above the column names are skipped, depths recorded as negative
+numbers are reversed, and depths above the surface are set to 0 m and
+reported in <code>attr(archive_days, "depth_check")</code>.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">archive_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/import_tag_data.html">import_tag_data</a></span><span class="op">(</span></span>
 <span>  tag_ID <span class="op">=</span> <span class="st">"data"</span>,</span>
@@ -298,7 +304,24 @@ surface.</p>
 and day in these statistics, standardised by each day’s maximum depth.
 Sunrise and sunset come from a GPS file with daily positions (columns
 <code>date</code>, <code>lat</code> and <code>lon</code>), or from fixed
-<code>sunrise_time</code> and <code>sunset_time</code>.</p>
+<code>sunrise_time</code> and <code>sunset_time</code>. With a GPS file,
+<code>sunset_type</code> sets when night starts and
+<code>sunrise_type</code> when it ends: <code>"sunset"</code> and
+<code>"sunrise"</code> (the sun at the horizon, the default), or
+<code>"civil"</code>, <code>"nautical"</code> or
+<code>"astronomical"</code> dusk and dawn (the sun 6, 12 or 18 degrees
+below the horizon). <code>sunrise_type</code> is the same as
+<code>sunset_type</code> unless set, so
+<code>sunset_type = "civil"</code> below uses civil dusk and dawn. Each
+tag is run on its own, so tags without a GPS file can use fixed times
+while the others use their GPS files; <code><a href="../reference/methods_text.html">methods_text()</a></code> says
+which tags used which.</p>
+<p>Near the poles, days when the sun doesn’t reach the chosen height are
+all day or all night, and have diel differences of 0. A GPS file needs
+one position per day; <code>fill_gps = TRUE</code> fills gaps of up to 7
+days along a straight line, reporting the speed needed.
+<code>surface_threshold</code> sets the depth counted as near the
+surface (7.5 m by default).</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">depth_stats</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_depth_stats.html">create_depth_stats</a></span><span class="op">(</span></span>
 <span>  archive <span class="op">=</span> <span class="va">archive_days</span>,</span>
@@ -386,13 +409,37 @@ variable values.</p>
 <span><span class="co">#&gt; 2 1 2 5</span></span></code></pre></div>
 <p>With only ten days, these clusters are just for illustration: real
 analyses need many more days for meaningful clusters.</p>
+<p><code><a href="../reference/k_clustering.html">k_clustering()</a></code> and the plots below take
+<code>palette = "colourblind"</code> for colours that people with colour
+blindness can tell apart.</p>
+<div class="section level3">
+<h3 id="how-stable-are-the-clusters">How stable are the clusters?<a class="anchor" aria-label="anchor" href="#how-stable-are-the-clusters"></a>
+</h3>
+<p>K-means numbers its clusters at random, so the same behaviour can be
+cluster 1 in one run and cluster 3 in the next.
+<code><a href="../reference/compare_clusters.html">compare_clusters()</a></code> matches the clusters of two runs by the
+highest total F1 score, e.g. to compare clusters from records thinned
+with <code><a href="../reference/thin_archive.html">thin_archive()</a></code> with those from the full records.
+<code><a href="../reference/cluster_stability.html">cluster_stability()</a></code> uses it to rerun k-means on many random
+subsets of the days and see how often each cluster is found again: mean
+Jaccard similarities above 0.75 suggest a stable cluster, and below 0.5
+one that dissolves (Hennig 2007).</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">stability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_stability.html">cluster_stability</a></span><span class="op">(</span><span class="va">kmeans_data</span>, k <span class="op">=</span> <span class="fl">4</span>, kmeans_result <span class="op">=</span> <span class="va">kmeans_result</span>, n_resamples <span class="op">=</span> <span class="fl">20</span>, nstart <span class="op">=</span> <span class="fl">10</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">stability</span><span class="op">$</span><span class="va">clusters</span></span>
+<span><span class="co">#&gt;   cluster days   f1_mean    f1_sd jaccard_mean jaccard_sd     stability</span></span>
+<span><span class="co">#&gt; 1       1    2 1.0000000 0.000000        0.950  0.2236068 highly stable</span></span>
+<span><span class="co">#&gt; 2       2    1 1.0000000 0.000000        0.850  0.3663475 highly stable</span></span>
+<span><span class="co">#&gt; 3       3    2 1.0000000 0.000000        1.000  0.0000000 highly stable</span></span>
+<span><span class="co">#&gt; 4       4    5 0.9458333 0.112374        0.915  0.1755443 highly stable</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="plot-the-results">6. Plot the results<a class="anchor" aria-label="anchor" href="#plot-the-results"></a>
 </h2>
 <p><code><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR()</a></code> plots a tag’s depth record with each
 day coloured by its cluster.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR</a></span><span class="op">(</span></span>
 <span>  tag_ID <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -407,7 +454,7 @@ cluster: those closest to the cluster’s centre. With
 <code>diel_shade = TRUE</code>, night is shaded grey. It saves one
 figure per cluster and combined figures in the tag’s
 <code>6_Cluster-plots</code> folder.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">plots</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/plot_clusters.html">plot_clusters</a></span><span class="op">(</span></span>
 <span>  tag_vector <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -422,13 +469,37 @@ figure per cluster and combined figures in the tag’s
 <p><img src="FishDiveR_files/figure-html/Cluster_facet.png" class="r-plt" alt="The most typical day of each of the four clusters, stacked, with night shaded grey." width="70%"></p>
 </div>
 <div class="section level2">
+<h2 id="export-the-results">Export the results<a class="anchor" aria-label="anchor" href="#export-the-results"></a>
+</h2>
+<p><code><a href="../reference/results_table.html">results_table()</a></code> gives one table with a row per day: tag,
+date, cluster, distance from the cluster centre, depth statistics and
+principal component scores (and, optionally, the coverage of each day
+and its position). <code><a href="../reference/methods_text.html">methods_text()</a></code> writes a methods
+paragraph from the settings each step saved, with references, and
+<code><a href="../reference/r_script.html">r_script()</a></code> writes the FishDiveR code that repeats the
+analysis with those settings, e.g. for an analysis made in the app. The
+script is commented for readers who don’t know FishDiveR, so it can be
+shared with a paper for reviewers and readers to repeat the
+analysis.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/results_table.html">results_table</a></span><span class="op">(</span><span class="va">kmeans_result</span>, <span class="va">kmeans_data</span>, data_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">results</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   tag_ID  date_only cluster distance coverage depth.mean</span></span>
+<span><span class="co">#&gt; 1   data 2000-01-01       4 1.380534      100 125.725347</span></span>
+<span><span class="co">#&gt; 2   data 2000-01-02       3 0.735865      100   1.348264</span></span>
+<span><span class="co">#&gt; 3   data 2000-01-03       3 0.735865      100   1.382986</span></span>
+<span><span class="co">#&gt; 4   data 2000-01-04       4 0.328505      100 109.823333</span></span>
+<span><span class="co">#&gt; 5   data 2000-01-05       4 1.204171      100 120.779583</span></span>
+<span><span class="co">#&gt; 6   data 2000-01-06       4 1.369029      100 103.091528</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="analysing-several-tags-together">Analysing several tags together<a class="anchor" aria-label="anchor" href="#analysing-several-tags-together"></a>
 </h2>
 <p>Clustering several tags together finds behaviours shared between
 individuals. Run steps 1 to 3 for each tag with the same project folder
 and wavelet settings, then pass all the tag IDs to
 <code><a href="../reference/pca_data.html">pca_data()</a></code> and <code><a href="../reference/combine_data.html">combine_data()</a></code>:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tags</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tag_A"</span>, <span class="st">"tag_B"</span>, <span class="st">"tag_C"</span><span class="op">)</span></span>
 <span><span class="va">pc_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_data.html">pca_data</a></span><span class="op">(</span>tag_vector <span class="op">=</span> <span class="va">tags</span>, data_folder <span class="op">=</span> <span class="va">project</span>, output <span class="op">=</span> <span class="cn">TRUE</span>, output_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="co"># ... pca_results() and pca_scores() as above ...</span></span>

@@ -2,8 +2,12 @@
 
 ## All functions
 
+- [`cluster_stability()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.md)
+  : Check how stable the clusters are on resampled days
 - [`combine_data()`](https://calvinsbeale.github.io/FishDiveR/reference/combine_data.md)
   : Import depth statistics and combine with PC scores
+- [`compare_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_clusters.md)
+  : Compare two clusterings of the same days
 - [`create_depth_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.md)
   : Create depth statistics
 - [`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
@@ -14,6 +18,8 @@
   : Load time-depth series data from csv file
 - [`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md)
   : Perform k-means
+- [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  : Write a methods paragraph for the analysis
 - [`pca_data()`](https://calvinsbeale.github.io/FishDiveR/reference/pca_data.md)
   : Prepare all data for Principal Component Analysis
 - [`pca_results()`](https://calvinsbeale.github.io/FishDiveR/reference/pca_results.md)
@@ -31,8 +37,14 @@
   of each cluster
 - [`plot_time_at()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_time_at.md)
   : Plot time at depth or time at temperature
+- [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  : Write an R script of the analysis
+- [`read_gps()`](https://calvinsbeale.github.io/FishDiveR/reference/read_gps.md)
+  : Read a tag's daily GPS positions
 - [`regularise_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/regularise_archive.md)
   : Put a depth record on a regular time grid, filling short gaps
+- [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+  : One table of the results, with a row per day
 - [`run_app()`](https://calvinsbeale.github.io/FishDiveR/reference/run_app.md)
   : Launch the FishDiveR app
 - [`sampling_report()`](https://calvinsbeale.github.io/FishDiveR/reference/sampling_report.md)

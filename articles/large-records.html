@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,7 +65,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Large, high-frequency records</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.3.0.9000-windows-prototype/vignettes/large-records.Rmd" class="external-link"><code>vignettes/large-records.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/vignettes/large-records.Rmd" class="external-link"><code>vignettes/large-records.Rmd</code></a></small>
       <div class="d-none name"><code>large-records.Rmd</code></div>
     </div>
 
@@ -78,7 +78,7 @@ where the memory goes, how to estimate it before running anything, and
 how to reduce it without losing the behaviour you are interested in.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://calvinsbeale.github.io/FishDiveR/">FishDiveR</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; FishDiveR version 1.3.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
+<span><span class="co">#&gt; FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
 <span><span class="co">#&gt;  Type 'citation("FishDiveR")' for citing this R package in publications.</span></span>
 <span><span class="va">example_folder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, package <span class="op">=</span> <span class="st">"FishDiveR"</span><span class="op">)</span></span>
 <span><span class="va">archive_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">example_folder</span>, <span class="st">"data"</span>, <span class="st">"archive_days.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -247,6 +247,13 @@ every nth record.</p>
 <span><span class="co">#&gt; [1] 1000</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">tdr</span>, <span class="st">"TDR_plot"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="large-records_files/figure-html/minmax-1.png" class="r-plt" alt="Depth record of the example tag plotted with the shallowest and deepest record in each of 500 time slices." width="100%"></p>
+<p>The memory above is needed while the wavelet is made. The wavelet
+<code><a href="../reference/create_wavelet.html">create_wavelet()</a></code> returns and saves leaves out two matrices
+FishDiveR doesn’t use, so it is about a third smaller, and it is saved
+uncompressed, as it hardly compresses: for 29 days at 1 s thinned to 5
+s, making and saving it took 45 s instead of 92 s, and the file was 1.2
+GB instead of 1.9 GB. Use <code>full_wavelet = TRUE</code> to keep the
+whole WaveletComp object.</p>
 <p>The wavelet power spectrum figure made by
 <code><a href="../reference/create_wavelet.html">create_wavelet()</a></code> is thinned for drawing in the same spirit,
 so long records are drawn in full; the saved wavelet itself is not

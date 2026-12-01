@@ -19,6 +19,10 @@ import_tag_data(
   date_format = NULL,
   max_fill_mins = 5,
   min_coverage = 70,
+  skip = "auto",
+  depth_sign = "auto",
+  day_start = 0,
+  solar_longitude = NULL,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -86,6 +90,37 @@ import_tag_data(
   The percentage of a day's records that must be real (not filled) for
   the day to be analysed (default 70).
 
+- skip:
+
+  "auto" (the default) to find the column names below any lines of text
+  at the top of the file (e.g. the tag's serial number and settings), or
+  the number of lines to skip before the column names.
+
+- depth_sign:
+
+  "auto" (the default), "positive" or "negative": whether depths below
+  the surface are recorded as positive or negative numbers. With "auto",
+  depths are reversed if most of them are below 0, with a warning.
+  Depths then above the surface (below 0, e.g. from the pressure sensor
+  drifting) are set to 0 m; see Details.
+
+- day_start:
+
+  The hour each day starts: 0 (the default) for days from midnight to
+  midnight, or 12 for days from noon to noon, which keep the nights of
+  nocturnal animals whole. Each day is labelled with the date it starts
+  on.
+
+- solar_longitude:
+
+  NULL (the default) for days in the tag's time zone, or for days in
+  local solar time: a longitude (e.g. of the deployment), a data frame
+  of 'date' and 'lon', or the path of a GPS csv file (as for
+  [`create_depth_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.md)).
+  Days then start at solar midnight (or, with `day_start = 12`, solar
+  noon) at each day's longitude, so they stay in step with the sun as
+  the animal moves east or west.
+
 - output:
 
   Logical. If TRUE, output is saved to `output_folder`. Defaults to
@@ -125,11 +160,13 @@ A data frame of processed tag data. Columns kept are:
 ## Details
 
 Data are cropped to full days from midnight to midnight in local time
-based on the time zone supplied. If `output = TRUE`, the cropped data
-are saved as `archive_days.rds` in the tag's folder within
-`output_folder`, with the settings used (archive, deployment and release
-times, columns and time zone) in `import_settings.rds`. The app uses
-these to warn when a tag's settings have changed since it was imported.
+based on the time zone supplied, or as set by `day_start` and
+`solar_longitude`. All later steps use the same days. If
+`output = TRUE`, the cropped data are saved as `archive_days.rds` in the
+tag's folder within `output_folder`, with the settings used (archive,
+deployment and release times, columns and time zone) in
+`import_settings.rds`. The app uses these to warn when a tag's settings
+have changed since it was imported.
 
 The cropped data are then put on a regular time grid by
 [`regularise_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/regularise_archive.md),
@@ -139,6 +176,12 @@ the wavelet can run, and are left out of the statistics. Days with less
 than `min_coverage` percent of their records are left out of the
 statistics. The sampling check of the records before they were put on
 the grid is kept as `attr(archive, "sampling_report")`.
+
+Depths above the surface (below 0) are usually small errors of the
+pressure sensor, and are set to 0 m. How many there were, and on which
+days, is kept as `attr(archive, "depth_check")`. A warning is given if
+more than 1\\ of records are above the surface, or any by more than 5 m,
+which may show the sensor drifting.
 
 ## Examples
 
@@ -164,10 +207,10 @@ archive_days <- import_tag_data(
 #> Tag ID = data
 #> Date-times read as hh:mm:ss day month-name year: '00:00:00 01-Jan-2000' is 2000-01-01 00:00:00
 #> Depth sampling interval is 60 seconds
-#> Number of depth values corrected (above 0):0
+#> No depths above the surface.
 #> Mean depth = 75.5 SD = 81.9
 #> Maximum depth = 256.6
 #> Number of full days in dataset: 10
 #> Regular grid: every 60 s, 14,400 records. Filled 0 records in short gaps; 0 in long gaps (not analysed). 10 of 10 days kept (at least 70% real records).
-#> Output file: /tmp/RtmpQAjQkT/data/archive_days.rds
+#> Output file: /tmp/RtmpRfu3Km/data/archive_days.rds
 ```

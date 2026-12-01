@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,7 +65,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Using the FishDiveR app</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.3.0.9000-windows-prototype/vignettes/app.Rmd" class="external-link"><code>vignettes/app.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/vignettes/app.Rmd" class="external-link"><code>vignettes/app.Rmd</code></a></small>
       <div class="d-none name"><code>app.Rmd</code></div>
     </div>
 
@@ -201,6 +201,10 @@ recognised.</p>
 <p>The steps are tabs along the top of the app, in workflow order. The
 <strong>Next</strong> button at the bottom right of each step moves on
 to the next one.</p>
+<p>Each step shows a hint of what to do next, from the results already
+in the project. Each step’s settings are saved in
+<code>FishDiveR_settings.txt</code> in the project folder as you change
+them, and set again when you open the project.</p>
 <div class="section level3">
 <h3 id="project-tags">1. Project &amp; tags<a class="anchor" aria-label="anchor" href="#project-tags"></a>
 </h3>
@@ -208,6 +212,15 @@ to the next one.</p>
 a tag table csv, or add the example tag to try things out. Select a tag
 in the table to edit or remove it. Removing a tag from the table keeps
 its results in the project folder.</p>
+<p><strong>Run steps 2 to 4</strong> imports the tags, makes their
+wavelets, then their daily statistics, one step after another, in the
+background: start it and leave it, e.g. over lunch. Each step uses its
+own current settings, so check the settings in steps 2 to 4 first, such
+as thinning for high-frequency records. Each step only runs for the tags
+it hasn’t been run for, so after a stop, Run steps 2 to 4 carries on
+where it left off. If a step’s settings can’t be used, e.g. diel
+statistics from GPS files for a tag without one, it stops at that step
+and says why.</p>
 <p>Below the column numbers, the form shows how the archive’s date-times
 will be read, e.g. “day/month/year hh:mm:ss: ‘25/10/2013 02:46:00’ is
 2013-10-25 02:46:00”. The format is detected from the archive (see
@@ -245,9 +258,16 @@ side, so about 1.4 days for a 24 hour period.</li>
 with less than this percentage of real, unfilled records are left out of
 the statistics. A day with a 6 hour gap has 75%.</li>
 </ul>
-<p>Changing either marks imported tags <strong>Outdated</strong> until
-they are re-imported. The <strong>Days kept</strong> column shows how
-many of each tag’s days will be analysed.</p>
+<p>Three more settings: <strong>Days run from</strong> midnight to
+midnight or noon to noon (which keeps the nights of nocturnal animals
+whole); <strong>Time of day</strong> in the tag’s time zone or in local
+solar time from the tag’s GPS file; and whether <strong>Depths below the
+surface are</strong> positive or negative numbers (detected by default).
+Depths above the surface are set to 0 m, and the log reports how many
+there were.</p>
+<p>Changing any of these marks imported tags <strong>Outdated</strong>
+until they are re-imported. The <strong>Days kept</strong> column shows
+how many of each tag’s days will be analysed.</p>
 <p>If you change a tag’s archive, deployment or release time, columns or
 time zone after importing it, the imported record no longer matches its
 settings. Step 1 warns when you save the tag and in the table’s Check
@@ -297,9 +317,21 @@ saved wavelet without recalculating it.</p>
 </h3>
 <p>Create the daily wavelet and depth statistics. Diel (day and night)
 statistics use each tag’s GPS file, or fixed sunrise and sunset times
-for all tags. The table shows how many days each tag’s statistics cover.
-The wavelet statistics can cover fewer days than the depth statistics,
-as they also leave out days near long gaps; days are matched by date for
+for all tags. With GPS files, tick <strong>Tags without a GPS file use
+fixed times</strong> to use fixed times for just those tags; the table’s
+<strong>Day/night from</strong> column and the methods text say which
+tags used which. With GPS files, choose when night starts and ends: at
+sunset and sunrise, or at civil, nautical or astronomical dusk and dawn
+(when the sun is 6, 12 or 18 degrees below the horizon). The start and
+end can be chosen separately. <strong>Fill gaps of up to 7 days in GPS
+files</strong> fills missing days along a straight line, with the speed
+needed in the log. Days near the poles when the sun doesn’t reach the
+chosen height are all day or all night. <strong>Near the surface:
+shallower than (m)</strong> sets the depth counted as near the surface
+(7.5 m by default; less for shallow divers such as seabirds and
+turtles). The table shows how many days each tag’s statistics cover. The
+wavelet statistics can cover fewer days than the depth statistics, as
+they also leave out days near long gaps; days are matched by date for
 clustering. <strong>Leave out wavelet power near the start and end of
 each tag</strong> treats the ends of each record like gaps, leaving out
 about the first and last 1.4 days for a 24 hour upper period. Select a
@@ -325,11 +357,19 @@ silhouette</strong> helps choose the number of clusters. <strong>Run
 k-means</strong> clusters the days and shows:</p>
 <ul>
 <li>an interactive 3D plot of the days on the first three principal
-components, coloured by cluster (drag to rotate, scroll to zoom),</li>
+components, coloured by cluster (drag to rotate, scroll to zoom);
+without the optional ‘rgl’ package, a plot of the first two components
+instead,</li>
 <li>the mean standardised value of each variable in each cluster,</li>
 <li>how many days of each tag are in each cluster.</li>
 </ul>
 <p>A random seed makes the clusters the same each time.</p>
+<p><strong>Cluster colours</strong> can be the usual FishDiveR colours
+or colour-blind friendly ones, for every cluster plot. The
+<strong>Stability</strong> tab reruns k-means on random subsets of the
+days and shows how often each cluster is found again: its mean F1 score
+and Jaccard similarity, with a guide to what they mean. While it runs,
+the panel shows the resample it is on and about how long is left.</p>
 </div>
 <div class="section level3">
 <h3 id="results">7. Results<a class="anchor" aria-label="anchor" href="#results"></a>
@@ -338,15 +378,31 @@ components, coloured by cluster (drag to rotate, scroll to zoom),</li>
 most typical days of each cluster, optionally with night shaded. The
 time taken to make the example-day plots is shown under <strong>Create
 plots</strong>.</p>
+<p><strong>Results table and methods</strong> downloads one table with a
+row per day (tag, date, cluster, position, statistics and principal
+component scores), a methods paragraph describing the settings used,
+with references, and an R script of the FishDiveR code that repeats the
+analysis with those settings (from <code><a href="../reference/r_script.html">r_script()</a></code>). The script
+is commented for readers who don’t know FishDiveR, e.g. reviewers of a
+paper: it says what each step does and what its settings mean, checks
+the FishDiveR version, makes the main figures, and runs on another
+computer by changing two folder paths at the top. Keep it with your
+results, share it with a paper, or use it to carry on in R.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="tips">Tips<a class="anchor" aria-label="anchor" href="#tips"></a>
 </h2>
 <ul>
-<li>While a long step runs, a progress bar shows which tag is being
-processed, but the rest of the app can’t be used until the step
-finishes.</li>
+<li>Long steps run in a separate R process, so the rest of the app can
+be used meanwhile, e.g. to look at the results of tags already done. A
+panel in the bottom left shows which tag is being processed and for how
+long. <strong>Stop</strong> finishes the tag it is on, then stops. On
+the last tag, or clicked again, it offers <strong>Stop now</strong>,
+which ends the step at once, part way through a tag, so run that tag
+again. Only one step runs at a time. This needs the ‘callr’ package
+(installed with ‘devtools’); without it, steps run in the app as before,
+under a progress bar, and the app can’t be used until they finish.</li>
 <li>File and folder <strong>Browse</strong> windows open on your
 computer, in front of the browser. A message in the app shows while one
 is open.</li>

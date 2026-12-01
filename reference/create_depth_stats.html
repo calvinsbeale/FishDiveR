@@ -9,7 +9,7 @@ for each day"><meta property="og:image" content="https://calvinsbeale.github.io/
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@ for each day"><meta property="og:image" content="https://calvinsbeale.github.io/
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Create depth statistics</h1>
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.3.0.9000-windows-prototype/R/4_create_depth_stats.R" class="external-link"><code>R/4_create_depth_stats.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/R/4_create_depth_stats.R" class="external-link"><code>R/4_create_depth_stats.R</code></a></small>
       <div class="d-none name"><code>create_depth_stats.Rd</code></div>
     </div>
 
@@ -55,7 +55,10 @@ for each day</p>
 <span>  sunrise_time <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sunset_time <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  GPS <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  sunset_type <span class="op">=</span> <span class="st">"civil"</span>,</span>
+<span>  sunset_type <span class="op">=</span> <span class="st">"sunset"</span>,</span>
+<span>  sunrise_type <span class="op">=</span> <span class="va">sunset_type</span>,</span>
+<span>  fill_gps <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  surface_threshold <span class="op">=</span> <span class="fl">7.5</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  output_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
@@ -91,13 +94,40 @@ E.g. "123456"</p></dd>
 
 <dt id="arg-gps">GPS<a class="anchor" aria-label="anchor" href="#arg-gps"></a></dt>
 <dd><p>Either FALSE or the location of the GPS file containing columns
-'date', 'lat' (latitude) and 'lon' (longitude) if one exists. 'date'
-columns must be in a format readable by lubridate::dmy()</p></dd>
+'date', 'lat' (latitude) and 'lon' (longitude) if one exists, with one
+position per day. The format of the dates is detected, e.g. 2000-01-31,
+31/01/2000 or 01/31/2000, and longitudes may be from -180 to 180 or 0 to
+360. See <code><a href="read_gps.html">read_gps()</a></code>.</p></dd>
 
 
 <dt id="arg-sunset-type">sunset_type<a class="anchor" aria-label="anchor" href="#arg-sunset-type"></a></dt>
-<dd><p>Choose which type of sunset to include 'NULL', 'civil',
-'nautical', or 'astronomical'</p></dd>
+<dd><p>With a GPS file, when night starts: 'sunset' (the sun
+sets below the horizon), 'civil' (the end of civil twilight, with the sun
+6 degrees below the horizon), 'nautical' (12 degrees) or 'astronomical'
+(18 degrees). Times are calculated as in the SunCalc library by Vladimir
+Agafonkin (<a href="https://github.com/mourner/suncalc" class="external-link">https://github.com/mourner/suncalc</a>).</p></dd>
+
+
+<dt id="arg-sunrise-type">sunrise_type<a class="anchor" aria-label="anchor" href="#arg-sunrise-type"></a></dt>
+<dd><p>With a GPS file, when night ends: 'sunrise' (the sun
+rises above the horizon), 'civil' (the start of civil twilight, with the
+sun 6 degrees below the horizon), 'nautical' (12 degrees) or
+'astronomical' (18 degrees). The same as <code>sunset_type</code> by default.
+('sunrise' and 'sunset' are the same for either argument.)</p></dd>
+
+
+<dt id="arg-fill-gps">fill_gps<a class="anchor" aria-label="anchor" href="#arg-fill-gps"></a></dt>
+<dd><p>Logical. With a GPS file, fill gaps of up to 7 days without
+a position along a straight line between the positions either side, at
+the same speed throughout. Defaults to FALSE, which stops with an error
+listing the missing days. See <code><a href="read_gps.html">read_gps()</a></code>.</p></dd>
+
+
+<dt id="arg-surface-threshold">surface_threshold<a class="anchor" aria-label="anchor" href="#arg-surface-threshold"></a></dt>
+<dd><p>Depth in metres above which a record counts as
+near the surface, for the proportion of time near the surface (and its
+diel difference). Defaults to 7.5, which suits large fish; shallower
+divers such as seabirds or turtles may need a smaller value.</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
@@ -120,6 +150,17 @@ Defaults to FALSE.</p></dd>
 is 'TRUE', additional diel statistics will be returned. An attribute
 'diel' with value 'TRUE' is given when diel statistics are included.</p>
     </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>With a GPS file, each record is day or night from the sun's position on
+its calendar date. Near the poles the sun may not set, or not get far
+enough below the horizon for the chosen type of twilight: such days are all
+day where the sun stays above that height, and all night where it stays
+below, with a warning. A day without both day and night records (or spent
+at the surface) has diel differences of 0, as there is nothing to compare.</p>
+<p>Days are those of the archive (see the <code>day_start</code> and
+<code>solar_longitude</code> options of <code><a href="import_tag_data.html">import_tag_data()</a></code>), e.g. noon to noon.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
@@ -137,15 +178,16 @@ is 'TRUE', additional diel statistics will be returned. An attribute
 <span class="r-in"><span>  sunrise_time <span class="op">=</span> <span class="st">"06:00:00"</span>,</span></span>
 <span class="r-in"><span>  sunset_time <span class="op">=</span> <span class="st">"18:00:00"</span>,</span></span>
 <span class="r-in"><span>  GPS <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">filepath</span>, <span class="st">"data/GPS.csv"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  sunrise_type <span class="op">=</span> <span class="st">"civil"</span>,</span></span>
 <span class="r-in"><span>  sunset_type <span class="op">=</span> <span class="st">"civil"</span>,</span></span>
 <span class="r-in"><span>  output <span class="op">=</span> <span class="cn">TRUE</span>,</span></span>
 <span class="r-in"><span>  output_folder <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Running create_depth_stats() on tag ID data</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Reading in GPS locations. Using actual sunrise and sunset times to calculate diel statistics</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Reading in GPS locations. Night is from civil dusk to civil dawn.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> GPS dates read as day month-name year, e.g. '01-Jan-2000'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Output folder: /tmp/RtmpQAjQkT/data/3_Stats/data_depthStats.csv</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Output folder: /tmp/RtmpRfu3Km/data/3_Stats/data_depthStats.csv</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

@@ -5,10 +5,14 @@
 - **Calvin Beale**. Author, maintainer, copyright holder.
   [](https://orcid.org/0000-0002-3505-8929)
 
+- **Vladimir Agafonkin**. Contributor, copyright holder.  
+  Author of SunCalc, on which the sunrise, sunset and twilight times are
+  based
+
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/calvinsbeale/FishDiveR/blob/v1.3.0.9000-windows-prototype/inst/CITATION)
+[`inst/CITATION`](https://github.com/calvinsbeale/FishDiveR/blob/main/inst/CITATION)
 
 Beale C, Hounslow J, Beer A, Braccini M, Erdmann M, Harry A, Loneragan
 N, Meekan M, Newman S, Righton D, Runtuboy F, Travers M, Wright S,

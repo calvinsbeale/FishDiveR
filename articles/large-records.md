@@ -9,7 +9,7 @@ reduce it without losing the behaviour you are interested in.
 ``` r
 
 library(FishDiveR)
-#> FishDiveR version 1.3.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 example_folder <- system.file("extdata", package = "FishDiveR")
 archive_days <- readRDS(file.path(example_folder, "data", "archive_days.rds"))
@@ -207,6 +207,14 @@ attr(tdr, "TDR_plot")
 ![Depth record of the example tag plotted with the shallowest and
 deepest record in each of 500 time
 slices.](large-records_files/figure-html/minmax-1.png)
+
+The memory above is needed while the wavelet is made. The wavelet
+[`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
+returns and saves leaves out two matrices FishDiveR doesn’t use, so it
+is about a third smaller, and it is saved uncompressed, as it hardly
+compresses: for 29 days at 1 s thinned to 5 s, making and saving it took
+45 s instead of 92 s, and the file was 1.2 GB instead of 1.9 GB. Use
+`full_wavelet = TRUE` to keep the whole WaveletComp object.
 
 The wavelet power spectrum figure made by
 [`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)

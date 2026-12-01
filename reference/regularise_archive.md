@@ -89,7 +89,7 @@ between the records either side:
 
 Each day's coverage is the percentage of its grid times that have a real
 record. Days with less than `min_coverage` are left out of the wavelet
-and depth statistics. A day with a filled gap of 6 hours has 75%
+and depth statistics. A day with a filled gap of 6 hours has 75\\
 coverage.
 
 ## See also

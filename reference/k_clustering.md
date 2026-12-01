@@ -14,7 +14,8 @@ k_clustering(
   polygon = FALSE,
   output = TRUE,
   output_folder = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  palette = "default"
 )
 ```
 
@@ -55,6 +56,13 @@ k_clustering(
 - verbose:
 
   Logical. If TRUE, progress messages are shown. Defaults to FALSE.
+
+- palette:
+
+  Colours of the clusters: "default", the colours FishDiveR has always
+  used; "colourblind", the Okabe-Ito colours, which people with colour
+  blindness can tell apart, for up to 8 clusters, and the viridis
+  colours for more; or a vector of at least as many colours as clusters.
 
 ## Value
 

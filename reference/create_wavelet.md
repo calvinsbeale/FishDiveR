@@ -16,6 +16,7 @@ create_wavelet(
   lower_period_mins = 5,
   upper_period_hours = 24,
   pval = FALSE,
+  full_wavelet = FALSE,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
@@ -75,6 +76,17 @@ create_wavelet(
   [`WaveletComp::analyze.wavelet()`](https://rdrr.io/pkg/WaveletComp/man/analyze.wavelet.html)
   for further details. P-values not used in further analysis, and
   increase computation time and file size.
+
+- full_wavelet:
+
+  TRUE or FALSE. Keep the complete 'WaveletComp' object? By default
+  (FALSE), the wavelet returned and saved leaves out the complex `Wave`
+  matrix and the `Ampl` matrix, which FishDiveR doesn't use (`Ampl` is
+  the square root of `Power`), and is saved uncompressed. The file is
+  then about a third smaller, and making and saving it takes about half
+  the time for long records. Use TRUE to keep them, e.g. for
+  [`WaveletComp::reconstruct()`](https://rdrr.io/pkg/WaveletComp/man/reconstruct.html);
+  the file is then saved compressed, as before version 1.4.0.
 
 - output:
 
@@ -167,5 +179,5 @@ my.w <- create_wavelet(
 #> Class attributes are accessible through following names:
 #> series loess.span dt dj Wave Phase Ampl Power Power.avg Power.pval Power.avg.pval Ridge Period Scale nc nr coi.1 coi.2 axis.1 axis.2 date.format date.tz 
 #> 
-#> Wavelet saved to /tmp/RtmpQAjQkT/data/1_Wavelets/data_wavelet.rds
+#> Wavelet saved to /tmp/RtmpRfu3Km/data/1_Wavelets/data_wavelet.rds
 ```

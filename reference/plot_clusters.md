@@ -21,7 +21,8 @@ plot_clusters(
   dpi = 300,
   output = FALSE,
   output_folder = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  palette = "default"
 )
 ```
 
@@ -91,6 +92,13 @@ plot_clusters(
 
   Logical. If TRUE, progress messages are shown. Defaults to FALSE.
 
+- palette:
+
+  Colours of the clusters: "default", the colours FishDiveR has always
+  used; "colourblind", the Okabe-Ito colours, which people with colour
+  blindness can tell apart, for up to 8 clusters, and the viridis
+  colours for more; or a vector of at least as many colours as clusters.
+
 ## Value
 
 A plot list of all plots created of each cluster in the data. When
@@ -130,7 +138,7 @@ plot_clusters(
 #> Cluster 2 dates 2000-01-10 Tag: data
 #> Cluster 3 dates 2000-01-03 Tag: data
 #> Cluster 4 dates 2000-01-04 Tag: data
-#> Output folder: /tmp/RtmpQAjQkT/data/6_Cluster-plots.K=4
+#> Output folder: /tmp/RtmpRfu3Km/data/6_Cluster-plots.K=4
 #> [[1]]
 
 #> 

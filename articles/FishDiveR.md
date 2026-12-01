@@ -50,7 +50,7 @@ a temporary folder; for your own data, use a permanent folder.
 # Use rgl's off-screen device, as k_clustering() can draw a 3D plot
 options(rgl.useNULL = TRUE)
 library(FishDiveR)
-#> FishDiveR version 1.3.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 
 # Example data shipped with the package
@@ -68,6 +68,13 @@ reads a csv archive with a date-time column and a depth column, crops it
 to the deployment, and then to whole days (midnight to midnight) in the
 local time zone. The cropped record is saved as `archive_days.rds` in
 the tag’s folder.
+
+Days can instead run from noon to noon (`day_start = 12`), which keeps
+the nights of nocturnal animals whole, or in local solar time from the
+animal’s longitude (`solar_longitude`). Lines of text above the column
+names are skipped, depths recorded as negative numbers are reversed, and
+depths above the surface are set to 0 m and reported in
+`attr(archive_days, "depth_check")`.
 
 ``` r
 
@@ -241,7 +248,22 @@ the proportion of time near the surface.
 With `diel = TRUE` it adds the differences between night and day in
 these statistics, standardised by each day’s maximum depth. Sunrise and
 sunset come from a GPS file with daily positions (columns `date`, `lat`
-and `lon`), or from fixed `sunrise_time` and `sunset_time`.
+and `lon`), or from fixed `sunrise_time` and `sunset_time`. With a GPS
+file, `sunset_type` sets when night starts and `sunrise_type` when it
+ends: `"sunset"` and `"sunrise"` (the sun at the horizon, the default),
+or `"civil"`, `"nautical"` or `"astronomical"` dusk and dawn (the sun 6,
+12 or 18 degrees below the horizon). `sunrise_type` is the same as
+`sunset_type` unless set, so `sunset_type = "civil"` below uses civil
+dusk and dawn. Each tag is run on its own, so tags without a GPS file
+can use fixed times while the others use their GPS files;
+[`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+says which tags used which.
+
+Near the poles, days when the sun doesn’t reach the chosen height are
+all day or all night, and have diel differences of 0. A GPS file needs
+one position per day; `fill_gps = TRUE` fills gaps of up to 7 days along
+a straight line, reporting the speed needed. `surface_threshold` sets
+the depth counted as near the surface (7.5 m by default).
 
 ``` r
 
@@ -359,6 +381,36 @@ table(Cluster = kmeans_result$cluster)
 With only ten days, these clusters are just for illustration: real
 analyses need many more days for meaningful clusters.
 
+[`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md)
+and the plots below take `palette = "colourblind"` for colours that
+people with colour blindness can tell apart.
+
+### How stable are the clusters?
+
+K-means numbers its clusters at random, so the same behaviour can be
+cluster 1 in one run and cluster 3 in the next.
+[`compare_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_clusters.md)
+matches the clusters of two runs by the highest total F1 score, e.g. to
+compare clusters from records thinned with
+[`thin_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/thin_archive.md)
+with those from the full records.
+[`cluster_stability()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.md)
+uses it to rerun k-means on many random subsets of the days and see how
+often each cluster is found again: mean Jaccard similarities above 0.75
+suggest a stable cluster, and below 0.5 one that dissolves (Hennig
+2007).
+
+``` r
+
+stability <- cluster_stability(kmeans_data, k = 4, kmeans_result = kmeans_result, n_resamples = 20, nstart = 10, seed = 1)
+stability$clusters
+#>   cluster days   f1_mean    f1_sd jaccard_mean jaccard_sd     stability
+#> 1       1    2 1.0000000 0.000000        0.950  0.2236068 highly stable
+#> 2       2    1 1.0000000 0.000000        0.850  0.3663475 highly stable
+#> 3       3    2 1.0000000 0.000000        1.000  0.0000000 highly stable
+#> 4       4    5 0.9458333 0.112374        0.915  0.1755443 highly stable
+```
+
 ## 6. Plot the results
 
 [`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md)
@@ -402,6 +454,34 @@ plots <- plot_clusters(
 
 ![The most typical day of each of the four clusters, stacked, with night
 shaded grey.](FishDiveR_files/figure-html/Cluster_facet.png)
+
+## Export the results
+
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+gives one table with a row per day: tag, date, cluster, distance from
+the cluster centre, depth statistics and principal component scores
+(and, optionally, the coverage of each day and its position).
+[`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+writes a methods paragraph from the settings each step saved, with
+references, and
+[`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+writes the FishDiveR code that repeats the analysis with those settings,
+e.g. for an analysis made in the app. The script is commented for
+readers who don’t know FishDiveR, so it can be shared with a paper for
+reviewers and readers to repeat the analysis.
+
+``` r
+
+results <- results_table(kmeans_result, kmeans_data, data_folder = project)
+head(results[, 1:6])
+#>   tag_ID  date_only cluster distance coverage depth.mean
+#> 1   data 2000-01-01       4 1.380534      100 125.725347
+#> 2   data 2000-01-02       3 0.735865      100   1.348264
+#> 3   data 2000-01-03       3 0.735865      100   1.382986
+#> 4   data 2000-01-04       4 0.328505      100 109.823333
+#> 5   data 2000-01-05       4 1.204171      100 120.779583
+#> 6   data 2000-01-06       4 1.369029      100 103.091528
+```
 
 ## Analysing several tags together
 

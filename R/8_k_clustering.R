@@ -147,6 +147,10 @@ k_clustering <- function(kmeans_data,
   if ("date_only" %in% names(kmeans_data)) {
     kmeans_result$date_only <- as.Date(kmeans_data$date_only)
   }
+  # and its window, with windows (see import_tag_data())
+  if ("window" %in% names(kmeans_data)) {
+    kmeans_result$window <- as.character(kmeans_data$window)
+  }
 
   # Create table of results
   cluster_table <- as.data.frame(table(kmeans_result$cluster))

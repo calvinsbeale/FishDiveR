@@ -346,8 +346,8 @@ kmeans_matrix <- function(kmeans_data, standardise = TRUE) {
 matched_days <- function(reference, clusters) {
   has_dates <- function(km) !is.null(km$date_only) && !is.null(km$tag_ID)
   if (has_dates(reference) && has_dates(clusters)) {
-    key_ref <- paste(reference$tag_ID, as.Date(reference$date_only))
-    key_cl <- paste(clusters$tag_ID, as.Date(clusters$date_only))
+    key_ref <- paste(reference$tag_ID, window_key(reference$date_only, reference$window))
+    key_cl <- paste(clusters$tag_ID, window_key(clusters$date_only, clusters$window))
     shared <- intersect(key_ref, key_cl)
     if (length(shared) == 0) stop("The two k-means results share no days (by tag and date).")
     return(list(

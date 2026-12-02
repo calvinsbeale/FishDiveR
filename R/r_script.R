@@ -19,13 +19,18 @@
 #' Settings that a step didn't save, e.g. from results made before FishDiveR
 #' 1.4.0, are marked in the script with "CHECK" for you to fill in.
 #'
+#' For days classified with a saved model ([classify_days()]), the script
+#' classifies the tags with the model file instead of running the PCA and
+#' k-means.
+#'
 #' @inheritParams methods_text
 #' @param GPS Optional. GPS file paths named by tag ID, for local solar time
 #'   and diel statistics. Defaults to those in the project's
 #'   'tag_metadata.csv', if any.
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
-#'   more than one tag). Defaults to FALSE.
+#'   more than one tag, 'Classified' for days classified with a saved model).
+#'   Defaults to FALSE.
 #'
 #' @returns The script, as a character string.
 #'
@@ -37,6 +42,13 @@
 r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
+  # Days classified with a saved model (see classify_days()), rather than
+  # clustered
+  classified <- inherits(kmeans_result, "FishDiveR_classified")
+  if (classified) {
+    group <- "Classified"
+    model_info <- kmeans_result$settings$model
+  }
   read_if <- function(...) {
     file <- file.path(...)
     if (file.exists(file)) readRDS(file) else NULL
@@ -66,7 +78,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
 
   # The tags' original files are written relative to their common folder
   raw_files <- unlist(lapply(tag_vector, function(tag) {
-    c(if (is.character(settings[[tag]]$import$archive)) settings[[tag]]$import$archive, gps_of(tag))
+    window <- settings[[tag]]$import$window
+    c(if (is.character(settings[[tag]]$import$archive)) settings[[tag]]$import$archive, gps_of(tag), if (is.list(window)) window$file)
   }))
   raw_data <- common_folder(raw_files)
   raw_path <- function(path) {
@@ -108,19 +121,36 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       "3. Summarises each day of each tag with wavelet statistics (at each period) and depth statistics.",
       indent = 3
     ),
-    script_comment(
-      "4. Reduces the wavelet statistics of all days to a few principal components (PCA).",
-      indent = 3
-    ),
-    script_comment(
-      "5. Groups the days into clusters of similar behaviour with k-means, from the principal components ",
-      "and depth statistics, and tests how stable the clusters are.",
-      indent = 3
-    ),
-    script_comment(
-      "6. Writes a table of each day's cluster and statistics, a methods paragraph, and figures.",
-      indent = 3
-    ),
+    if (classified) {
+      c(
+        script_comment(
+          "4. Puts each day into the clusters of a saved cluster model (made by cluster_model()), ",
+          "by projecting its wavelet statistics onto the model's principal components and finding the nearest ",
+          "cluster centre.",
+          indent = 3
+        ),
+        script_comment(
+          "5. Writes a table of each day's cluster and statistics, a methods paragraph, and figures.",
+          indent = 3
+        )
+      )
+    } else {
+      c(
+        script_comment(
+          "4. Reduces the wavelet statistics of all days to a few principal components (PCA).",
+          indent = 3
+        ),
+        script_comment(
+          "5. Groups the days into clusters of similar behaviour with k-means, from the principal components ",
+          "and depth statistics, and tests how stable the clusters are.",
+          indent = 3
+        ),
+        script_comment(
+          "6. Writes a table of each day's cluster and statistics, a methods paragraph, and figures.",
+          indent = 3
+        )
+      )
+    },
     "#",
     "# To run it:",
     script_comment(
@@ -130,7 +160,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     ),
     script_comment(
       "2. Set raw_data to the folder of the tags' original files and project to a folder for the results ",
-      "(both under 'Folders' below).",
+      "(both under 'Folders' below)", if (classified) ", and model_file to the saved cluster model", ".",
       indent = 3
     ),
     script_comment(
@@ -169,7 +199,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       )
     },
     script_comment(
-      "The results, with a sub-folder per tag", if (length(tag_vector) > 1) " and 'Combined_tags' for all tags together", ". ",
+      "The results, with a sub-folder per tag",
+      if (classified) " and 'Classified' for the classification" else if (length(tag_vector) > 1) " and 'Combined_tags' for all tags together", ". ",
       "Running the script writes over results already there: to keep them, use a new folder."
     ),
     paste0("project <- ", script_value(normalizePath(data_folder, winslash = "/", mustWork = FALSE))),
@@ -220,11 +251,34 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         script_code("\"CHECK: the tag's GPS file\"")
       }
       day_start <- if (known(import$day_start)) import$day_start else 0
+      # Days split into windows (see import_tag_data()'s window)
+      window <- import$window
+      window_arg <- if (is.null(window) || identical(window, "day")) {
+        NULL
+      } else if (is.numeric(window)) {
+        window
+      } else {
+        window_args <- if (identical(window$source, "fixed")) {
+          list(sunrise_time = window$sunrise_time, sunset_time = window$sunset_time)
+        } else {
+          list(
+            GPS = if (!is.null(window$file)) raw_path(window$file) else script_code("\"CHECK: the tag's GPS file\""),
+            sunrise_type = if (!identical(window$sunrise_type, "sunrise")) window$sunrise_type,
+            sunset_type = if (!identical(window$sunset_type, "sunset")) window$sunset_type
+          )
+        }
+        window_args <- window_args[!vapply(window_args, is.null, logical(1))]
+        script_code(paste0("diel_windows(", paste0(names(window_args), " = ", vapply(window_args, script_value, character(1)), collapse = ", "), ")"))
+      }
+      window_text <- if (!is.null(window_arg)) {
+        describe_window(if (is.list(window)) structure(window, class = "FishDiveR_diel_windows") else window)
+      }
       lines <- c(
         lines,
         script_comment(
           "Import: keeps the whole days ",
           if (day_start == 12) "(noon to noon) " else if (day_start != 0) paste0("(from ", day_start, ":00) ") else "",
+          if (!is.null(window_text)) paste0("split into windows (", window_text, "), each analysed as one unit, "),
           "between deployment and release (both in UTC), ",
           if (!is.null(solar)) "in local solar time from the tag's longitude" else paste0("in the ", import$time_zone, " time zone"),
           ". The record is put on a regular time grid",
@@ -251,6 +305,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           depth_sign = import$depth_sign,
           day_start = if (day_start != 0) day_start,
           solar_longitude = solar_arg,
+          window = window_arg,
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         ), "archive_days"),
         ""
@@ -272,6 +327,9 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
               wavelet$sampling_s, " s block), which saves memory and time with little effect on the statistics; ",
               "the depth statistics use the full ", import$interval_s, " s record. See vignette(\"large-records\", package = \"FishDiveR\")."
             )
+          },
+          if (identical(wavelet$saved, FALSE)) {
+            " The wavelet itself isn't saved (save_wavelet = FALSE), to save disk space: its statistics are made from it next."
           }
         ),
         script_call("create_wavelet", list(
@@ -280,6 +338,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           lower_period_mins = wavelet$LP,
           upper_period_hours = round(wavelet$UP * 24, 6),
           suboctaves = wavelet$SO,
+          save_wavelet = if (identical(wavelet$saved, FALSE)) FALSE,
           output = TRUE, output_folder = script_code("project"), verbose = TRUE,
           plot_wavelet = TRUE, interactive_mode = FALSE
         ), "wavelet"),
@@ -290,7 +349,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         lines <- c(
           lines,
           if (is.null(wave_stats)) {
-            "# CHECK: the wavelet statistics settings weren't saved (see ?create_wavelet_stats)"
+            "# CHECK: wavelet statistics settings weren't saved (see ?create_wavelet_stats)"
           } else {
             script_comment(
               "Wavelet statistics: the mean and variance of the wavelet power, amplitude and phase at each period for each day. ",
@@ -359,8 +418,131 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     }
   }
 
+  # The results table, methods text and figures
+  results_lines <- function(stability) {
+    gps <- unlist(lapply(stats::setNames(tag_vector, tag_vector), gps_of))
+    c(
+      "## Results ----",
+      "",
+      script_comment(
+        "results_table() writes one table with a row for each day: tag, date, cluster, ",
+        if (length(gps) > 0) "position (from the GPS files), ", "statistics and principal component scores."
+      ),
+      script_comment(
+        "methods_text() writes a methods paragraph describing the settings used, with references, ",
+        "for a paper's methods section."
+      ),
+      script_call("results_table", list(
+        kmeans_result = script_code("kmeans_result"),
+        kmeans_data = script_code("kmeans_data"),
+        data_folder = script_code("project"),
+        GPS = if (length(gps) > 0) lapply(as.list(gps), raw_path),
+        output = TRUE, output_folder = script_code("project")
+      ), "results"),
+      script_call("methods_text", list(
+        data_folder = script_code("project"),
+        tag_vector = script_code("tags"),
+        kmeans_result = script_code("kmeans_result"),
+        seed = seed,
+        stability = if (!is.null(stability)) script_code("stability"),
+        output = TRUE
+      ), "methods"),
+      "cat(methods)",
+      "",
+      "## Figures ----",
+      "",
+      script_comment(
+        "Figures' settings aren't saved with the results, so these use FishDiveR's defaults, with the depth axis ",
+        "from 0 m to below the deepest record. See ?plot_cluster_TDR and ?plot_clusters to change them, ",
+        "and ?plot_TDR and ?plot_time_at for more figures."
+      ),
+      "",
+      "# Depth axis from 0 m to below the deepest record of the tags, in round steps",
+      "depth_axis <- function(tags) {",
+      "  max_depth <- max(sapply(tags, function(tag) {",
+      "    max(readRDS(file.path(project, tag, \"archive_days.rds\"))$depth, na.rm = TRUE)",
+      "  }))",
+      "  step <- if (max_depth <= 100) 10 else if (max_depth <= 500) 50 else 100",
+      "  c(0, ceiling(max_depth / step) * step, step)",
+      "}",
+      "",
+      "# Each tag's depth record, with each day coloured by its cluster",
+      "for (tag in tags) {",
+      "  plot_cluster_TDR(",
+      "    tag_ID = tag,",
+      "    data_folder = project,",
+      "    kmeans_result = kmeans_result,",
+      "    Y_lim = depth_axis(tag),",
+      "    output = TRUE,",
+      "    output_folder = project",
+      "  )",
+      "}",
+      "",
+      "# The most typical day of each cluster (the day nearest its centre)",
+      "plot_clusters(",
+      "  tag_vector = tags,",
+      "  data_folder = project,",
+      "  kmeans_result = kmeans_result,",
+      "  Y_lim = depth_axis(tags),",
+      "  output = TRUE,",
+      "  output_folder = project",
+      ")",
+      "",
+      script_comment(
+        "results_report() writes one HTML file to share or keep, with the results, the figures above and the ",
+        "methods text, saved in the '5_k-means' folder."
+      ),
+      script_call("results_report", list(
+        data_folder = script_code("project"),
+        tag_vector = script_code("tags"),
+        kmeans_result = script_code("kmeans_result"),
+        kmeans_data = script_code("kmeans_data"),
+        seed = seed,
+        stability = if (!is.null(stability)) script_code("stability"),
+        output = TRUE
+      )),
+      ""
+    )
+  }
+
+  # Classification with the saved model, then the results
+  if (classified) {
+    lines <- c(
+      lines,
+      "## Classify the days with a saved cluster model ----",
+      "",
+      script_comment(
+        "The cluster model was made with cluster_model() from ", model_info$days, " days of ",
+        if (length(model_info$tags) > 1) "tags " else "tag ", and_list(model_info$tags),
+        if (!is.null(model_info$version)) paste0(" (FishDiveR ", model_info$version, ")"), ". ",
+        "It holds the principal components of their wavelet statistics and the centres of their ",
+        kmeans_result$settings$k, " k-means clusters."
+      ),
+      script_comment(
+        "classify_days() projects each day's wavelet statistics onto the model's principal components and puts ",
+        "the day in the cluster with the nearest centre, from those scores and its depth statistics. ",
+        "Days farther from their cluster's centre than any day of the model are marked 'unusual'. ",
+        "It warns if a tag was analysed with different settings from the model's tags."
+      ),
+      paste0("tags <- ", script_value(tag_vector)),
+      if (is.null(model_info$file)) "# CHECK: the path of the model file wasn't saved",
+      paste0("model_file <- ", script_value(if (is.null(model_info$file)) "cluster_model_k=4.rds" else model_info$file)),
+      script_call("classify_days", list(
+        model = script_code("model_file"),
+        tag_vector = script_code("tags"),
+        data_folder = script_code("project"),
+        output = TRUE, output_folder = script_code("project"), verbose = TRUE
+      ), "kmeans_result"),
+      "",
+      "# The classified days' depth statistics and principal component scores",
+      "kmeans_data <- readRDS(file.path(project, \"Classified\", \"5_k-means\", \"combined_stats.rds\"))",
+      "",
+      results_lines(NULL)
+    )
+  }
+
   # PCA of the tags together
-  pc_results <- read_if(data_folder, group, "4_PCA", "pc_results.rds")
+  pc_results <- if (!classified) read_if(data_folder, group, "4_PCA", "pc_results.rds")
   if (!is.null(pc_results)) {
     pc_data <- read_if(data_folder, group, "4_PCA", "pc_data.rds")
     stat_args <- c(
@@ -485,76 +667,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         )
       }
 
-      gps <- unlist(lapply(stats::setNames(tag_vector, tag_vector), gps_of))
-      lines <- c(
-        lines,
-        "## Results ----",
-        "",
-        script_comment(
-          "results_table() writes one table with a row for each day: tag, date, cluster, ",
-          if (length(gps) > 0) "position (from the GPS files), ", "statistics and principal component scores."
-        ),
-        script_comment(
-          "methods_text() writes a methods paragraph describing the settings used, with references, ",
-          "for a paper's methods section."
-        ),
-        script_call("results_table", list(
-          kmeans_result = script_code("kmeans_result"),
-          kmeans_data = script_code("kmeans_data"),
-          data_folder = script_code("project"),
-          GPS = if (length(gps) > 0) lapply(as.list(gps), raw_path),
-          output = TRUE, output_folder = script_code("project")
-        ), "results"),
-        script_call("methods_text", list(
-          data_folder = script_code("project"),
-          tag_vector = script_code("tags"),
-          kmeans_result = script_code("kmeans_result"),
-          seed = seed,
-          stability = if (!is.null(stability)) script_code("stability"),
-          output = TRUE
-        ), "methods"),
-        "cat(methods)",
-        "",
-        "## Figures ----",
-        "",
-        script_comment(
-          "Figures' settings aren't saved with the results, so these use FishDiveR's defaults, with the depth axis ",
-          "from 0 m to below the deepest record. See ?plot_cluster_TDR and ?plot_clusters to change them, ",
-          "and ?plot_TDR and ?plot_time_at for more figures."
-        ),
-        "",
-        "# Depth axis from 0 m to below the deepest record of the tags, in round steps",
-        "depth_axis <- function(tags) {",
-        "  max_depth <- max(sapply(tags, function(tag) {",
-        "    max(readRDS(file.path(project, tag, \"archive_days.rds\"))$depth, na.rm = TRUE)",
-        "  }))",
-        "  step <- if (max_depth <= 100) 10 else if (max_depth <= 500) 50 else 100",
-        "  c(0, ceiling(max_depth / step) * step, step)",
-        "}",
-        "",
-        "# Each tag's depth record, with each day coloured by its cluster",
-        "for (tag in tags) {",
-        "  plot_cluster_TDR(",
-        "    tag_ID = tag,",
-        "    data_folder = project,",
-        "    kmeans_result = kmeans_result,",
-        "    Y_lim = depth_axis(tag),",
-        "    output = TRUE,",
-        "    output_folder = project",
-        "  )",
-        "}",
-        "",
-        "# The most typical day of each cluster (the day nearest its centre)",
-        "plot_clusters(",
-        "  tag_vector = tags,",
-        "  data_folder = project,",
-        "  kmeans_result = kmeans_result,",
-        "  Y_lim = depth_axis(tags),",
-        "  output = TRUE,",
-        "  output_folder = project",
-        ")",
-        ""
-      )
+      lines <- c(lines, results_lines(stability))
     }
   }
 

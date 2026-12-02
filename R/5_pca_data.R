@@ -124,6 +124,14 @@ pca_data <- function(tag_vector,
   # Check if there is more than 1 tag
   if (length(pc_data) > 1) {
     # More than one tag.
+    windowed <- vapply(pc_data, function(d) "window" %in% names(d), logical(1))
+    if (any(windowed) && !all(windowed)) {
+      stop(
+        "The wavelet statistics of some tags are of windows and of others whole days (whole days: ",
+        paste(names(pc_data)[!windowed], collapse = ", "), "). Import all the tags with the same window and run ",
+        "create_wavelet_stats() again."
+      )
+    }
     # Check if No_vars is uneven (same number of wavelet variables amongst tags)
     if (length(unique(unlist(No_vars))) != 1) {
       stop("\n Differing numbers of wavelet periods amongst tags. Cannot combine wavelet statistics of different lengths. Check that lower and upper periods

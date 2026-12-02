@@ -88,7 +88,7 @@ mod_results_ui <- function(id) {
       )
     ),
     bslib::card(
-      bslib::card_header("Results table and methods"),
+      bslib::card_header("Results table, methods and report"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
         "records, the position (from GPS files), the depth statistics and the principal component scores. The",
@@ -99,7 +99,14 @@ mod_results_ui <- function(id) {
       shiny::div(
         shiny::downloadButton(ns("download_table"), "Download results table (csv)", class = "btn-primary"),
         shiny::downloadButton(ns("download_methods"), "Download methods text"),
-        shiny::downloadButton(ns("download_script"), "Download R script")
+        shiny::downloadButton(ns("download_script"), "Download R script"),
+        shiny::downloadButton(ns("download_report"), "Download report (HTML)")
+      ),
+      shiny::p(
+        class = "text-muted small mt-2",
+        "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
+        "statistics, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
       shiny::verbatimTextOutput(ns("methods"))
@@ -116,7 +123,7 @@ mod_results_server <- function(id, state) {
     sources <- shiny::reactive({
       state$refresh
       shiny::req(state$project)
-      s <- kmeans_sources(state$project, state$tags$tag_ID)
+      s <- kmeans_sources(state$project, state$tags$tag_ID, classified = TRUE)
       s[file.exists(file.path(s, "5_k-means", "kmeans_result.rds"))]
     })
 
@@ -132,7 +139,7 @@ mod_results_server <- function(id, state) {
       readRDS(file)
     })
 
-    k <- shiny::reactive(length(unique(kmeans_result()$cluster)))
+    k <- shiny::reactive(n_clusters(kmeans_result()))
     result_tags <- shiny::reactive(unique(as.character(kmeans_result()$tag_ID)))
 
     ## Results table and methods text
@@ -177,6 +184,17 @@ mod_results_server <- function(id, state) {
           GPS = gps_files()
         )
         writeLines(script, file)
+      }
+    )
+
+    output$download_report <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_report_k=", k(), ".html"),
+      content = function(file) {
+        results_report(
+          state$project, result_tags(), kmeans_result = kmeans_result(),
+          kmeans_data = readRDS(file.path(input$source, "5_k-means", "combined_stats.rds")),
+          seed = kmeans_seed(), palette = if (is.null(state$palette)) "default" else state$palette, file = file
+        )
       }
     )
 

@@ -20,6 +20,7 @@ import_tag_data(
   depth_sign = "auto",
   day_start = 0,
   solar_longitude = NULL,
+  window = "day",
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -84,6 +85,16 @@ data frame of 'date' and 'lon', or the path of a GPS csv file (as for
 \code{day_start = 12}, solar noon) at each day's longitude, so they stay in
 step with the sun as the animal moves east or west.}
 
+\item{window}{"day" (the default) to analyse whole days; a number of hours
+that divides a day evenly (e.g. 12 or 6), to split each day into windows
+of that length; or \code{\link[=diel_windows]{diel_windows()}}, for windows from sunrise to sunset
+("day") and sunset to sunrise ("night"), whose lengths change with the
+seasons. Each window is then analysed and clustered like a day: the
+archive and the statistics have a 'window' column with each window's
+label (its start time, e.g. "12:00", or "day" or "night") beside its
+date in 'date_only'. Diel statistics (\code{\link[=create_depth_stats]{create_depth_stats()}}'s \code{diel})
+compare day and night within a day, so they can't be used with windows.}
+
 \item{output}{Logical. If TRUE, output is saved to \code{output_folder}.
 Defaults to FALSE.}
 
@@ -99,6 +110,7 @@ A data frame of processed tag data. Columns kept are:
 \item 'depth' numerical depth data
 \item 'temp' numerical temperature data
 \item 'date_only' an as.Date version of the 'date' column
+\item 'window' with windows (see \code{window}), the label of each record's window
 \item 'filled' and 'long_gap', marking records filled by interpolation, and
 those in gaps too long to analyse
 \item An attribute 'time_zone' is added to the date frame containing the time zone of the 'date'

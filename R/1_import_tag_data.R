@@ -77,6 +77,15 @@
 #'   [create_depth_stats()]). Days then start at solar midnight (or, with
 #'   \code{day_start = 12}, solar noon) at each day's longitude, so they stay in
 #'   step with the sun as the animal moves east or west.
+#' @param window "day" (the default) to analyse whole days; a number of hours
+#'   that divides a day evenly (e.g. 12 or 6), to split each day into windows
+#'   of that length; or [diel_windows()], for windows from sunrise to sunset
+#'   ("day") and sunset to sunrise ("night"), whose lengths change with the
+#'   seasons. Each window is then analysed and clustered like a day: the
+#'   archive and the statistics have a 'window' column with each window's
+#'   label (its start time, e.g. "12:00", or "day" or "night") beside its
+#'   date in 'date_only'. Diel statistics ([create_depth_stats()]'s `diel`)
+#'   compare day and night within a day, so they can't be used with windows.
 #' @param output Logical. If TRUE, output is saved to \code{output_folder}.
 #'   Defaults to FALSE.
 #' @param output_folder Output folder path. If \code{output = TRUE},
@@ -88,6 +97,7 @@
 #'   * 'depth' numerical depth data
 #'   * 'temp' numerical temperature data
 #'   * 'date_only' an as.Date version of the 'date' column
+#'   * 'window' with windows (see `window`), the label of each record's window
 #'   * 'filled' and 'long_gap', marking records filled by interpolation, and
 #'     those in gaps too long to analyse
 #'   * An attribute 'time_zone' is added to the date frame containing the time zone of the 'date'
@@ -131,6 +141,7 @@ import_tag_data <- function(tag_ID,
                             depth_sign = "auto",
                             day_start = 0,
                             solar_longitude = NULL,
+                            window = "day",
                             output = FALSE,
                             output_folder = NULL,
                             verbose = FALSE) {
@@ -174,7 +185,7 @@ import_tag_data <- function(tag_ID,
     if (length(solar_longitude) != 1 || !file.exists(solar_longitude)) stop("solar_longitude must be a longitude, a data frame of 'date' and 'lon', or the path of a GPS csv file.")
     solar_longitude <- suppressWarnings(read_gps(solar_longitude, fill = TRUE, max_gap_days = Inf))
   }
-  day_def <- day_definition(day_start, solar_longitude)
+  day_def <- day_definition(day_start, solar_longitude, window)
 
   # Lines of text before the column names, e.g. the tag's serial number and
   # settings, are skipped
@@ -290,9 +301,11 @@ import_tag_data <- function(tag_ID,
   start_full_day <- bounds$start[bounds$start >= deploy_date][1]
   end_full_day <- rev(bounds$start[bounds$start <= release_date])[1]
   if (is.na(start_full_day) || is.na(end_full_day) || end_full_day <= start_full_day) {
-    stop("There is no full day between the deployment and release times.")
+    stop("There is no full ", if (is.null(day_def$window)) "day" else "window", " between the deployment and release times.")
   }
-  if (verbose && !is_default_days(day_def)) message("Days run from ", describe_days(day_def), ".")
+  if (verbose && !is_default_days(day_def)) {
+    message(if (is.null(day_def$window)) "Days run from " else "Windows: ", describe_days(day_def), ".")
+  }
 
   # Filter the data directly using logical indexing
   tag_archive <- tag_archive[tag_archive$date >= start_full_day & tag_archive$date < end_full_day, ]
@@ -308,6 +321,10 @@ import_tag_data <- function(tag_ID,
   # surface, and set those above the surface (below 0, e.g. from sensor
   # drift) to 0
   tag_archive$date_only <- day_of(tag_archive$date, time_zone, day_def)
+  if (!is.null(day_def$window)) {
+    tag_archive$window <- window_of(tag_archive$date, time_zone, day_def)
+    check_window_gps(day_def$window, tag_archive$date, time_zone)
+  }
   depth_report <- check_depths(tag_archive$depth, tag_archive$date_only, depth_sign = depth_sign, verbose = verbose)
   tag_archive$depth <- attr(depth_report, "depth")
   attr(depth_report, "depth") <- NULL
@@ -335,13 +352,11 @@ import_tag_data <- function(tag_ID,
     }
   }
 
-  # Calculate the number of days between the first and last data points
-  first_date <- as.Date(format(tag_archive$date[1], format = "%Y-%m-%d", tz = time_zone))
-  last_date <- as.Date(format(tag_archive$date[length(tag_archive$date)], format = "%Y-%m-%d", tz = time_zone))
-  num_days <- as.numeric(difftime(last_date, first_date, units = "days"))
-
-  # Print the number of days in the full days data set
-  if (verbose) message(paste0("Number of full days in dataset: ", num_days + 1))
+  # Print the number of full days (or windows) in the data set
+  if (verbose) message(paste0(
+    "Number of full ", if (is.null(day_def$window)) "days" else "windows", " in dataset: ",
+    sum(bounds$start >= start_full_day & bounds$start < end_full_day)
+  ))
 
   # Set time zone and day definition attributes
   attr(tag_archive, "time_zone") <- time_zone
@@ -379,6 +394,7 @@ import_tag_data <- function(tag_ID,
       depth_sign = depth_report$sign,
       day_start = day_start,
       solar_longitude = day_def$solar,
+      window = window_setting(day_def$window),
       interval_s = attr(tag_archive, "interval_s"),
       days_kept = sum(attr(tag_archive, "day_coverage")$kept),
       days_total = nrow(attr(tag_archive, "day_coverage")),

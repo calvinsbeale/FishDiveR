@@ -314,6 +314,7 @@ test_that("Run steps 2 to 4 runs each step for the tags not done yet", {
 })
 
 test_that("A job's then() runs once it has finished, and not if it never started", {
+  skip_if_not_installed("shiny")
   state <- shiny::reactiveValues(job = NULL)
   called <- FALSE
   shiny::withReactiveDomain(shiny::MockShinySession$new(), shiny::isolate({
@@ -460,6 +461,57 @@ test_that("app thins records before the wavelet", {
   })
 })
 
+test_that("app can keep only a wavelet's daily statistics", {
+  # Runs a whole wavelet: too slow for CRAN's check time, which the tests of
+  # create_wavelet() cover
+  skip_on_cran()
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("DT")
+
+  project <- file.path(tempdir(), "app_project_keep")
+  unlink(project, recursive = TRUE)
+  dir.create(project)
+  tag <- example_tag()
+  suppressMessages(import_tag_data(
+    tag_ID = tag$tag_ID, tag_deploy_UTC = tag$tag_deploy_UTC, tag_release_UTC = tag$tag_release_UTC,
+    archive = tag$archive, time_zone = tag$time_zone, output = TRUE, output_folder = project
+  ))
+  state <- shiny::reactiveValues(project = project, tags = tag, refresh = 0)
+
+  shiny::testServer(mod_wavelet_server, args = list(state = state), {
+    session$setInputs(lower_period_mins = 60, upper_period_hours = 24, suboctaves = 12, keep_wavelet = FALSE)
+    session$setInputs(run_all = 1)
+    expect_match(paste(wavelet_log(), collapse = "\n"), "example: done")
+    expect_false(file.exists(file.path(project, "example", "1_Wavelets", "example_wavelet.rds")))
+    expect_true(file.exists(file.path(project, "example", "3_Stats", "example_waveStats.csv")))
+    info <- tag_info()
+    expect_true(info$wavelet)
+    expect_false(info$kept)
+
+    # Its figures can't be redrawn without the wavelet
+    figure <- file.path(project, "example", "2_Wavelet_Figures", "example_wavelet_spectrum_no.p.png")
+    unlink(figure)
+    session$setInputs(tag_table_rows_selected = 1, redraw_selected = 1)
+    expect_false(file.exists(figure))
+  })
+
+  shiny::testServer(mod_stats_server, args = list(state = state), {
+    session$setInputs(diel = FALSE, mask_ends = FALSE)
+    expect_true(tag_info()$wavelet)
+    session$setInputs(run_all = 1)
+    log <- paste(stats_log(), collapse = "\n")
+    expect_match(log, "example: done")
+    expect_match(log, "Kept the wavelet statistics made with the wavelet in step 3")
+    expect_equal(tag_info()$wave_days, 10L)
+
+    # Statistics with another setting need the wavelet made again
+    session$setInputs(mask_ends = TRUE, run_all = 2)
+    log <- paste(stats_log(), collapse = "\n")
+    expect_match(log, "example: depth statistics only")
+    expect_match(log, "Run its wavelet again in step 3")
+  })
+})
+
 test_that("suggest_n_pcs() keeps eigenvalues of 1 or more and at least 70% variance", {
   eig <- data.frame(eigenvalue = c(5, 2, 1.2, 0.8, 0.5), cumulative = c(50, 70, 82, 90, 95))
   expect_equal(suggest_n_pcs(eig), 3)
@@ -552,6 +604,21 @@ test_that("app makes daily statistics and runs PCA across tags", {
     expect_match(cluster_log()[1], "Cluster stability: done")
     expect_equal(nrow(saved_stability()$clusters), 3)
     expect_s3_class(plot_stability(saved_stability(), state$palette), "ggplot")
+
+    # K-means saves its model, which classifies tags into the same clusters
+    model_file <- file.path(combined, "5_k-means", "cluster_model_k=3.rds")
+    expect_true(file.exists(model_file))
+    session$setInputs(model_file = model_file)
+    expect_s3_class(model(), "FishDiveR_model")
+    expect_match(output$model_note$html, "3 clusters of 20 days from tags example and example2")
+    expect_equal(classifiable_tags(), c("example", "example2"))
+    session$setInputs(classify_tags = "example2", run_classify = 1)
+    expect_match(cluster_log()[1], "Classifying with a saved model: done")
+    km <- saved_kmeans()
+    expect_equal(unname(saved_classified()$cluster), unname(km$cluster[km$tag_ID == "example2"]))
+    expect_match(output$classify_note$html, "Last classification: 10 days of example2 into the 3 clusters")
+    session$setInputs(model_file = file.path(project, "nothing.rds"))
+    expect_match(output$model_note$html, "No file there")
   })
 
   shiny::testServer(mod_results_server, args = list(state = state), {
@@ -590,6 +657,36 @@ test_that("app makes daily statistics and runs PCA across tags", {
     expect_match(script, "tags <- c(\"example\", \"example2\")", fixed = TRUE)
     expect_match(script, "k_clustering(", fixed = TRUE)
     expect_match(script, "cluster_stability(", fixed = TRUE)
+    expect_match(script, "results_report(", fixed = TRUE)
+
+    # One HTML file of the results, with its figures inside
+    report <- paste(readLines(output$download_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(report, "3 clusters of 20 days from tags example and example2, clustered by k-means.", fixed = TRUE)
+    expect_match(report, "<h2>Cluster stability</h2>", fixed = TRUE)
+    expect_match(report, "Example days of each cluster</h3>\\s*<figure>")
+    expect_gte(lengths(regmatches(report, gregexpr("data:image/png;base64,", report, fixed = TRUE))), 4)
+
+    # Days classified with the saved model have results too
+    classified <- file.path(project, "Classified")
+    expect_true(classified %in% sources())
+    session$setInputs(source = classified)
+    expect_equal(result_tags(), "example2")
+    expect_equal(k(), 3)
+    expect_equal(nrow(table_data()), 10)
+    expect_match(methods(), "The 10 days were classified into the 3 clusters of a cluster model of 20 days")
+    script <- paste(readLines(output$download_script), collapse = "\n")
+    expect_silent(parse(text = script))
+    expect_match(script, "classify_days(", fixed = TRUE)
+    expect_false(grepl("k_clustering(", script, fixed = TRUE))
+    report <- paste(readLines(output$download_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(report, "classified with a saved cluster model", fixed = TRUE)
+    expect_match(report, "<th>Unusual</th>", fixed = TRUE)
+
+    # Their example days are kept apart from the tags' own clusters
+    session$setInputs(diel_shade = FALSE, create_days = 2)
+    expect_match(results_log()[1], "Example days: done \\(")
+    expect_true(file.exists(file.path(classified, "6_Cluster-plots.K=3", "Cluster_facet.png")))
+    expect_true("Cluster_facet.png" %in% days_files())
   })
 })
 

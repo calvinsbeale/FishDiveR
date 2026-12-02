@@ -45,6 +45,14 @@
 #'   for long records. Use TRUE to keep them, e.g. for
 #'   [WaveletComp::reconstruct()]; the file is then saved compressed, as before
 #'   version 1.4.0.
+#' @param save_wavelet TRUE or FALSE. With `output = TRUE`, save the wavelet
+#'   as `<tag_ID>_wavelet.rds`? The wavelet of a long, finely sampled record
+#'   can take several GB of disk. With FALSE, only its figures and settings are
+#'   saved (and an earlier saved wavelet of the tag is removed, as it no longer
+#'   matches): give the returned wavelet to [create_wavelet_stats()] straight
+#'   away. Redrawing its figures (`load_existing_wavelet`) or making its
+#'   wavelet statistics again with other settings then needs the wavelet made
+#'   again. Defaults to TRUE.
 #' @param plot_wavelet TRUE or FALSE. Plot the wavelet spectrum and mean power?
 #' @param max_period_ticks Number of ticks displayed on the period (y) axis in
 #'   plots.
@@ -98,6 +106,7 @@ create_wavelet <- function(archive,
                            upper_period_hours = 24,
                            pval = FALSE,
                            full_wavelet = FALSE,
+                           save_wavelet = TRUE,
                            output = FALSE,
                            output_folder = NULL,
                            verbose = FALSE,
@@ -258,7 +267,7 @@ create_wavelet <- function(archive,
   }
 
   # Helper function to save wavelet to output_folder
-  save_wavelet <- function(my.w, tag_ID, pval) {
+  write_wavelet <- function(my.w, tag_ID, pval) {
     wavelet_file_path <- if (pval) {
       file.path(output_folder, tag_ID, "1_Wavelets", paste0(tag_ID, "_wavelet_p_val.rds"))
     } else {
@@ -268,6 +277,16 @@ create_wavelet <- function(archive,
     if (isTRUE(output)) {
       # Create the directory if it doesn't exist
       dir.create(file.path(output_folder, tag_ID, "1_Wavelets"), recursive = TRUE, showWarnings = FALSE)
+    }
+    if (isTRUE(output) && !isTRUE(save_wavelet)) {
+      # Only the figures and settings are kept. An earlier wavelet of the tag
+      # no longer matches them
+      if (file.exists(wavelet_file_path)) {
+        unlink(wavelet_file_path)
+        if (verbose) message("\nRemoved the tag's earlier saved wavelet, which no longer matches.")
+      }
+      if (verbose) message("\nThe wavelet isn't saved (save_wavelet = FALSE): make its statistics with create_wavelet_stats() now.\n")
+    } else if (isTRUE(output)) {
       # A wavelet is mostly numbers that hardly compress: compressing a long
       # record's wavelet took about a minute and saved only about 20% of the space
       saveRDS(my.w, file = wavelet_file_path, compress = isTRUE(full_wavelet))
@@ -321,6 +340,10 @@ create_wavelet <- function(archive,
       # if the record was thinned before the wavelet was made
       sampling_frequency <- as.numeric(difftime(my.w$series[2, 1], my.w$series[1, 1], units = "secs"))
     } else {
+      meta_file <- file.path(output_folder, tag_ID, "1_Wavelets", "wavelet_meta.rds")
+      if (file.exists(meta_file) && identical(readRDS(meta_file)$saved, FALSE)) {
+        stop("Tag ", tag_ID, "'s wavelet wasn't kept (save_wavelet = FALSE). Make it again with create_wavelet().")
+      }
       stop("Wavelet was not found in output_folder")
     }
   } else {
@@ -346,7 +369,7 @@ create_wavelet <- function(archive,
     attr(my.w, "tag_ID") <- tag_ID
 
     # Save the wavelet
-    save_wavelet(my.w, tag_ID, pval)
+    write_wavelet(my.w, tag_ID, pval)
   }
 
   # Check for LP, UP and SO attributes
@@ -365,7 +388,11 @@ create_wavelet <- function(archive,
   }
 
   # Combine the attributes into a list
-  wavelet_meta <- list(LP = attr(my.w, "LP"), UP = attr(my.w, "UP"), SO = attr(my.w, "SO"), sampling_s = sampling_frequency)
+  wavelet_meta <- list(
+    LP = attr(my.w, "LP"), UP = attr(my.w, "UP"), SO = attr(my.w, "SO"), sampling_s = sampling_frequency,
+    # Whether the wavelet itself was saved (see save_wavelet)
+    saved = load_existing_wavelet || isTRUE(save_wavelet)
+  )
 
   if (isTRUE(output)) {
     # Save the list as an RDS file

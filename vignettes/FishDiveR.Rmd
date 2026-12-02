@@ -63,6 +63,8 @@ dir.create(project, showWarnings = FALSE)
 
 Days can instead run from noon to noon (`day_start = 12`), which keeps the nights of nocturnal animals whole, or in local solar time from the animal's longitude (`solar_longitude`). Lines of text above the column names are skipped, depths recorded as negative numbers are reversed, and depths above the surface are set to 0 m and reported in `attr(archive_days, "depth_check")`.
 
+To classify behaviour over periods shorter than a day, `window` splits each day into windows that are each analysed like a day: a number of hours (`window = 6` for four windows a day), or `diel_windows()` for a day window from sunrise to sunset and a night window from sunset to sunrise, from fixed times or the sun's times at the GPS positions. The later steps match each window by its date and its `window` label. Diel depth statistics can't be used with windows, and windows aren't yet in the app.
+
 ```{r import}
 archive_days <- import_tag_data(
   tag_ID = "data",
@@ -282,6 +284,12 @@ results <- results_table(kmeans_result, kmeans_data, data_folder = project)
 head(results[, 1:6])
 ```
 
+`results_report()` puts the results in one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, the cluster stability, the depth record of each tag by cluster, the example days and wavelet spectra already saved, the methods text and each day's cluster. The figures are inside the file, so it opens in any web browser without the project folder, e.g. sent by email.
+
+```{r report, eval = FALSE}
+results_report(project, "data", kmeans_result = kmeans_result, kmeans_data = kmeans_data, output = TRUE)
+```
+
 ## Analysing several tags together
 
 Clustering several tags together finds behaviours shared between individuals. Run steps 1 to 3 for each tag with the same project folder and wavelet settings, then pass all the tag IDs to `pca_data()` and `combine_data()`:
@@ -294,6 +302,24 @@ kmeans_data <- combine_data(tag_vector = tags, data_folder = project, pc_scores 
 ```
 
 Results for several tags are saved in the project's `Combined_tags` folder, and `plot_clusters()` takes the same `tag_vector`. Tags analysed together should have the same wavelet settings, and ideally the same sampling interval (see `thin_archive()`).
+
+## Classifying new tags with a saved model
+
+Clustering again whenever a tag is added can change the clusters and their numbers. Instead, `cluster_model()` keeps a clustering as a model: the principal components of the wavelet statistics, the standardisation of the k-means input and the cluster centres. `classify_days()` then puts each day of new tags into the model's clusters, as k-means would: it projects the day's wavelet statistics onto the model's principal components and finds the nearest cluster centre. New tags get the same behaviour classes, and a model can be shared, e.g. with a paper, for others to classify their tags.
+
+```{r classify}
+model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = project)
+model
+
+# Classify a tag. Here it is the model's own tag, so each day is put back in
+# the cluster k-means found for it
+classified <- classify_days(model, tag_vector = "data", data_folder = project)
+classified$days[, c("tag_ID", "date_only", "cluster", "unusual")]
+```
+
+The new tags need their wavelet and depth statistics (steps 1 to 3), made with the same wavelet periods as the model's tags, and ideally the same sampling (or thinning) interval, day definition, gap filling, surface threshold and day and night: `classify_days()` warns of any that differ. With `output = TRUE`, `cluster_model()` saves the model as `cluster_model_k=4.rds` beside the k-means results, and `classify_days()` saves its results in a `Classified` folder. Its result can be given to `plot_cluster_TDR()`, `plot_clusters()`, `results_table()`, `methods_text()` and `r_script()` like a k-means result.
+
+A model only knows the behaviours of its own tags. A day of a behaviour it hasn't seen is still put in the nearest cluster, but is flagged as `unusual` when it is farther from that cluster's centre than any day of the model. Many unusual days suggest clustering the new tags with the model's tags instead.
 
 ## Citation
 

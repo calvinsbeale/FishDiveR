@@ -31,6 +31,19 @@ mod_wavelet_ui <- function(id) {
         class = "mb-3",
         bslib::accordion_panel("How thinning works", thinning_explanation())
       ),
+      shiny::checkboxInput(
+        ns("keep_wavelet"),
+        shiny::tagList(
+          "Keep each tag's wavelet ",
+          help_tip(paste(
+            "A long record's wavelet file can be many gigabytes. Untick to keep only its daily statistics, made",
+            "straight away with step 4's setting for the ends of each tag, and the figures. The statistics can",
+            "still be clustered with any choice of statistics. Making them again with other settings, or",
+            "redrawing the figures, needs the wavelet made again."
+          ))
+        ),
+        value = TRUE
+      ),
       DT::DTOutput(ns("tag_table"), fill = FALSE),
       shiny::uiOutput(ns("warnings")),
       shiny::div(
@@ -191,6 +204,7 @@ mod_wavelet_server <- function(id, state) {
           wave_sampling_s = wave_sampling,
           bytes = if (settings_ok(s)) wavelet_bytes(wave_records, s$lower_period_mins, s$upper_period_hours, s$suboctaves) else NA,
           wavelet = !is.null(meta),
+          kept = status$Wavelet_kept[status$tag_ID == tag],
           LP = if (is.null(meta)) NA else meta$LP,
           UP_hours = if (is.null(meta)) NA else meta$UP * 24,
           SO = if (is.null(meta)) NA else meta$SO,
@@ -219,7 +233,8 @@ mod_wavelet_server <- function(id, state) {
           info$wavelet,
           paste0(
             "Yes (", info$LP, " min to ", info$UP_hours, " h, ", info$SO, " sub-oct.",
-            ifelse(is.na(info$wavelet_sampling_s), "", paste0(", ", info$wavelet_sampling_s, " s")), ")"
+            ifelse(is.na(info$wavelet_sampling_s), "", paste0(", ", info$wavelet_sampling_s, " s")), ")",
+            ifelse(info$kept, "", ", statistics only")
           ),
           ""
         ),
@@ -349,6 +364,9 @@ mod_wavelet_server <- function(id, state) {
     # Returns whether the run started. then: see start_job()
     run_wavelets <- function(tag_IDs, redraw = FALSE, then = NULL) {
       if (job_running(state)) return(FALSE)
+      keep <- redraw || !isFALSE(input$keep_wavelet)
+      # Without the wavelet, its statistics are made now with step 4's setting
+      mask_ends <- isTRUE(read_project_settings(state$project)[["stats-mask_ends"]])
       units <- lapply(tag_IDs, function(tag) {
         s <- settings()
         if (redraw) {
@@ -357,7 +375,7 @@ mod_wavelet_server <- function(id, state) {
         }
         job_unit(
           tag,
-          function(tag, project, s, redraw) {
+          function(tag, project, s, redraw, keep, mask_ends) {
             archive <- readRDS(file.path(project, tag, "archive_days.rds"))
             # Thin the copy given to the wavelet; the imported record is unchanged
             if (!redraw) {
@@ -381,11 +399,19 @@ mod_wavelet_server <- function(id, state) {
               plot_wavelet = TRUE,
               plot_width = 1200,
               plot_height = 500,
-              interactive_mode = FALSE
+              interactive_mode = FALSE,
+              save_wavelet = keep
             ))
+            if (!keep) {
+              job_detail("Wavelet statistics")
+              create_wavelet_stats(
+                wavelet, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE,
+                mask_ends = mask_ends
+              )
+            }
             invisible(NULL)
           },
-          args = list(tag = tag, project = state$project, s = s, redraw = redraw),
+          args = list(tag = tag, project = state$project, s = s, redraw = redraw, keep = keep, mask_ends = mask_ends),
           detail = "Long records can take a while."
         )
       })
@@ -468,6 +494,14 @@ mod_wavelet_server <- function(id, state) {
       tag_IDs <- intersect(info$tag_ID[rows], info$tag_ID[info$wavelet])
       if (length(tag_IDs) == 0) {
         shiny::showNotification("Select one or more tags that already have a wavelet.", type = "error")
+        return()
+      }
+      not_kept <- intersect(tag_IDs, info$tag_ID[!info$kept])
+      if (length(not_kept) > 0) {
+        shiny::showNotification(paste0(
+          "The wavelet of ", paste(not_kept, collapse = ", "), " wasn't kept, so its figures can't be redrawn. ",
+          "Run its wavelet again to redraw them."
+        ), type = "error", duration = 10)
         return()
       }
       run_wavelets(tag_IDs, redraw = TRUE)

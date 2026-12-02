@@ -14,7 +14,8 @@ results_table(
 )
 }
 \arguments{
-\item{kmeans_result}{The k-means result, from \code{\link[=k_clustering]{k_clustering()}}.}
+\item{kmeans_result}{The k-means result, from \code{\link[=k_clustering]{k_clustering()}}, or days
+classified with a saved model by \code{\link[=classify_days]{classify_days()}}.}
 
 \item{kmeans_data}{The data clustered, from \code{\link[=combine_data]{combine_data()}}.}
 

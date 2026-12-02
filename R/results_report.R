@@ -1,0 +1,387 @@
+#' One HTML file of the results
+#'
+#' `results_report` writes the results of a clustering, or of days classified
+#' with [classify_days()], as one HTML file to share or keep with the
+#' analysis: the days of each tag in each cluster, the mean of each statistic
+#' in each cluster, the cluster stability, figures and the methods text, with
+#' a table of each day's cluster. The figures are inside the file, so it can
+#' be opened anywhere, e.g. sent by email, without the project folder.
+#'
+#' The depth record of each tag, coloured by cluster, and the stability plot
+#' are drawn for the report. The example days of each cluster and the wavelet
+#' spectra are the figures already saved by [plot_clusters()] and
+#' [create_wavelet()], if any.
+#'
+#' @inheritParams methods_text
+#' @param kmeans_data Optional. The data clustered, from [combine_data()], or
+#'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
+#'   folder is used.
+#' @param palette The cluster colours, as in [plot_cluster_TDR()].
+#' @param figures The figures to include: any of "tdr" (each tag's depth
+#'   record by cluster), "days" (example days of each cluster), "stability"
+#'   and "wavelets" (each tag's wavelet power spectrum).
+#' @param title The report's title.
+#' @param file Optional. The file to write the report to.
+#' @param output Logical. If TRUE and `file` is NULL, the report is saved as
+#'   'Results_report_k=k.html' in the '5_k-means' folder. Defaults to FALSE.
+#'
+#' @returns The HTML of the report, as a character string, invisibly if it
+#'   was written to a file.
+#'
+#' @export
+#'
+#' @examples
+#' \donttest{
+#' filepath <- system.file("extdata", package = "FishDiveR")
+#' report <- results_report(filepath, "data", figures = "stability")
+#' file <- file.path(tempdir(), "report.html")
+#' writeLines(report, file)
+#' }
+results_report <- function(data_folder,
+                           tag_vector,
+                           kmeans_result = NULL,
+                           kmeans_data = NULL,
+                           seed = NULL,
+                           stability = NULL,
+                           palette = "default",
+                           figures = c("tdr", "days", "stability", "wavelets"),
+                           title = "FishDiveR results",
+                           file = NULL,
+                           output = FALSE) {
+  if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
+  figures <- match.arg(figures, several.ok = TRUE)
+  classified <- inherits(kmeans_result, "FishDiveR_classified")
+  group <- if (classified) "Classified" else if (length(tag_vector) > 1) "Combined_tags" else tag_vector
+  results_folder <- file.path(data_folder, group, "5_k-means")
+  read_if <- function(file) if (file.exists(file)) readRDS(file) else NULL
+
+  if (is.null(kmeans_result)) kmeans_result <- read_if(file.path(results_folder, "kmeans_result.rds"))
+  if (is.null(kmeans_data)) kmeans_data <- read_if(file.path(results_folder, "combined_stats.rds"))
+  if (is.null(kmeans_result) || is.null(kmeans_data)) {
+    stop("No k-means results found in ", results_folder, ". Give kmeans_result and kmeans_data.")
+  }
+  days <- results_table(kmeans_result, kmeans_data, data_folder = data_folder)
+  k <- n_clusters(kmeans_result)
+  if (is.null(stability) && !classified) {
+    stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
+  }
+  colours <- cluster_palette(k, palette)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability)
+
+  tags <- unique(days$tag_ID)
+  sections <- c(
+    report_counts(days, k, colours),
+    report_profiles(days, k, colours),
+    if (!is.null(stability)) report_stability(stability, colours),
+    report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
+    report_methods(methods),
+    report_days(days, kmeans_result)
+  )
+
+  summary <- paste0(
+    k, " clusters of ", nrow(days), " days from ", if (length(tags) > 1) "tags " else "tag ", and_list(tags), ", ",
+    if (classified) "classified with a saved cluster model" else "clustered by k-means", "."
+  )
+  html <- paste(c(
+    "<!DOCTYPE html>",
+    "<html lang=\"en\">",
+    "<head>",
+    "<meta charset=\"utf-8\">",
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+    paste0("<title>", html_escape(title), "</title>"),
+    paste0("<style>", report_css, "</style>"),
+    "</head>",
+    "<body>",
+    "<main>",
+    paste0("<h1>", html_escape(title), "</h1>"),
+    paste0("<p class=\"lead\">", html_escape(summary), "</p>"),
+    paste0(
+      "<p class=\"meta\">Made ", sub("^0", "", format(Sys.time(), "%d %B %Y")), " with FishDiveR ",
+      as.character(utils::packageVersion("FishDiveR")), ".</p>"
+    ),
+    sections,
+    "</main>",
+    "</body>",
+    "</html>"
+  ), collapse = "\n")
+
+  if (is.null(file) && isTRUE(output)) {
+    dir.create(results_folder, recursive = TRUE, showWarnings = FALSE)
+    file <- file.path(results_folder, paste0("Results_report_k=", k, ".html"))
+  }
+  if (!is.null(file)) {
+    con <- base::file(file, open = "w", encoding = "UTF-8")
+    on.exit(close(con))
+    writeLines(html, con, useBytes = TRUE)
+    return(invisible(html))
+  }
+  html
+}
+
+# Styles of the report, light and dark, and for printing
+report_css <- paste(
+  ":root{--text:#1d2329;--muted:#5b6570;--line:#d9dee3;--bg:#fff;--head:#f3f5f7;--accent:#1f6f8b}",
+  "@media (prefers-color-scheme:dark){:root{--text:#e4e8ec;--muted:#a3adb7;--line:#3a424a;--bg:#16191d;--head:#21262c;--accent:#7cc3dd}}",
+  "body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}",
+  "main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}",
+  "h1{font-size:1.9rem;margin:0 0 8px}h2{font-size:1.35rem;margin:40px 0 8px;padding-top:8px;border-top:1px solid var(--line)}",
+  "h3{font-size:1.05rem;margin:24px 0 8px}",
+  ".lead{font-size:1.1rem;margin:0}.meta,.note{color:var(--muted);font-size:.9rem}",
+  ".table-wrap{overflow-x:auto;margin:8px 0}",
+  "table{border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}",
+  "th,td{padding:4px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}",
+  "th{background:var(--head);font-weight:600}th:first-child,td:first-child{text-align:left}",
+  "tr.total td{font-weight:600}",
+  ".swatch{display:inline-block;width:.8em;height:.8em;border-radius:2px;margin-right:6px;vertical-align:-1px}",
+  "figure{margin:16px 0}figure img{display:block;max-width:100%;height:auto;background:#fff;border:1px solid var(--line)}",
+  "figcaption{color:var(--muted);font-size:.9rem;margin-top:4px}",
+  "details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}",
+  ".methods p{max-width:75ch}.refs p{padding-left:2em;text-indent:-2em;margin:4px 0;font-size:.9rem}",
+  "@media print{body{background:#fff;color:#000}h2{break-after:avoid}figure{break-inside:avoid}details>*{display:block}}"
+)
+
+#' Escape text for HTML
+#' @noRd
+html_escape <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  gsub("\"", "&quot;", x, fixed = TRUE)
+}
+
+#' An HTML table from a data frame of text
+#' @param header Optional HTML of the header cells, in place of the escaped
+#'   column names.
+#' @param total Whether the last row is a total.
+#' @noRd
+html_table <- function(df, header = NULL, total = FALSE) {
+  if (is.null(header)) header <- html_escape(names(df))
+  cells <- as.matrix(df)
+  cells[] <- html_escape(ifelse(is.na(cells), "", cells))
+  rows <- apply(cells, 1, function(row) paste0("<td>", row, "</td>", collapse = ""))
+  row_class <- if (total) c(rep("", length(rows) - 1), " class=\"total\"") else rep("", length(rows))
+  paste0(
+    "<div class=\"table-wrap\"><table><thead><tr>", paste0("<th>", header, "</th>", collapse = ""), "</tr></thead><tbody>",
+    paste0("<tr", row_class, ">", rows, "</tr>", collapse = ""), "</tbody></table></div>"
+  )
+}
+
+#' Header cells of the clusters, with their colours
+#' @noRd
+cluster_headers <- function(k, colours) {
+  paste0("<span class=\"swatch\" style=\"background:", colours[seq_len(k)], "\"></span>Cluster ", seq_len(k))
+}
+
+#' Base64 encoding of raw bytes
+#' @noRd
+base64_encode <- function(bytes) {
+  if (length(bytes) == 0) return("")
+  chars <- c(LETTERS, letters, 0:9, "+", "/")
+  pad <- (3 - length(bytes) %% 3) %% 3
+  b <- matrix(c(as.integer(bytes), integer(pad)), nrow = 3)
+  v <- b[1, ] * 65536L + b[2, ] * 256L + b[3, ]
+  out <- chars[rbind(v %/% 262144L, v %/% 4096L %% 64L, v %/% 64L %% 64L, v %% 64L) + 1L]
+  if (pad > 0) out[length(out) - seq_len(pad) + 1L] <- "="
+  paste(out, collapse = "")
+}
+
+#' A figure in the report, from a PNG file
+#' @noRd
+report_image <- function(file, caption, max_mb = 10) {
+  size <- file.size(file)
+  if (is.na(size)) return(NULL)
+  if (size > max_mb * 1024^2) {
+    return(paste0(
+      "<p class=\"note\">", html_escape(caption), ": the figure (", format_bytes(size), ") is too large to include. ",
+      "Make it with a lower resolution (dpi) to include it.</p>"
+    ))
+  }
+  data <- base64_encode(readBin(file, "raw", size))
+  paste0(
+    "<figure><img src=\"data:image/png;base64,", data, "\" alt=\"", html_escape(caption), "\">",
+    "<figcaption>", html_escape(caption), "</figcaption></figure>"
+  )
+}
+
+#' A figure in the report, from a ggplot
+#' @noRd
+report_plot <- function(plot, caption, width, height, dpi = 110) {
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  ggplot2::ggsave(file, plot = plot, width = width, height = height, dpi = dpi)
+  report_image(file, caption)
+}
+
+#' Days of each tag in each cluster
+#' @noRd
+report_counts <- function(days, k, colours) {
+  tags <- unique(days$tag_ID)
+  counts <- table(factor(days$tag_ID, levels = tags), factor(days$cluster, levels = seq_len(k)))
+  counts <- unclass(counts)
+  if (length(tags) > 1) counts <- rbind(counts, "All tags" = colSums(counts))
+  totals <- rowSums(counts)
+  cells <- sprintf("%d (%.0f%%)", counts, 100 * counts / pmax(totals, 1))
+  df <- data.frame(
+    Tag = rownames(counts),
+    matrix(cells, nrow = nrow(counts)),
+    Days = totals,
+    check.names = FALSE
+  )
+  c(
+    "<h2>Days in each cluster</h2>",
+    "<p>The number of days of each tag in each cluster, and the percentage of the tag's days.</p>",
+    html_table(df, header = c("Tag", cluster_headers(k, colours), "Days"), total = length(tags) > 1)
+  )
+}
+
+#' Mean of each statistic in each cluster
+#' @noRd
+report_profiles <- function(days, k, colours) {
+  skip <- c("tag_ID", "date_only", "cluster", "distance", "coverage", "lat", "lon", "gps_filled", "unusual", "percentile")
+  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip]
+  if (length(vars) == 0) return(NULL)
+  cluster <- factor(days$cluster, levels = seq_len(k))
+  means <- vapply(vars, function(v) {
+    m <- as.numeric(tapply(days[[v]], cluster, mean, na.rm = TRUE))
+    ifelse(is.finite(m), formatC(signif(m, 3), format = "fg", digits = 3), "")
+  }, character(k))
+  means <- matrix(means, nrow = k)
+  df <- data.frame(Statistic = vars, t(means), check.names = FALSE)
+  c(
+    "<h2>Cluster profiles</h2>",
+    paste(
+      "<p>The mean of each statistic clustered over the days of each cluster, as in the results table",
+      "(the principal components as scores).</p>"
+    ),
+    html_table(df, header = c("Statistic", cluster_headers(k, colours)))
+  )
+}
+
+#' Cluster stability table
+#' @noRd
+report_stability <- function(stability, colours) {
+  st <- stability$clusters
+  pm <- intToUtf8(177) # plus-minus sign
+  s <- stability$settings
+  fmt <- function(m, sd) paste0(format(round(m, 2), nsmall = 2), " ", pm, " ", format(round(sd, 2), nsmall = 2))
+  df <- data.frame(
+    Cluster = paste("Cluster", st$cluster),
+    `Mean F1` = fmt(st$f1_mean, st$f1_sd),
+    `Mean Jaccard` = fmt(st$jaccard_mean, st$jaccard_sd),
+    check.names = FALSE
+  )
+  header <- c("Cluster", paste0("Mean F1 (", pm, " SD)"), paste0("Mean Jaccard (", pm, " SD)"))
+  c(
+    "<h2>Cluster stability</h2>",
+    paste0(
+      "<p>K-means was repeated on ", s$n_resamples, " random subsets of ", round(100 * s$fraction),
+      "% of the days and each cluster matched to the clusters of all the days. Mean Jaccard similarities above 0.75 ",
+      "suggest a stable cluster, and below 0.5 one that dissolves (Hennig 2007). Mean accuracy ",
+      format(round(stability$overall[["accuracy"]], 2), nsmall = 2), ", mean adjusted Rand index ",
+      format(round(stability$overall[["adjusted_rand"]], 2), nsmall = 2), ".</p>"
+    ),
+    html_table(df, header = html_escape(header))
+  )
+}
+
+#' The report's figures
+#' @noRd
+report_figures <- function(figures, data_folder, group, tags, kmeans_result, k, stability, palette) {
+  out <- character()
+  note <- function(text) paste0("<p class=\"note\">", html_escape(text), "</p>")
+  # A figure that fails is left out with a note, not the whole report
+  try_figure <- function(expr, what) {
+    tryCatch(expr, error = function(e) note(paste0(what, " couldn't be drawn: ", conditionMessage(e))))
+  }
+
+  if ("tdr" %in% figures) {
+    out <- c(out, "<h3>Depth record by cluster</h3>")
+    for (tag in tags) {
+      archive_file <- file.path(data_folder, tag, "archive_days.rds")
+      if (!file.exists(archive_file)) {
+        out <- c(out, note(paste("No imported record found for tag", tag)))
+        next
+      }
+      out <- c(out, try_figure({
+        info <- archive_summary(archive_file)
+        axis <- default_depth_axis(info$max_depth)
+        plot <- plot_cluster_TDR(
+          tag_ID = tag, data_folder = data_folder, kmeans_result = kmeans_result, every_nth = 1, minmax_bins = 2000,
+          Y_lim = c(0, axis[["max"]], axis[["step"]]), date_breaks = default_date_breaks(as.numeric(diff(info$dates)) + 1),
+          palette = palette
+        )
+        report_plot(plot, paste("Depth record of tag", tag, "with each day coloured by its cluster"), 11, 5)
+      }, paste("The depth record of tag", tag)))
+    }
+  }
+
+  if ("days" %in% figures) {
+    folders <- file.path(data_folder, group, paste0("6_Cluster-plots.K=", k, c("", "_shaded")))
+    facet <- file.path(folders, "Cluster_facet.png")
+    facet <- facet[file.exists(facet)]
+    out <- c(out, "<h3>Example days of each cluster</h3>", if (length(facet) > 0) {
+      report_image(facet[1], "The most typical days of each cluster: those nearest the cluster's centre")
+    } else {
+      note("No example day figures found. Make them with plot_clusters() (step 7 in the app) to include them.")
+    })
+  }
+
+  if ("stability" %in% figures && !is.null(stability)) {
+    out <- c(out, "<h3>Cluster stability</h3>", try_figure(
+      report_plot(plot_stability(stability, palette), "F1 score of each cluster in each resample", 8, 4.5),
+      "The stability plot"
+    ))
+  }
+
+  if ("wavelets" %in% figures) {
+    spectra <- file.path(data_folder, tags, "2_Wavelet_Figures", paste0(tags, "_wavelet_spectrum_no.p.png"))
+    if (any(file.exists(spectra))) {
+      out <- c(out, "<h3>Wavelet power spectra</h3>")
+      for (i in which(file.exists(spectra))) {
+        out <- c(out, report_image(spectra[i], paste("Wavelet power spectrum of tag", tags[i])))
+      }
+    }
+  }
+
+  if (length(out) == 0) return(NULL)
+  c("<h2>Figures</h2>", out)
+}
+
+#' The methods text and references
+#' @noRd
+report_methods <- function(methods) {
+  parts <- strsplit(methods, "\n\nReferences\n", fixed = TRUE)[[1]]
+  refs <- if (length(parts) > 1) strsplit(trimws(parts[2]), "\n", fixed = TRUE)[[1]] else character()
+  c(
+    "<h2>Methods</h2>",
+    "<p class=\"note\">Written from the settings saved by each step. Check and edit it before use.</p>",
+    paste0("<div class=\"methods\"><p>", html_escape(trimws(parts[1])), "</p></div>"),
+    if (length(refs) > 0) c("<h3>References</h3>", paste0("<div class=\"refs\">", paste0("<p>", html_escape(refs), "</p>", collapse = ""), "</div>"))
+  )
+}
+
+#' Each day's cluster, folded away
+#' @noRd
+report_days <- function(days, kmeans_result) {
+  df <- data.frame(
+    Tag = days$tag_ID,
+    Date = format(days$date_only),
+    Cluster = days$cluster,
+    `Distance from centre` = if (all(is.na(days$distance))) NA else formatC(days$distance, format = "f", digits = 2),
+    check.names = FALSE
+  )
+  # Days split into windows (see import_tag_data()'s window)
+  windowed <- !is.null(days$window)
+  if (windowed) df <- cbind(df[1:2], Window = days$window, df[-(1:2)])
+  if (!is.null(days$coverage)) df$`Real records (%)` <- round(days$coverage)
+  # Days classified with a saved model farther from their centre than any of the model's days
+  unusual <- kmeans_result$days$unusual
+  if (!is.null(unusual) && length(unusual) == nrow(df)) df$Unusual <- ifelse(unusual, "Yes", "")
+  c(
+    "<h2>Days</h2>",
+    paste0(
+      "<details><summary>Show the cluster of each of the ", nrow(df), if (windowed) " windows" else " days", "</summary>",
+      html_table(df), "</details>"
+    )
+  )
+}

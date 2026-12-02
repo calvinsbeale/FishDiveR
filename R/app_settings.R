@@ -14,6 +14,7 @@ app_setting_inputs <- c(
   "wavelet-suboctaves" = "numeric",
   "wavelet-thin" = "logical",
   "wavelet-thin_s" = "numeric",
+  "wavelet-keep_wavelet" = "logical",
   "stats-diel" = "logical",
   "stats-diel_source" = "character",
   "stats-sunset_type" = "character",
@@ -35,7 +36,8 @@ app_setting_inputs <- c(
   "cluster-polygon" = "logical",
   "cluster-palette" = "character",
   "cluster-n_resamples" = "numeric",
-  "cluster-fraction" = "numeric"
+  "cluster-fraction" = "numeric",
+  "cluster-model_file" = "character"
 )
 
 # Name of the settings file in the project folder

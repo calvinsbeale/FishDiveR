@@ -5,7 +5,8 @@
 #' scores, and optionally its position and the proportion of its records that
 #' were real, ready for further statistics.
 #'
-#' @param kmeans_result The k-means result, from [k_clustering()].
+#' @param kmeans_result The k-means result, from [k_clustering()], or days
+#'   classified with a saved model by [classify_days()].
 #' @param kmeans_data The data clustered, from [combine_data()].
 #' @param data_folder Optional. The folder of the tags' outputs, to add each
 #'   day's coverage (the percentage of its records that were real, not filled).
@@ -43,11 +44,14 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
   out <- data.frame(
     tag_ID = tag_ID,
     date_only = date_only,
+    window = if ("window" %in% names(data)) as.character(data$window) else NA_character_,
     cluster = unname(kmeans_result$cluster),
     distance = if (!is.null(kmeans_result$distances)) kmeans_result$distances else NA_real_,
     stringsAsFactors = FALSE
   )
 
+  windowed <- !all(is.na(out$window))
+  if (!windowed) out$window <- NULL
   key <- paste(out$tag_ID, out$date_only)
   if (!is.null(data_folder)) {
     out$coverage <- NA_real_
@@ -57,7 +61,9 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
       coverage <- attr(readRDS(file), "day_coverage")
       if (is.null(coverage)) next
       rows <- out$tag_ID == tag
-      out$coverage[rows] <- coverage$coverage[match(out$date_only[rows], coverage$date)]
+      out$coverage[rows] <- coverage$coverage[match(
+        window_key(out$date_only[rows], out$window[rows]), window_key(coverage$date, coverage$window)
+      )]
     }
   }
   if (!is.null(GPS)) {
@@ -77,12 +83,12 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
     out <- out[c(setdiff(names(out), c("lat", "lon", "gps_filled")), "lat", "lon", "gps_filled")]
   }
 
-  stats <- data[setdiff(names(data), c("tag_ID", "date_only"))]
+  stats <- data[setdiff(names(data), c("tag_ID", "date_only", "window"))]
   out <- cbind(out, stats)
   rownames(out) <- NULL
   if (isTRUE(output)) {
     dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
-    k <- length(unique(out$cluster))
+    k <- n_clusters(kmeans_result)
     utils::write.csv(out, file.path(output_folder, paste0("Results_by_day_k=", k, ".csv")), row.names = FALSE)
   }
   out
@@ -97,7 +103,8 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #'
 #' @param data_folder The folder of the tags' outputs (the project folder).
 #' @param tag_vector The tags analysed together.
-#' @param kmeans_result Optional. The k-means result; if NULL, the one saved
+#' @param kmeans_result Optional. The k-means result, or days classified with
+#'   a saved model by [classify_days()]; if NULL, the k-means result saved
 #'   in the '5_k-means' folder is used.
 #' @param seed Optional. The random seed set before k-means, to report it.
 #' @param stability Optional. The result of [cluster_stability()]; if NULL,
@@ -126,7 +133,11 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   wavelet <- per_tag("1_Wavelets", "wavelet_meta.rds")
   wave_stats <- per_tag("3_Stats", "wavelet_stats_settings.rds")
   depth <- per_tag("3_Stats", "depth_stats_settings.rds")
-  pca <- read_if(data_folder, group, "4_PCA", "pc_results.rds")
+  # Days classified with a saved model (see classify_days()) have the
+  # model's PCA and clusters
+  classified <- inherits(kmeans_result, "FishDiveR_classified")
+  if (classified) group <- "Classified"
+  pca <- if (!classified) read_if(data_folder, group, "4_PCA", "pc_results.rds")
   if (is.null(kmeans_result)) kmeans_result <- read_if(data_folder, group, "5_k-means", "kmeans_result.rds")
 
   # Values of a setting across tags, e.g. "5" or "5 to 10"
@@ -146,6 +157,12 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   used <- c("fishdiver", "beale", "r")
   text <- character()
 
+  # Days split into windows (see import_tag_data()'s window)
+  window_settings <- lapply(import, function(s) s$window)
+  window_settings <- window_settings[!vapply(window_settings, function(w) is.null(w) || identical(w, "day"), logical(1))]
+  windowed <- length(window_settings) > 0
+  unit <- if (windowed) "window" else "day"
+
   # Import
   text <- c(text, paste0(
     "Depth records of ", n, " tag", if (n > 1) "s", " were analysed with the FishDiveR package (", utils::packageVersion("FishDiveR"),
@@ -158,6 +175,22 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       hour <- if (identical(day_start, "12")) "noon to noon" else if (identical(day_start, "0") || is.na(day_start)) "midnight to midnight" else paste0("starting at ", day_start, ":00")
       paste0(hour, if (solar) " in local solar time (solar midnight from each day's longitude)" else " in local time")
     }
+    describe_setting <- function(w) {
+      if (is.numeric(w)) return(paste0(w, "-hour windows"))
+      if (identical(w$source, "fixed")) {
+        return(paste0("a day window from ", w$sunrise_time, " to ", w$sunset_time, " and a night window from ", w$sunset_time, " to ", w$sunrise_time, " local time"))
+      }
+      paste0(
+        "a day window from ", sun_type_label(w$sunrise_type, "sunrise"), " to ", sun_type_label(w$sunset_type, "sunset"),
+        " and a night window from ", sun_type_label(w$sunset_type, "sunset"), " to ", sun_type_label(w$sunrise_type, "sunrise"),
+        ", at daily positions (sun position as in SunCalc; Agafonkin)"
+      )
+    }
+    window_text <- if (windowed) paste(unique(vapply(window_settings, describe_setting, character(1))), collapse = "; ")
+    if (windowed && any(vapply(window_settings, function(w) is.list(w) && identical(w$source, "GPS"), logical(1)))) {
+      refs <- c(refs, suncalc = "Agafonkin, V. SunCalc. https://github.com/mourner/suncalc")
+      used <- c(used, "suncalc")
+    }
     interval <- values(import, "interval_s", function(x) format_seconds(x))
     fill <- values(import, "max_fill_mins")
     coverage <- values(import, "min_coverage")
@@ -166,11 +199,11 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     above <- unlist(lapply(import, function(s) s$depth_check$above_surface))
     flipped <- sum(vapply(import, function(s) identical(s$depth_check$sign, "negative"), logical(1)))
     text <- c(text, paste0(
-      "Records were cropped to full days (", day_text, ") between deployment and release",
+      if (windowed) paste0("Each day was split into ", window_text, ". Records were cropped to full windows between deployment and release") else paste0("Records were cropped to full days (", day_text, ") between deployment and release"),
       if (known(interval)) paste0(", and put on a regular time grid at the sampling interval (", interval, ")") else "",
       ". ",
-      if (known(fill)) paste0("Gaps of up to ", fill, " min were filled by linear interpolation; longer gaps were left out of the statistics", if (known(coverage)) paste0(", and days with less than ", coverage, "% of their records were left out"), ". ") else "",
-      if (total > 0) paste0(kept, " of ", total, " days were kept. ") else "",
+      if (known(fill)) paste0("Gaps of up to ", fill, " min were filled by linear interpolation; longer gaps were left out of the statistics", if (known(coverage)) paste0(", and ", unit, "s with less than ", coverage, "% of their records were left out"), ". ") else "",
+      if (total > 0) paste0(kept, " of ", total, " ", unit, "s were kept. ") else "",
       if (flipped > 0) paste0("Depths recorded as negative numbers were reversed for ", flipped, " tag", if (flipped > 1) "s", ". ") else "",
       if (length(above) > 0 && sum(above) > 0) paste0(format(sum(above), big.mark = ","), " depth records above the surface (pressure sensor error) were set to 0 m.") else ""
     ))
@@ -184,7 +217,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     mask <- any(vapply(wave_stats, function(s) isTRUE(s$mask_ends), logical(1)))
     text <- c(text, paste0(
       "A continuous wavelet transform (Morlet wavelet; WaveletComp, Roesch and Schmidbauer 2018) of each record was computed for periods from ",
-      lp, " min to ", up, " h, with ", so, " suboctaves. The wavelet power, amplitude and phase were summarised for each period and day, ",
+      lp, " min to ", up, " h, with ", so, " suboctaves. The wavelet power, amplitude and phase were summarised for each period and ", unit, ", ",
       "leaving out the power within the cone of influence of long gaps", if (mask) " and of the ends of each record" else "", "."
     ))
     refs <- c(refs, waveletcomp = "Roesch, A., & Schmidbauer, H. (2018). WaveletComp: Computational Wavelet Analysis. R package version 1.1.")
@@ -233,7 +266,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       )
     }
     text <- c(text, paste0(
-      "Daily depth statistics were the mean, standard deviation, minimum and maximum depth, mean absolute vertical velocity, ",
+      if (windowed) "Depth statistics of each window were the mean, standard deviation, minimum and maximum depth, mean absolute vertical velocity, " else "Daily depth statistics were the mean, standard deviation, minimum and maximum depth, mean absolute vertical velocity, ",
       "maximum descent and ascent rates, skewness and kurtosis of depth, and the proportion of time shallower than ", surface, " m.",
       diel_text
     ))
@@ -247,17 +280,39 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     stats_used <- tolower(gsub("_", " ", wavelet_stat_names(stats_used)))
     text <- c(text, paste0(
       "Principal component analysis of the ", if (isTRUE(pca$call$scale.unit)) "standardised " else "",
-      "daily wavelet statistics (", paste(stats_used, collapse = ", "), " at each period) kept ", kept_pcs,
+      if (windowed) "wavelet statistics of each window (" else "daily wavelet statistics (", paste(stats_used, collapse = ", "), " at each period) kept ", kept_pcs,
       " principal component", if (kept_pcs > 1) "s", ", explaining ", round(variance, 1), "% of the variance."
     ))
   }
 
+  # Classification with a saved model
+  if (classified) {
+    m <- kmeans_result$settings$model
+    d <- kmeans_result$days
+    stats_used <- tolower(gsub("_", " ", wavelet_stat_names(m$wavelet_stats)))
+    model_tags <- if (length(m$tags) == 1) paste("tag", m$tags) else paste0("tags ", paste(m$tags[-length(m$tags)], collapse = ", "), " and ", m$tags[length(m$tags)])
+    text <- c(text, paste0(
+      "The ", nrow(d), " days were classified into the ", kmeans_result$settings$k, " clusters of a cluster model of ",
+      m$days, " days from ", model_tags, " (FishDiveR ", m$version, "). The model was made by principal component analysis of the ",
+      if (isTRUE(m$pca_standardise)) "standardised " else "", "daily wavelet statistics (", paste(stats_used, collapse = ", "),
+      " at each period), keeping ", m$n_pcs, " principal component", if (m$n_pcs > 1) "s", " (", round(m$variance, 1),
+      "% of the variance), and k-means clustering (Hartigan and Wong 1979) of the ",
+      if (isTRUE(m$standardise)) "standardised " else "", "principal component scores and depth statistics. ",
+      "Each day's wavelet statistics were projected onto the model's principal components and, with its depth statistics",
+      if (isTRUE(m$standardise)) " standardised as in the model" else "", ", the day was put in the cluster with the nearest centre ",
+      "(Euclidean distance). ", if (sum(d$unusual) == 0) "None" else sum(d$unusual), " of the ", nrow(d),
+      " days ", if (sum(d$unusual) == 1) "was" else "were", " farther from their cluster's centre than any day of the model."
+    ))
+    refs <- c(refs, kmeans = "Hartigan, J. A., & Wong, M. A. (1979). Algorithm AS 136: A K-means clustering algorithm. Journal of the Royal Statistical Society Series C, 28, 100-108.")
+    used <- c(used, "kmeans")
+  }
+
   # K-means
-  if (!is.null(kmeans_result)) {
-    k <- length(unique(kmeans_result$cluster))
+  if (!is.null(kmeans_result) && !classified) {
+    k <- n_clusters(kmeans_result)
     s <- kmeans_result$settings
     text <- c(text, paste0(
-      "The principal component scores and depth statistics of ", length(kmeans_result$cluster), " days were ",
+      "The principal component scores and depth statistics of ", length(kmeans_result$cluster), " ", unit, "s were ",
       if (is.null(s) || isTRUE(s$standardise)) "standardised and " else "",
       "clustered by k-means (Hartigan and Wong 1979) into ", k, " clusters",
       if (!is.null(s)) paste0(", with ", s$nstart, " random starts") else "",

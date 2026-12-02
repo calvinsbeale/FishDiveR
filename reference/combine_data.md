@@ -72,5 +72,5 @@ combined_stats <- combine_data(
   output_folder = tempdir(),
   verbose = TRUE
 )
-#> Saving combined metrics to:/tmp/RtmphRbpsX/data/5_k-means/combined_stats.rds
+#> Saving combined metrics to:/tmp/RtmpZP8orh/data/5_k-means/combined_stats.rds
 ```

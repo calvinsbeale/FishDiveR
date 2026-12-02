@@ -570,8 +570,8 @@ classified$days[, c("tag_ID", "date_only", "cluster", "unusual")]
 #> 5    data 2000-01-05       4   FALSE
 #> 6    data 2000-01-06       4   FALSE
 #> 7    data 2000-01-07       4    TRUE
-#> 8    data 2000-01-08       1   FALSE
-#> 9    data 2000-01-09       1   FALSE
+#> 8    data 2000-01-08       1    TRUE
+#> 9    data 2000-01-09       1    TRUE
 #> 10   data 2000-01-10       2   FALSE
 ```
 

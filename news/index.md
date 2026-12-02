@@ -107,13 +107,19 @@
   the day and the night are already analysed separately. Tags with
   windows and tags with whole days can’t be combined, and a cluster
   model of windows only classifies windows.
-- Windows aren’t yet in the app.
+- In the app, **Analyse** in step 2 chooses whole days, windows of 1 to
+  12 hours, or day and night separately, from each tag’s GPS file or
+  fixed times. Step 4 says when diel statistics can’t be used, and when
+  some tags have windows and others don’t.
 
 ### Other changes
 
 - [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
   no longer needs `output_folder` when `output = FALSE`: its figures go
   to a temporary folder.
+- The standalone Windows app’s installer is built by GitHub Actions from
+  the source on GitHub (`.github/workflows/windows-installer.yaml`), so
+  it can be code signed.
 
 ## FishDiveR 1.4.0
 

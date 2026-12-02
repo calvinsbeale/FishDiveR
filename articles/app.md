@@ -158,9 +158,25 @@ file; and whether **Depths below the surface are** positive or negative
 numbers (detected by default). Depths above the surface are set to 0 m,
 and the log reports how many there were.
 
+**Analyse** chooses whole days (the default) or shorter windows, each
+analysed and clustered like a day, to find behaviour that changes within
+a day: windows of 12, 8, 6, 4, 3, 2 or 1 hours, or **Day and night
+separately**, with a window from sunrise to sunset and another from
+sunset to the next sunrise. Day and night windows take their times from
+each tag’s GPS file, at sunrise and sunset or civil, nautical or
+astronomical dawn and dusk, or from fixed times for all tags; **Tags
+without a GPS file use fixed times** uses fixed times for just those
+tags. Their lengths change with the seasons, and each night has the date
+it starts on. Diel statistics in step 4 can’t be used with windows, and
+tags can only be clustered together if all are imported with the same
+windows. See
+[`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
+and
+[`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md).
+
 Changing any of these marks imported tags **Outdated** until they are
 re-imported. The **Days kept** column shows how many of each tag’s days
-will be analysed.
+(or windows) will be analysed.
 
 If you change a tag’s archive, deployment or release time, columns or
 time zone after importing it, the imported record no longer matches its

@@ -133,14 +133,20 @@ plot_cluster_TDR <- function(tag_ID,
 
   # Map each day to its cluster: by date, or in day order for older k-means
   # results. Days not clustered (e.g. left out for gaps) have no cluster.
-  unique_dates <- unique(archive_days$date_only)
-  date_cluster_mapping <- data.table::data.table(
-    date_only = unique_dates,
-    cluster = cluster_of_days(kmeans_result, tag_ID, unique_dates, verbose = verbose)
+  # With windows (see import_tag_data()), each window of a day has its own
+  # cluster
+  by_cols <- c("date_only", if ("window" %in% names(archive_days)) "window")
+  date_cluster_mapping <- unique(archive_days[, by_cols, with = FALSE])
+  date_cluster_mapping$cluster <- cluster_of_days(
+    kmeans_result, tag_ID, date_cluster_mapping$date_only,
+    verbose = verbose, windows = date_cluster_mapping$window
   )
 
   # Join this mapping back to archive_days to assign each row the correct cluster
-  archive_days <- merge(archive_days, date_cluster_mapping, by = "date_only", all.x = TRUE)
+  archive_days <- merge(archive_days, date_cluster_mapping, by = by_cols, all.x = TRUE)
+  # (merge() sorts by date label and window, which isn't time order for
+  # windows that cross midnight)
+  data.table::setorderv(archive_days, "date")
 
   # Calculate the time differences between consecutive records
   time_diffs <- diff(as.numeric(archive_days$date, units = "secs"))
@@ -217,7 +223,7 @@ plot_cluster_TDR <- function(tag_ID,
   quick_plot_data$cluster <- as.factor(quick_plot_data$cluster)
 
   # Get number of clusters
-  k <- length(unique(kmeans_result$cluster))
+  k <- n_clusters(kmeans_result)
 
   # Colours of the clusters
   custom_palette <- cluster_palette(max(k, kmeans_result$cluster, na.rm = TRUE), palette)

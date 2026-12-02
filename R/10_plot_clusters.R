@@ -131,8 +131,19 @@ plot_clusters <- function(tag_vector = tag_list,
   # Initialize an empty list for storing data frames from each tag
   data_list <- list()
 
+  # Figures are saved, so without an output folder they go to a temporary one
+  if (is.null(output_folder)) output_folder <- tempdir()
+
   # Initialize an empty data frame for storing unique dates and tag IDs
   id_data <- data.frame(date_only = as.Date(character()), tag_ID = character(), stringsAsFactors = FALSE)
+
+  # The days, or windows of days (see import_tag_data()'s window), of a tag's
+  # archive
+  archive_days_of <- function(archive, tag) {
+    cols <- c("date_only", if ("window" %in% names(archive)) "window")
+    out <- unique(as.data.frame(archive)[cols])
+    data.frame(tag_ID = rep(tag, nrow(out)), out, stringsAsFactors = FALSE, row.names = NULL)
+  }
 
   # Load the archives of the tags in 'tag_vector'
   if (length(tag_vector) > 1) { # Multiple tags
@@ -206,13 +217,12 @@ plot_clusters <- function(tag_vector = tag_list,
       data_list[[tag]] <- archive_days
 
       # Extract unique dates for the current tag and create a temp dataframe
-      unique_dates <- unique(archive_days$date_only)
-      temp_id_data <- data.frame(tag_ID = tag, date_only = unique_dates, stringsAsFactors = FALSE)
+      temp_id_data <- archive_days_of(archive_days, tag)
 
       # Combine with the id_data dataframe
-      id_data <- rbind(id_data, temp_id_data)
+      id_data <- if (nrow(id_data) == 0) temp_id_data else rbind(id_data, temp_id_data)
 
-      rm(archive_days, sampling_interval, unique_dates, temp_id_data)
+      rm(archive_days, sampling_interval, temp_id_data)
     }
 
     # Combine all tag data frames into one after processing each tag. Now re-sampled at every_nth data points
@@ -275,8 +285,7 @@ plot_clusters <- function(tag_vector = tag_list,
     archive_days <- add_day_times(archive_days, time_zone, day_def)
 
     # Directly assign the unique dates and tag ID for the single tag
-    unique_dates <- unique(archive_days$date_only)
-    id_data <- data.frame(date_only = unique_dates, tag_ID = tag_vector, stringsAsFactors = FALSE)
+    id_data <- archive_days_of(archive_days, tag_vector)
 
     # Standardise the output dataframe name for single / multiple tags
     all_archive_ts <- archive_days
@@ -297,10 +306,18 @@ plot_clusters <- function(tag_vector = tag_list,
   if (!is.null(kmeans_result$date_only)) {
     # The k-means result has each day's tag and date: use them, as days left
     # out of the analysis (e.g. for gaps) are still in the archives
+    archive_windows <- "window" %in% names(id_data)
     id_data <- data.frame(
       date_only = as.Date(kmeans_result$date_only), tag_ID = as.character(kmeans_result$tag_ID),
       stringsAsFactors = FALSE
     )
+    if (archive_windows != !is.null(kmeans_result$window)) {
+      stop(
+        if (archive_windows) "The archives have windows (see import_tag_data()'s window) but the k-means result has whole days."
+        else "The k-means result has windows (see import_tag_data()'s window) but the archives have whole days."
+      )
+    }
+    if (archive_windows) id_data$window <- as.character(kmeans_result$window)
   } else if (total_unique_dates != length(kmeans_result$cluster)) {
     if (verbose) message("Data length and number of clusters do not match. Cluster assignment may be incorrect. This error should only be ignored for readme data.")
 
@@ -318,7 +335,7 @@ plot_clusters <- function(tag_vector = tag_list,
   id_data$cluster <- kmeans_result$cluster
 
   # Set k as the number of unique clusters
-  k <- length(unique(kmeans_result$cluster))
+  k <- n_clusters(kmeans_result)
 
   # Create a data frame with cluster assignments and distances from cluster centroid
   cluster_distances <- data.frame(cluster = id_data$cluster, distance = distances, date_only = id_data$date_only)
@@ -340,6 +357,7 @@ plot_clusters <- function(tag_vector = tag_list,
     # Add the date_only, tag_ID, and cluster columns
     cluster_representatives$date <- id_data[cluster_representatives$row, "date_only"]
     cluster_representatives$tag_ID <- id_data[cluster_representatives$row, "tag_ID"]
+    if ("window" %in% names(id_data)) cluster_representatives$window <- id_data[cluster_representatives$row, "window"]
 
     best_k_representatives <- rbind(best_k_representatives, cluster_representatives)
 
@@ -357,7 +375,10 @@ plot_clusters <- function(tag_vector = tag_list,
   }
 
   # Set the save folder location
-  if (length(tag_vector) > 1) {
+  if (inherits(kmeans_result, "FishDiveR_classified")) {
+    # Days classified with a saved model, apart from the tags' own clusters
+    save_folder <- file.path(output_folder, "Classified", folder)
+  } else if (length(tag_vector) > 1) {
     # Multiple tags
     save_folder <- file.path(output_folder, "Combined_tags", folder)
   } else {
@@ -392,8 +413,14 @@ plot_clusters <- function(tag_vector = tag_list,
     # Select the best representatives for the cluster (i):
     selected_days <- best_k_representatives[best_k_representatives$cluster == i, ]
 
+    # Days classified with a saved model may have no days in a cluster
+    if (nrow(selected_days) == 0) {
+      if (verbose) message("No days in cluster ", i, ". Skipping this cluster.")
+      next
+    }
+
     # Extract the data to use
-    dates <- id_data[selected_days$row, c("date_only", "tag_ID", "cluster")]
+    dates <- id_data[selected_days$row, intersect(c("date_only", "tag_ID", "window", "cluster"), names(id_data))]
 
     #  Rename the column for matching
     dates$date <- as.Date(dates$date_only)
@@ -408,6 +435,7 @@ plot_clusters <- function(tag_vector = tag_list,
     for (j in 1:nrow(dates)) {
       # For each day in dates where date and tag_ID match the cluster, create plot_data
       plot_data <- all_archive_ts[all_archive_ts$date_only == dates$date[j] & all_archive_ts$tag_ID == dates$tag_ID[j], ]
+      if (!is.null(dates$window)) plot_data <- plot_data[plot_data$window == dates$window[j], ]
 
       # Check if plot_data exists
       if (nrow(plot_data) == 0) {
@@ -437,7 +465,7 @@ plot_clusters <- function(tag_vector = tag_list,
     }
 
     # Assign a unique number to each day of each tag (tags can share dates)
-    day_key <- paste(plot_data$tag_ID, plot_data$date_only)
+    day_key <- paste(plot_data$tag_ID, window_key(plot_data$date_only, plot_data$window))
     plot_data$date_number <- match(day_key, unique(day_key))
 
     # Plot each day against the time since its local midnight, on one axis.
@@ -450,6 +478,14 @@ plot_clusters <- function(tag_vector = tag_list,
     # hour days start, e.g. noon for noon-to-noon days)
     offset <- if ("day_offset" %in% names(plot_data)) plot_data$day_offset[1] else 0
     time_breaks <- axis_time(offset + c(6, 12, 18) * 3600)
+    # Windows (see import_tag_data()'s window): the time since each window
+    # starts, with about four breaks across the longest window
+    windowed <- "window" %in% names(plot_data)
+    if (windowed) {
+      window_hours <- max(plot_data$day_length, na.rm = TRUE) / 3600
+      step <- max(1, round(window_hours / 4))
+      time_breaks <- axis_time(seq(step, window_hours - 0.01, by = step) * 3600)
+    }
 
     # Start the plot, with night shading underneath the depth line if required
     cluster_plot <- ggplot(data = plot_data, aes(x = time, y = depth))
@@ -464,7 +500,9 @@ plot_clusters <- function(tag_vector = tag_list,
     } else {
       rep(FALSE, nrow(day_rows))
     }
-    if (diel_shade && any(!has_sun)) {
+    if (diel_shade && windowed) {
+      if (i == 1) message("No night shading: the days are split into windows (see import_tag_data()'s window).")
+    } else if (diel_shade && any(!has_sun)) {
       message(
         "No night shading for ", paste0(day_rows$tag_ID[!has_sun], " ", day_rows$date_only[!has_sun], collapse = ", "),
         ": no sunrise and sunset times. Run create_depth_stats() with diel = TRUE for these tags."
@@ -515,7 +553,7 @@ plot_clusters <- function(tag_vector = tag_list,
     cluster_plot <- cluster_plot +
       geom_line(colour = custom_palette[i], linewidth = 1, na.rm = TRUE) +
       scale_x_datetime(breaks = time_breaks, date_labels = "%H %M", position = "top", expand = c(0.001, 0, 0, 0)) +
-      labs(x = "Time of day", y = "Depth (meters)") +
+      labs(x = if (windowed) "Time since the window started (hours minutes)" else "Time of day", y = "Depth (meters)") +
       theme_bw() +
       theme(
         # axis.text.x = element_text(angle = 45, hjust = -0.05),

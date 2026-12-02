@@ -124,13 +124,18 @@ tag_status <- function(meta, project_folder) {
   tag_file <- function(...) file.exists(file.path(project_folder, tags, ...))
 
   imported <- tag_file("archive_days.rds")
+  kept <- tag_file("1_Wavelets", paste0(tags, "_wavelet.rds"))
   data.frame(
     tag_ID = tags,
     Imported = imported,
     Settings_changed = vapply(seq_along(tags), function(i) {
       if (imported[i]) paste(changed_import_settings(meta[i, , drop = FALSE], project_folder), collapse = ", ") else ""
     }, character(1)),
-    Wavelet = file.exists(file.path(project_folder, tags, "1_Wavelets", paste0(tags, "_wavelet.rds"))),
+    # A wavelet made with save_wavelet = FALSE is only in its daily statistics
+    Wavelet = kept | vapply(tags, function(tag) {
+      identical(read_wavelet_meta(project_folder, tag)$saved, FALSE)
+    }, logical(1), USE.NAMES = FALSE),
+    Wavelet_kept = kept,
     Daily_stats = file.exists(file.path(project_folder, tags, "3_Stats", paste0(tags, "_waveStats.csv"))) &
       file.exists(file.path(project_folder, tags, "3_Stats", paste0(tags, "_depthStats.csv"))),
     stringsAsFactors = FALSE
@@ -613,12 +618,20 @@ total_ram_bytes <- function() {
 #' @returns Named character vector of result folders, named with the tags in
 #'   each. Empty if none.
 #' @noRd
-kmeans_sources <- function(project_folder, tag_IDs) {
-  folders <- file.path(project_folder, c("Combined_tags", tag_IDs))
+kmeans_sources <- function(project_folder, tag_IDs, classified = FALSE) {
+  # Days classified with a saved model (see classify_days()) are a source of
+  # results, but not of k-means
+  folders <- file.path(project_folder, c("Combined_tags", tag_IDs, if (classified) "Classified"))
   folders <- folders[file.exists(file.path(folders, "5_k-means", "combined_stats.rds"))]
   labels <- vapply(folders, function(folder) {
     tags <- unique(as.character(readRDS(file.path(folder, "5_k-means", "combined_stats.rds"))$tag_ID))
-    if (basename(folder) == "Combined_tags") paste0("Tags together: ", paste(tags, collapse = ", ")) else paste("Tag", tags)
+    if (basename(folder) == "Classified") {
+      paste0("Classified with a saved model: ", paste(tags, collapse = ", "))
+    } else if (basename(folder) == "Combined_tags") {
+      paste0("Tags together: ", paste(tags, collapse = ", "))
+    } else {
+      paste("Tag", tags)
+    }
   }, character(1))
   stats::setNames(folders, labels)
 }

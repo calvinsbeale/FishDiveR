@@ -1,11 +1,19 @@
 # Cluster of each of a tag's days in a k-means result from k_clustering(). By
 # date, if the result has the days' dates (NA for days not clustered, e.g. left
 # out for gaps); for older results without dates, in day order.
-cluster_of_days <- function(kmeans_result, tag_ID, dates, verbose = FALSE) {
+cluster_of_days <- function(kmeans_result, tag_ID, dates, verbose = FALSE, windows = NULL) {
   rows <- which(as.character(kmeans_result$tag_ID) == tag_ID)
   clusters <- kmeans_result$cluster[rows]
   if (!is.null(kmeans_result$date_only)) {
-    return(unname(clusters[match(as.Date(dates), as.Date(kmeans_result$date_only[rows]))]))
+    result_windows <- if (!is.null(kmeans_result$window)) kmeans_result$window[rows]
+    if (!is.null(windows) && is.null(result_windows)) {
+      stop("The archive of tag ", tag_ID, " has windows (see import_tag_data()'s window) but the k-means result has whole days.", call. = FALSE)
+    }
+    if (is.null(windows) && !is.null(result_windows)) {
+      stop("The k-means result has windows (see import_tag_data()'s window) but the archive of tag ", tag_ID, " has whole days.", call. = FALSE)
+    }
+    keys <- window_key(kmeans_result$date_only[rows], result_windows)
+    return(unname(clusters[match(window_key(dates, windows), keys)]))
   }
   if (length(clusters) != length(dates) && verbose) {
     message(
@@ -29,6 +37,20 @@ cluster_of_days <- function(kmeans_result, tag_ID, dates, verbose = FALSE) {
 # records' 'daytime' column, as a night can span two calendar dates.
 add_day_times <- function(archive, time_zone, day_def = NULL) {
   if (is.null(time_zone) || !nzchar(time_zone)) time_zone <- "UTC"
+  if (!is.null(day_def$window) && "window" %in% names(archive) && nrow(archive) > 0) {
+    # Windows (see import_tag_data()'s window): the seconds since the start of
+    # each record's window, as the windows of a cluster can start at different
+    # times of day
+    bounds <- as.numeric(day_bounds(min(archive$date), max(archive$date), time_zone, day_def)$start)
+    i <- findInterval(as.numeric(archive$date), bounds)
+    archive$day_secs <- as.numeric(archive$date) - bounds[i]
+    archive$day_length <- bounds[i + 1] - bounds[i]
+    archive$day_offset <- 0
+    if ("long_gap" %in% names(archive)) {
+      archive$depth[as.logical(archive$long_gap)] <- NA
+    }
+    return(archive)
+  }
   if (!is_default_days(day_def) && "date_only" %in% names(archive)) {
     start <- day_start_times(archive$date_only, time_zone, day_def)
     offset <- day_def$day_start * 3600
@@ -193,4 +215,13 @@ cluster_palette <- function(k, palette = "default") {
     stop("palette must be \"default\", \"colourblind\" or a vector of colours.", call. = FALSE)
   }
   stats::setNames(colours, as.character(seq_len(k)))
+}
+
+# The number of clusters of a k-means result from k_clustering(), or of the
+# model that days classified by classify_days() are from. Some clusters of a
+# model may have none of the days classified.
+n_clusters <- function(kmeans_result) {
+  k <- kmeans_result$settings$k
+  if (is.numeric(k) && length(k) == 1) return(k)
+  length(unique(kmeans_result$cluster))
 }

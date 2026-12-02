@@ -18,7 +18,8 @@ methods_text(
 
 \item{tag_vector}{The tags analysed together.}
 
-\item{kmeans_result}{Optional. The k-means result; if NULL, the one saved
+\item{kmeans_result}{Optional. The k-means result, or days classified with
+a saved model by \code{\link[=classify_days]{classify_days()}}; if NULL, the k-means result saved
 in the '5_k-means' folder is used.}
 
 \item{seed}{Optional. The random seed set before k-means, to report it.}

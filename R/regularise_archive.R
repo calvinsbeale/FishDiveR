@@ -151,6 +151,10 @@ regularise_archive <- function(archive,
     }
   }
   out$date_only <- day_dates[day]
+  # With windows (see import_tag_data()), each 'day' below is a window
+  windowed <- !is.null(bounds$window)
+  if (windowed) out$window <- bounds$window[day]
+  unit <- if (windowed) "window" else "day"
   out$filled <- !real
   out$long_gap <- long_gap
 
@@ -161,11 +165,13 @@ regularise_archive <- function(archive,
   coverage <- 100 * records / expected
   day_coverage <- data.frame(
     date = day_dates[seq_len(n_days)],
+    window = if (windowed) bounds$window[seq_len(n_days)] else NA_character_,
     records = records,
     expected = expected,
     coverage = round(coverage, 2),
     kept = coverage >= min_coverage
   )
+  if (!windowed) day_coverage$window <- NULL
 
   # Each run of grid times without a record is one gap
   runs <- rle(!real)
@@ -214,9 +220,9 @@ regularise_archive <- function(archive,
   }
   if (any(!day_coverage$kept)) {
     dropped <- day_coverage[!day_coverage$kept, , drop = FALSE]
-    shown <- utils::head(paste0(dropped$date, " (", round(dropped$coverage, 1), "%)"), 10)
+    shown <- utils::head(paste0(window_key(dropped$date, dropped$window), " (", round(dropped$coverage, 1), "%)"), 10)
     warning(
-      format(nrow(dropped), big.mark = ","), " day", if (nrow(dropped) > 1) "s have" else " has",
+      format(nrow(dropped), big.mark = ","), " ", unit, if (nrow(dropped) > 1) "s have" else " has",
       " less than ", min_coverage, "% of ", if (nrow(dropped) > 1) "their" else "its",
       " records and ", if (nrow(dropped) > 1) "are" else "is", " left out of the statistics: ",
       paste(shown, collapse = ", "), if (nrow(dropped) > 10) paste0(" and ", nrow(dropped) - 10, " more"),
@@ -228,7 +234,7 @@ regularise_archive <- function(archive,
       "Regular grid: every ", interval_s, " s, ", format(n_grid, big.mark = ","), " records. Filled ",
       format(sum(short$missing_records), big.mark = ","), " records in short gaps; ",
       format(sum(long$missing_records), big.mark = ","), " in long gaps (not analysed). ",
-      sum(day_coverage$kept), " of ", n_days, " days kept (at least ", min_coverage, "% real records)."
+      sum(day_coverage$kept), " of ", n_days, " ", unit, "s kept (at least ", min_coverage, "% real records)."
     )
   }
 
@@ -278,9 +284,12 @@ add_gap_attrs <- function(wavelet, archive) {
   wavelet
 }
 
-#' Days kept for analysis by regularise_archive(), or NULL if not regularised
+#' Days (or windows) kept for analysis by regularise_archive(), as their keys
+#' (see window_key()), or NULL if not regularised
 #' @noRd
 kept_days <- function(x) {
   coverage <- attr(x, "day_coverage")
-  if (is.null(coverage)) NULL else coverage$date[coverage$kept]
+  if (is.null(coverage)) return(NULL)
+  coverage <- coverage[coverage$kept, , drop = FALSE]
+  window_key(coverage$date, coverage$window)
 }

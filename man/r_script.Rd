@@ -18,7 +18,8 @@ r_script(
 
 \item{tag_vector}{The tags analysed together.}
 
-\item{kmeans_result}{Optional. The k-means result; if NULL, the one saved
+\item{kmeans_result}{Optional. The k-means result, or days classified with
+a saved model by \code{\link[=classify_days]{classify_days()}}; if NULL, the k-means result saved
 in the '5_k-means' folder is used.}
 
 \item{seed}{Optional. The random seed set before k-means, to report it.}
@@ -29,7 +30,8 @@ and diel statistics. Defaults to those in the project's
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for
-more than one tag). Defaults to FALSE.}
+more than one tag, 'Classified' for days classified with a saved model).
+Defaults to FALSE.}
 }
 \value{
 The script, as a character string.
@@ -54,6 +56,10 @@ Steps not run yet are left out.
 
 Settings that a step didn't save, e.g. from results made before FishDiveR
 1.4.0, are marked in the script with "CHECK" for you to fill in.
+
+For days classified with a saved model (\code{\link[=classify_days]{classify_days()}}), the script
+classifies the tags with the model file instead of running the PCA and
+k-means.
 }
 \examples{
 filepath <- system.file("extdata", package = "FishDiveR")

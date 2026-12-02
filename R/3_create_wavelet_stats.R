@@ -127,6 +127,9 @@ create_wavelet_stats <- function(wavelet,
   day <- findInterval(as.numeric(dates), as.numeric(midnights))
   n_days <- length(midnights) - 1
   day_dates <- bounds$date
+  # With windows (see import_tag_data()), each 'day' here is a window
+  day_windows <- bounds$window
+  day_keys <- window_key(day_dates, day_windows)
   day_first <- match(seq_len(n_days), day)
   day_last <- nc + 1 - match(seq_len(n_days), rev(day))
   expected <- diff(as.numeric(midnights)) / sampling_interval
@@ -135,12 +138,13 @@ create_wavelet_stats <- function(wavelet,
   # other records, days with too few records in the wavelet
   day_coverage <- attr(wavelet, "day_coverage")
   if (!is.null(day_coverage)) {
-    coverage <- day_coverage$coverage[match(day_dates, day_coverage$date)]
+    coverage <- day_coverage$coverage[match(day_keys, window_key(day_coverage$date, day_coverage$window))]
   } else {
     coverage <- 100 * ifelse(is.na(day_first), 0, day_last - day_first + 1) / expected
   }
   coverage[is.na(coverage)] <- 0
   dropped <- data.frame(date = day_dates, reason = ifelse(coverage < min_coverage, paste0("records ", round(coverage, 1), "%"), NA))
+  if (!is.null(day_windows)) dropped <- data.frame(date = day_dates, window = day_windows, reason = dropped$reason)
 
   # Wavelet power near a long gap (or the record's start and end) is affected
   # by the missing data. Leave out the power within the e-folding time of
@@ -241,6 +245,7 @@ create_wavelet_stats <- function(wavelet,
     if (index == length(wavelet_periods)) {
       df$tag_ID <- tag_ID
       df$date_only <- day_dates[kept]
+      if (!is.null(day_windows)) df$window <- day_windows[kept]
     }
     return(df)
   }
@@ -259,7 +264,7 @@ create_wavelet_stats <- function(wavelet,
     message(
       "Left out ", nrow(dropped), " day", if (nrow(dropped) > 1) "s", " with less than ", min_coverage,
       "% of ", if (nrow(dropped) > 1) "their" else "its", " records or valid wavelet power: ",
-      paste0(dropped$date, " (", dropped$reason, ")", collapse = ", ")
+      paste0(window_key(dropped$date, dropped$window), " (", dropped$reason, ")", collapse = ", ")
     )
   }
 

@@ -224,6 +224,7 @@ mod_stats_server <- function(id, state) {
       data.frame(
         tag_ID = tags$tag_ID,
         wavelet = status$Wavelet[status$Imported],
+        kept = status$Wavelet_kept[status$Imported],
         has_gps = !is.na(tags$GPS) & nzchar(tags$GPS) & file.exists(ifelse(is.na(tags$GPS), "", tags$GPS)),
         gps = tags$GPS,
         wave_days = vapply(files, function(f) stats_days(f$wave), integer(1)),
@@ -319,8 +320,21 @@ mod_stats_server <- function(id, state) {
         use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
         job_unit(
           tag,
-          function(tag, project, wavelet, mask_ends, depth_args) {
-            wave_res <- if (wavelet) {
+          function(tag, project, wavelet, kept, mask_ends, depth_args) {
+            wave_res <- if (wavelet && !kept) {
+              # Made with the wavelet in step 3, which wasn't kept
+              stats_settings <- file.path(project, tag, "3_Stats", "wavelet_stats_settings.rds")
+              made <- if (file.exists(stats_settings)) isTRUE(readRDS(stats_settings)$mask_ends) else NA
+              if (identical(made, mask_ends)) {
+                list(ok = TRUE, log = "Kept the wavelet statistics made with the wavelet in step 3 (the wavelet wasn't kept).")
+              } else {
+                list(ok = FALSE, log = paste(
+                  "The wavelet wasn't kept, so its statistics can't be made again",
+                  if (is.na(made)) "." else "with a different setting for the ends of the tag.",
+                  "Run its wavelet again in step 3."
+                ))
+              }
+            } else if (wavelet) {
               job_detail("Wavelet statistics")
               run_logged({
                 wavelet <- readRDS(file.path(project, tag, "1_Wavelets", paste0(tag, "_wavelet.rds")))
@@ -347,6 +361,7 @@ mod_stats_server <- function(id, state) {
             tag = tag,
             project = state$project,
             wavelet = isTRUE(row$wavelet),
+            kept = isTRUE(row$kept),
             mask_ends = isTRUE(input$mask_ends),
             depth_args = list(
               diel = isTRUE(input$diel),

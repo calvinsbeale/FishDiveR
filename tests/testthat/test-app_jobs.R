@@ -63,6 +63,7 @@ test_that("job helpers describe progress and results", {
 })
 
 test_that("Outside a running app, jobs run here", {
+  skip_if_not_installed("shiny")
   state <- shiny::reactiveValues(job = NULL)
   got <- NULL
   shiny::withReactiveDomain(shiny::MockShinySession$new(), shiny::isolate(start_job(
@@ -90,6 +91,7 @@ wait_for_job <- function(job, timeout = 120) {
 test_that("A background job passes on each unit's result, then ends", {
   skip_on_cran()
   skip_if_not_installed("callr")
+  skip_if_not_installed("shiny")
 
   passed_on <- character()
   done <- NULL
@@ -120,6 +122,7 @@ test_that("A background job passes on each unit's result, then ends", {
 test_that("A background job can stop after a unit, or at once", {
   skip_on_cran()
   skip_if_not_installed("callr")
+  skip_if_not_installed("shiny")
 
   slow <- function() {
     Sys.sleep(1)
@@ -152,6 +155,7 @@ test_that("A background job can stop after a unit, or at once", {
 test_that("A background process that dies is reported as failed", {
   skip_on_cran()
   skip_if_not_installed("callr")
+  skip_if_not_installed("shiny")
 
   done <- NULL
   units <- list(job_unit("crash", function() {

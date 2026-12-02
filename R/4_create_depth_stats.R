@@ -110,6 +110,15 @@ create_depth_stats <- function(archive,
   if (!is.logical(diel) || length(diel) != 1) {
     stop("diel must be TRUE or FALSE.")
   }
+  # With windows (see import_tag_data()), each window is summarised like a day
+  windowed <- "window" %in% names(archive)
+  if (windowed && isTRUE(diel)) {
+    stop(
+      "Diel statistics compare the day and the night within each day, so they can't be used with windows ",
+      "(see import_tag_data()'s window). Use diel = FALSE: with diel_windows(), the day and the night are ",
+      "already analysed separately."
+    )
+  }
   if (!is.null(sunrise_time) && !grepl("^\\d{2}:\\d{2}:\\d{2}$", sunrise_time)) {
     stop("sunrise_time must be a string in 'HH:MM:SS' format.")
   }
@@ -154,7 +163,8 @@ create_depth_stats <- function(archive,
 
   # Keep only 'date', 'depth' , and 'date_only' columns, and the gap flags
   gap_cols <- intersect(c("filled", "long_gap"), names(archive))
-  archive <- as.data.frame(archive)[c("date", "depth", "date_only", gap_cols)]
+  archive <- as.data.frame(archive)[c("date", "depth", "date_only", if (windowed) "window", gap_cols)]
+  by_cols <- c("date_only", if (windowed) "window")
 
   # Convert to data.table for efficiency
   data.table::setDT(archive)
@@ -180,7 +190,7 @@ create_depth_stats <- function(archive,
     use <- rep(TRUE, nrow(a))
     if ("long_gap" %in% names(a)) use <- !a$long_gap
     days <- kept_days(original)
-    if (!is.null(days)) use <- use & a$date_only %in% days
+    if (!is.null(days)) use <- use & window_key(a$date_only, if (windowed) a$window) %in% days
     use
   }
   stats_archive <- archive[analysed(archive)]
@@ -197,18 +207,13 @@ create_depth_stats <- function(archive,
     max.asc_vv = min(VV_ms, na.rm = TRUE) * -1, # This makes ascent VV positive for ease of comparison of variables.
     skewness_depth = skewness(depth),
     kurtosis_depth = kurtosis(depth)
-  ), by = list(date_only)]
+  ), by = by_cols]
 
   # Depth above which records are near the surface
   surface_depth_threshold <- surface_threshold
 
   # Calculate proportion of time spent near the surface for each day
-  surface_proportion <- aggregate(depth ~ date_only, data = stats_archive, function(x) mean(x < surface_depth_threshold))
-
-  # Rename the column
-  names(surface_proportion)[names(surface_proportion) == "depth"] <- "surface_proportion"
-
-  # Merge daily surface proportion with depthStats (aggregated daily)
+  surface_proportion <- stats_archive[, list(surface_proportion = mean(depth < surface_depth_threshold)), by = by_cols]
   depthStats$surface_proportion <- surface_proportion$surface_proportion
 
   # Function to convert time strings into POSIXct datetime objects for each

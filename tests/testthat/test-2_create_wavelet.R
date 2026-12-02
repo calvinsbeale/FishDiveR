@@ -99,3 +99,41 @@ test_that("wavelets leave out Wave and Ampl unless full_wavelet = TRUE, with the
   stats <- function(w, tag) suppressMessages(create_wavelet_stats(w, tag, output = FALSE))
   expect_equal(stats(saved_slim, "x"), stats(saved_full, "x"))
 })
+
+test_that("save_wavelet = FALSE keeps only what is made from the wavelet", {
+  archive_days <- readRDS(system.file("extdata", "data/archive_days.rds", package = "FishDiveR"))
+  folder <- file.path(tempdir(), "save_wavelet")
+  unlink(folder, recursive = TRUE)
+  make <- function(save) {
+    suppressMessages(utils::capture.output(w <- create_wavelet(
+      archive_days, "tag", lower_period_mins = 360, upper_period_hours = 24, suboctaves = 3,
+      save_wavelet = save, output = TRUE, output_folder = folder, plot_wavelet = TRUE, interactive_mode = FALSE
+    )))
+    w
+  }
+  wavelet_file <- file.path(folder, "tag", "1_Wavelets", "tag_wavelet.rds")
+  meta_file <- file.path(folder, "tag", "1_Wavelets", "wavelet_meta.rds")
+
+  make(TRUE)
+  expect_true(file.exists(wavelet_file))
+  expect_true(readRDS(meta_file)$saved)
+
+  # The earlier saved wavelet is removed, as it would no longer match
+  w <- make(FALSE)
+  expect_s3_class(w, "analyze.wavelet")
+  expect_false(file.exists(wavelet_file))
+  expect_false(readRDS(meta_file)$saved)
+  expect_true(file.exists(file.path(folder, "tag", "2_Wavelet_Figures", "tag_wavelet_spectrum_no.p.png")))
+
+  # Its statistics are made from the returned wavelet
+  suppressMessages(create_wavelet_stats(w, "tag", output = TRUE, output_folder = folder))
+  expect_true(file.exists(file.path(folder, "tag", "3_Stats", "tag_waveStats.csv")))
+
+  expect_error(
+    suppressMessages(create_wavelet(
+      archive_days, "tag", load_existing_wavelet = TRUE, output_folder = folder, plot_wavelet = FALSE,
+      interactive_mode = FALSE
+    )),
+    "wavelet wasn't kept"
+  )
+})

@@ -426,6 +426,8 @@ pca_results <- function(pc_data,
 
   # The tag and day of each row, so the depth statistics can be matched to it
   attr(pc_results, "days") <- data.frame(tag_ID = as.character(pc_data$tag_ID), date_only = as.Date(pc_data$date_only))
+  # and its window, with windows (see import_tag_data())
+  if ("window" %in% names(pc_data)) attr(pc_results, "days")$window <- as.character(pc_data$window)
 
   if (output) {
     # Save the 'pc_results' object with selected number of principal components
@@ -883,6 +885,15 @@ combine_data <- function(
   # Check if there is more than 1 tag
   if (length(depth_data) > 1) {
     # More than one tag.
+    windowed <- vapply(depth_data, function(d) "window" %in% names(d), logical(1))
+    if (any(windowed) && !all(windowed)) {
+      stop(
+        "The depth statistics of some tags are of windows and of others whole days (whole days: ",
+        paste(names(depth_data)[!windowed], collapse = ", "), "). Import all the tags with the same window and run ",
+        "create_depth_stats() again."
+      )
+    }
+
     # Check if includes_diel is true and if depth_length is uneven
     if (includes_diel && length(unique(unlist(depth_length))) != 1) {
       warning("Diel data is not available for all tags. \n")
@@ -920,12 +931,22 @@ combine_data <- function(
   # keep (see create_wavelet_stats()).
   days <- attr(pc_scores, "days")
   if (!is.null(days)) {
-    rows <- match(paste(days$tag_ID, days$date_only), paste(depth_data$tag_ID, depth_data$date_only))
+    if (!is.null(days$window) && is.null(depth_data$window)) {
+      stop("The wavelet statistics are of windows but the depth statistics are of whole days. Run create_depth_stats() again.")
+    }
+    if (is.null(days$window) && !is.null(depth_data$window)) {
+      stop("The depth statistics are of windows but the wavelet statistics are of whole days. Run create_wavelet_stats() again.")
+    }
+    rows <- match(
+      paste(days$tag_ID, window_key(days$date_only, days$window)),
+      paste(depth_data$tag_ID, window_key(depth_data$date_only, depth_data$window))
+    )
     if (anyNA(rows)) {
       missing <- days[is.na(rows), , drop = FALSE]
       stop(
         "Depth statistics are missing for ", nrow(missing), " day(s) of the wavelet statistics, e.g. tag ",
-        missing$tag_ID[1], " on ", missing$date_only[1], ". Run create_depth_stats() again for these tags."
+        missing$tag_ID[1], " on ", window_key(missing$date_only[1], missing$window[1]),
+        ". Run create_depth_stats() again for these tags."
       )
     }
     depth_data <- depth_data[rows, , drop = FALSE]

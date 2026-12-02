@@ -15,6 +15,7 @@ create_wavelet(
   upper_period_hours = 24,
   pval = FALSE,
   full_wavelet = FALSE,
+  save_wavelet = TRUE,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
@@ -63,6 +64,15 @@ about a third smaller, and making and saving it takes about half the time
 for long records. Use TRUE to keep them, e.g. for
 \code{\link[WaveletComp:reconstruct]{WaveletComp::reconstruct()}}; the file is then saved compressed, as before
 version 1.4.0.}
+
+\item{save_wavelet}{TRUE or FALSE. With \code{output = TRUE}, save the wavelet
+as \verb{<tag_ID>_wavelet.rds}? The wavelet of a long, finely sampled record
+can take several GB of disk. With FALSE, only its figures and settings are
+saved (and an earlier saved wavelet of the tag is removed, as it no longer
+matches): give the returned wavelet to \code{\link[=create_wavelet_stats]{create_wavelet_stats()}} straight
+away. Redrawing its figures (\code{load_existing_wavelet}) or making its
+wavelet statistics again with other settings then needs the wavelet made
+again. Defaults to TRUE.}
 
 \item{output}{Logical. If TRUE, output is saved to \code{output_folder}.
 Defaults to FALSE.}

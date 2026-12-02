@@ -17,7 +17,7 @@ tag."><meta property="og:image" content="https://calvinsbeale.github.io/FishDive
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,7 +45,7 @@ tag."><meta property="og:image" content="https://calvinsbeale.github.io/FishDive
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Write an R script of the analysis</h1>
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.4.0-windows-prototype/R/r_script.R" class="external-link"><code>R/r_script.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/R/r_script.R" class="external-link"><code>R/r_script.R</code></a></small>
       <div class="d-none name"><code>r_script.Rd</code></div>
     </div>
 
@@ -83,7 +83,8 @@ tag.</p>
 
 
 <dt id="arg-kmeans-result">kmeans_result<a class="anchor" aria-label="anchor" href="#arg-kmeans-result"></a></dt>
-<dd><p>Optional. The k-means result; if NULL, the one saved
+<dd><p>Optional. The k-means result, or days classified with
+a saved model by <code><a href="classify_days.html">classify_days()</a></code>; if NULL, the k-means result saved
 in the '5_k-means' folder is used.</p></dd>
 
 
@@ -100,7 +101,8 @@ and diel statistics. Defaults to those in the project's
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
 <dd><p>Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for
-more than one tag). Defaults to FALSE.</p></dd>
+more than one tag, 'Classified' for days classified with a saved model).
+Defaults to FALSE.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -119,6 +121,9 @@ settings (figures' settings aren't saved), and ends with <code><a href="https://
 Steps not run yet are left out.</p>
 <p>Settings that a step didn't save, e.g. from results made before FishDiveR
 1.4.0, are marked in the script with "CHECK" for you to fill in.</p>
+<p>For days classified with a saved model (<code><a href="classify_days.html">classify_days()</a></code>), the script
+classifies the tags with the model file instead of running the PCA and
+k-means.</p>
     </div>
 
     <div class="section level2">
@@ -132,8 +137,8 @@ Steps not run yet are left out.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # This script repeats an analysis of animal diving behaviour with the FishDiveR</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # R package (Beale et al. 2026, Movement Ecology 14: 8,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-01 with FishDiveR</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.4.0, from the settings saved with the results.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-02 with FishDiveR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.4.0.9000, from the settings saved with the results.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # What it does:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Imports each tag's depth record: whole days between deployment and</span>
@@ -152,7 +157,7 @@ Steps not run yet are left out.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    and figures.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # To run it:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.4.0 (see the version check below).</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.4.0.9000.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 2. Set raw_data to the folder of the tags' original files and project to a</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    folder for the results (both under 'Folders' below).</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely</span>
@@ -168,10 +173,8 @@ Steps not run yet are left out.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # Results can differ between FishDiveR versions (see its NEWS), so check this</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # is the version the script was written with.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # To install it:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # remotes::install_github("calvinsbeale/FishDiveR@v1.4.0")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.4.0") {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.4.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.4.0.9000") {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.4.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Folders ----</span>
@@ -221,7 +224,7 @@ Steps not run yet are left out.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   interactive_mode = FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # CHECK: the wavelet statistics settings weren't saved (see ?create_wavelet_stats)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # CHECK: wavelet statistics settings weren't saved (see ?create_wavelet_stats)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> wave_stats &lt;- create_wavelet_stats(</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   wavelet = wavelet,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   tag_ID = "data",</span>
@@ -373,6 +376,16 @@ Steps not run yet are left out.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Y_lim = depth_axis(tags),</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # results_report() writes one HTML file to share or keep, with the results, the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # figures above and the methods text, saved in the '5_k-means' folder.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> results_report(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   data_folder = project,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   tag_vector = tags,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   kmeans_result = kmeans_result,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   kmeans_data = kmeans_data,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Session information ----</span>

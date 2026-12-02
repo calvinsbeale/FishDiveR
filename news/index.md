@@ -1,5 +1,120 @@
 # Changelog
 
+## FishDiveR (development version)
+
+### Classifying new tags with a saved model
+
+- New
+  [`cluster_model()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.md)
+  keeps a clustering as a model: the principal components of the wavelet
+  statistics, the standardisation of the k-means input, the cluster
+  centres, and the settings each tag was analysed with. It holds no
+  records or statistics, only each day’s cluster and distance from its
+  centre, so it is small (19 KB for 173 days of 3 tags) and can be
+  shared, e.g. with a paper.
+- New
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  puts each day of other tags into a model’s clusters: it projects the
+  day’s wavelet statistics onto the model’s principal components and,
+  with its depth statistics standardised as in the model, finds the
+  nearest cluster centre, as k-means does. New tags get the same
+  behaviour classes and cluster numbers. A day farther from its
+  cluster’s centre than any day of the model is flagged as `unusual`. It
+  stops if a tag’s wavelet periods differ from the model’s, and warns of
+  other settings that differ (sampling interval, day definition, gap
+  filling, surface threshold, day and night).
+- The result of
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  works like a k-means result in
+  [`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md),
+  [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
+  (which saves its figures in the `Classified` folder),
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md),
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  (which describes the classification),
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  (which classifies with the model file instead of running the PCA and
+  k-means) and
+  [`compare_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_clusters.md).
+- In the app, each k-means run in step 6 saves its model, and the new
+  **Classify new tags** tab classifies the project’s tags with a saved
+  model. The classified days appear in step 7, with their results table,
+  plots, methods text and R script.
+
+### Keeping only the daily statistics
+
+- [`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
+  has a new `save_wavelet` option. With `save_wavelet = FALSE` the
+  wavelet isn’t saved, only its figures, to save disk space: make its
+  statistics with
+  [`create_wavelet_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet_stats.md)
+  straight away from the wavelet it returns. Redrawing its figures, or
+  making its statistics again with other settings, needs it made again.
+- In the app, untick **Keep each tag’s wavelet** in step 3 to make each
+  tag’s daily wavelet statistics with its wavelet and keep only them.
+  Step 4 keeps them, and says when its settings need the wavelet made
+  again.
+
+### One-file HTML report
+
+- New
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  writes the results as one HTML file to share or keep: the days of each
+  tag in each cluster, the mean of each statistic in each cluster, the
+  cluster stability, each tag’s depth record by cluster, the example
+  days and wavelet spectra already saved, the methods text and each
+  day’s cluster. The figures are inside the file, so it opens in any web
+  browser without the project folder. It works for days classified with
+  a saved model too.
+- In the app, step 7 has a **Download report (HTML)** button, and the R
+  script from
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  makes the report at its end.
+
+### Windows shorter than a day
+
+- [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
+  has a new `window` argument, to split each day into shorter windows
+  that are each analysed like a day: a number of hours that divides the
+  day evenly (1, 2, 3, 4, 6, 8 or 12), or the new
+  [`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md)
+  for a day window from sunrise to sunset and a night window from sunset
+  to sunrise.
+  [`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md)
+  takes fixed times, or a GPS file for the sun’s times at the animal’s
+  position, with sunrise, civil, nautical or astronomical twilight. Each
+  record gets a `window` column (e.g. `"12:00"`, or `"day"` and
+  `"night"`), and `date_only` is the date of the day the window belongs
+  to (for diel windows, the local date it starts on). Near the poles, a
+  date the sun doesn’t rise or set is one day or one night window.
+- The wavelet and depth statistics, PCA, k-means, cluster stability,
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md),
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md),
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md),
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md),
+  [`cluster_model()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.md)
+  and
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  match each tag’s days by date and window.
+  [`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md)
+  colours each window by its cluster, and
+  [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
+  plots the example windows of each cluster against the time since each
+  window started.
+- Diel depth statistics (`diel = TRUE`) can’t be used with windows, as
+  they compare the day and the night within each day; with
+  [`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md)
+  the day and the night are already analysed separately. Tags with
+  windows and tags with whole days can’t be combined, and a cluster
+  model of windows only classifies windows.
+- Windows aren’t yet in the app.
+
+### Other changes
+
+- [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
+  no longer needs `output_folder` when `output = FALSE`: its figures go
+  to a temporary folder.
+
 ## FishDiveR 1.4.0
 
 ### Highlights

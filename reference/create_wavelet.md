@@ -17,6 +17,7 @@ create_wavelet(
   upper_period_hours = 24,
   pval = FALSE,
   full_wavelet = FALSE,
+  save_wavelet = TRUE,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE,
@@ -87,6 +88,18 @@ create_wavelet(
   the time for long records. Use TRUE to keep them, e.g. for
   [`WaveletComp::reconstruct()`](https://rdrr.io/pkg/WaveletComp/man/reconstruct.html);
   the file is then saved compressed, as before version 1.4.0.
+
+- save_wavelet:
+
+  TRUE or FALSE. With `output = TRUE`, save the wavelet as
+  `<tag_ID>_wavelet.rds`? The wavelet of a long, finely sampled record
+  can take several GB of disk. With FALSE, only its figures and settings
+  are saved (and an earlier saved wavelet of the tag is removed, as it
+  no longer matches): give the returned wavelet to
+  [`create_wavelet_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet_stats.md)
+  straight away. Redrawing its figures (`load_existing_wavelet`) or
+  making its wavelet statistics again with other settings then needs the
+  wavelet made again. Defaults to TRUE.
 
 - output:
 
@@ -179,5 +192,5 @@ my.w <- create_wavelet(
 #> Class attributes are accessible through following names:
 #> series loess.span dt dj Wave Phase Ampl Power Power.avg Power.pval Power.avg.pval Ridge Period Scale nc nr coi.1 coi.2 axis.1 axis.2 date.format date.tz 
 #> 
-#> Wavelet saved to /tmp/RtmpChvXYo/data/1_Wavelets/data_wavelet.rds
+#> Wavelet saved to /tmp/RtmphRbpsX/data/1_Wavelets/data_wavelet.rds
 ```

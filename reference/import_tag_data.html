@@ -11,7 +11,7 @@ column. Data is cropped by deployment and release times."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,7 +39,7 @@ column. Data is cropped by deployment and release times."><meta property="og:ima
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Load time-depth series data from csv file</h1>
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.4.0-windows-prototype/R/1_import_tag_data.R" class="external-link"><code>R/1_import_tag_data.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/R/1_import_tag_data.R" class="external-link"><code>R/1_import_tag_data.R</code></a></small>
       <div class="d-none name"><code>import_tag_data.Rd</code></div>
     </div>
 
@@ -67,6 +67,7 @@ column. Data is cropped by deployment and release times.</p>
 <span>  depth_sign <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  day_start <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  solar_longitude <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  window <span class="op">=</span> <span class="st">"day"</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  output_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
@@ -165,6 +166,18 @@ data frame of 'date' and 'lon', or the path of a GPS csv file (as for
 step with the sun as the animal moves east or west.</p></dd>
 
 
+<dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>
+<dd><p>"day" (the default) to analyse whole days; a number of hours
+that divides a day evenly (e.g. 12 or 6), to split each day into windows
+of that length; or <code><a href="diel_windows.html">diel_windows()</a></code>, for windows from sunrise to sunset
+("day") and sunset to sunrise ("night"), whose lengths change with the
+seasons. Each window is then analysed and clustered like a day: the
+archive and the statistics have a 'window' column with each window's
+label (its start time, e.g. "12:00", or "day" or "night") beside its
+date in 'date_only'. Diel statistics (<code><a href="create_depth_stats.html">create_depth_stats()</a></code>'s <code>diel</code>)
+compare day and night within a day, so they can't be used with windows.</p></dd>
+
+
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
 <dd><p>Logical. If TRUE, output is saved to <code>output_folder</code>.
 Defaults to FALSE.</p></dd>
@@ -185,6 +198,7 @@ Defaults to FALSE.</p></dd>
 <li><p>'depth' numerical depth data</p></li>
 <li><p>'temp' numerical temperature data</p></li>
 <li><p>'date_only' an as.Date version of the 'date' column</p></li>
+<li><p>'window' with windows (see <code>window</code>), the label of each record's window</p></li>
 <li><p>'filled' and 'long_gap', marking records filled by interpolation, and
 those in gaps too long to analyse</p></li>
 <li><p>An attribute 'time_zone' is added to the date frame containing the time zone of the 'date'</p></li>
@@ -243,7 +257,7 @@ the sensor drifting.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Maximum depth = 256.6</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Number of full days in dataset: 10</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Regular grid: every 60 s, 14,400 records. Filled 0 records in short gaps; 0 in long gaps (not analysed). 10 of 10 days kept (at least 70% real records).</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Output file: /tmp/RtmpChvXYo/data/archive_days.rds</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Output file: /tmp/RtmphRbpsX/data/archive_days.rds</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

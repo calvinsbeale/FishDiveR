@@ -33,8 +33,9 @@ r_script(
 
 - kmeans_result:
 
-  Optional. The k-means result; if NULL, the one saved in the
-  '5_k-means' folder is used.
+  Optional. The k-means result, or days classified with a saved model by
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md);
+  if NULL, the k-means result saved in the '5_k-means' folder is used.
 
 - seed:
 
@@ -50,7 +51,8 @@ r_script(
 
   Logical. If TRUE, the script is saved as 'FishDiveR_script.R' in the
   folder of the tags' PCA and k-means results ('Combined_tags' for more
-  than one tag). Defaults to FALSE.
+  than one tag, 'Classified' for days classified with a saved model).
+  Defaults to FALSE.
 
 ## Value
 
@@ -73,6 +75,11 @@ Settings that a step didn't save, e.g. from results made before
 FishDiveR 1.4.0, are marked in the script with "CHECK" for you to fill
 in.
 
+For days classified with a saved model
+([`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)),
+the script classifies the tags with the model file instead of running
+the PCA and k-means.
+
 ## Examples
 
 ``` r
@@ -85,8 +92,8 @@ cat(r_script(filepath, "data"))
 #> # This script repeats an analysis of animal diving behaviour with the FishDiveR
 #> # R package (Beale et al. 2026, Movement Ecology 14: 8,
 #> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step
-#> # used. It was written by FishDiveR's r_script() on 2026-12-01 with FishDiveR
-#> # 1.4.0, from the settings saved with the results.
+#> # used. It was written by FishDiveR's r_script() on 2026-12-02 with FishDiveR
+#> # 1.4.0.9000, from the settings saved with the results.
 #> #
 #> # What it does:
 #> # 1. Imports each tag's depth record: whole days between deployment and
@@ -105,7 +112,7 @@ cat(r_script(filepath, "data"))
 #> #    and figures.
 #> #
 #> # To run it:
-#> # 1. Install R and FishDiveR 1.4.0 (see the version check below).
+#> # 1. Install R and FishDiveR 1.4.0.9000.
 #> # 2. Set raw_data to the folder of the tags' original files and project to a
 #> #    folder for the results (both under 'Folders' below).
 #> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely
@@ -121,10 +128,8 @@ cat(r_script(filepath, "data"))
 #> 
 #> # Results can differ between FishDiveR versions (see its NEWS), so check this
 #> # is the version the script was written with.
-#> # To install it:
-#> # remotes::install_github("calvinsbeale/FishDiveR@v1.4.0")
-#> if (packageVersion("FishDiveR") != "1.4.0") {
-#>   warning("This script was written with FishDiveR 1.4.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
+#> if (packageVersion("FishDiveR") != "1.4.0.9000") {
+#>   warning("This script was written with FishDiveR 1.4.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
 #> }
 #> 
 #> ## Folders ----
@@ -174,7 +179,7 @@ cat(r_script(filepath, "data"))
 #>   interactive_mode = FALSE
 #> )
 #> 
-#> # CHECK: the wavelet statistics settings weren't saved (see ?create_wavelet_stats)
+#> # CHECK: wavelet statistics settings weren't saved (see ?create_wavelet_stats)
 #> wave_stats <- create_wavelet_stats(
 #>   wavelet = wavelet,
 #>   tag_ID = "data",
@@ -326,6 +331,16 @@ cat(r_script(filepath, "data"))
 #>   Y_lim = depth_axis(tags),
 #>   output = TRUE,
 #>   output_folder = project
+#> )
+#> 
+#> # results_report() writes one HTML file to share or keep, with the results, the
+#> # figures above and the methods text, saved in the '5_k-means' folder.
+#> results_report(
+#>   data_folder = project,
+#>   tag_vector = tags,
+#>   kmeans_result = kmeans_result,
+#>   kmeans_data = kmeans_data,
+#>   output = TRUE
 #> )
 #> 
 #> ## Session information ----

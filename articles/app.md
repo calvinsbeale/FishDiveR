@@ -210,6 +210,14 @@ The spectrum panel shows each tag’s wavelet power spectrum or mean power
 by period. **Redraw figures** redraws them from the saved wavelet
 without recalculating it.
 
+A long record’s wavelet file can be many gigabytes. Untick **Keep each
+tag’s wavelet** to keep only its daily wavelet statistics, made straight
+away with step 4’s setting for the ends of each tag, and its figures.
+The table shows these wavelets as “statistics only”. The statistics can
+still be used with any choice of statistics in step 5, but making them
+again with other settings, or redrawing the figures, needs the wavelet
+made again.
+
 ### 4. Daily stats
 
 Create the daily wavelet and depth statistics. Diel (day and night)
@@ -258,6 +266,18 @@ shows:
 
 A random seed makes the clusters the same each time.
 
+Each k-means run also saves its model (`cluster_model_k=4.rds` for 4
+clusters, in the `5_k-means` folder). The **Classify new tags** tab puts
+the days of tags into the clusters of a saved model, from this project
+or another, without clustering again (see
+[`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)).
+The tags need their wavelet and daily statistics from steps 3 and 4,
+made with the same wavelet periods as the model’s tags; settings that
+differ from the model’s are reported in the log. The tab shows the days
+of each tag in each cluster, and how many are unusual: farther from
+their cluster’s centre than any day of the model. The classified days
+appear in step 7 as **Classified with a saved model**.
+
 **Cluster colours** can be the usual FishDiveR colours or colour-blind
 friendly ones, for every cluster plot. The **Stability** tab reruns
 k-means on random subsets of the days and shows how often each cluster
@@ -271,8 +291,8 @@ Plot each tag’s depth record with days coloured by cluster, and the most
 typical days of each cluster, optionally with night shaded. The time
 taken to make the example-day plots is shown under **Create plots**.
 
-**Results table and methods** downloads one table with a row per day
-(tag, date, cluster, position, statistics and principal component
+**Results table, methods and report** downloads one table with a row per
+day (tag, date, cluster, position, statistics and principal component
 scores), a methods paragraph describing the settings used, with
 references, and an R script of the FishDiveR code that repeats the
 analysis with those settings (from
@@ -282,6 +302,15 @@ e.g. reviewers of a paper: it says what each step does and what its
 settings mean, checks the FishDiveR version, makes the main figures, and
 runs on another computer by changing two folder paths at the top. Keep
 it with your results, share it with a paper, or use it to carry on in R.
+
+**Download report (HTML)** downloads the results as one HTML file to
+share or keep (from
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)):
+the days of each tag in each cluster, the mean of each statistic in each
+cluster, the cluster stability, each tag’s depth record by cluster, the
+example days and wavelet spectra made so far, the methods text and each
+day’s cluster. The figures are inside the file, so it opens in any web
+browser without the project folder.
 
 ## Tips
 

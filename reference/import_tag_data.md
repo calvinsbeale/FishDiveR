@@ -23,6 +23,7 @@ import_tag_data(
   depth_sign = "auto",
   day_start = 0,
   solar_longitude = NULL,
+  window = "day",
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -121,6 +122,22 @@ import_tag_data(
   noon) at each day's longitude, so they stay in step with the sun as
   the animal moves east or west.
 
+- window:
+
+  "day" (the default) to analyse whole days; a number of hours that
+  divides a day evenly (e.g. 12 or 6), to split each day into windows of
+  that length; or
+  [`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md),
+  for windows from sunrise to sunset ("day") and sunset to sunrise
+  ("night"), whose lengths change with the seasons. Each window is then
+  analysed and clustered like a day: the archive and the statistics have
+  a 'window' column with each window's label (its start time, e.g.
+  "12:00", or "day" or "night") beside its date in 'date_only'. Diel
+  statistics
+  ([`create_depth_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.md)'s
+  `diel`) compare day and night within a day, so they can't be used with
+  windows.
+
 - output:
 
   Logical. If TRUE, output is saved to `output_folder`. Defaults to
@@ -146,6 +163,9 @@ A data frame of processed tag data. Columns kept are:
 - 'temp' numerical temperature data
 
 - 'date_only' an as.Date version of the 'date' column
+
+- 'window' with windows (see `window`), the label of each record's
+  window
 
 - 'filled' and 'long_gap', marking records filled by interpolation, and
   those in gaps too long to analyse
@@ -212,5 +232,5 @@ archive_days <- import_tag_data(
 #> Maximum depth = 256.6
 #> Number of full days in dataset: 10
 #> Regular grid: every 60 s, 14,400 records. Filled 0 records in short gaps; 0 in long gaps (not analysed). 10 of 10 days kept (at least 70% real records).
-#> Output file: /tmp/RtmpChvXYo/data/archive_days.rds
+#> Output file: /tmp/RtmphRbpsX/data/archive_days.rds
 ```

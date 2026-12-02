@@ -9,7 +9,7 @@ reduce it without losing the behaviour you are interested in.
 ``` r
 
 library(FishDiveR)
-#> FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.4.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 example_folder <- system.file("extdata", package = "FishDiveR")
 archive_days <- readRDS(file.path(example_folder, "data", "archive_days.rds"))
@@ -235,3 +235,32 @@ create_wavelet(
   output_folder = project
 )
 ```
+
+## Keeping only the daily statistics
+
+The wavelet file is needed only to make the daily wavelet statistics and
+to redraw its figures. To save the disk space, use
+`save_wavelet = FALSE` and make the statistics straight away from the
+wavelet
+[`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
+returns. The figures are still saved.
+
+``` r
+
+wavelet <- create_wavelet(
+  archive = archive_days,
+  tag_ID = "237522",
+  lower_period_mins = 5,
+  upper_period_hours = 24,
+  save_wavelet = FALSE,
+  output = TRUE,
+  output_folder = project
+)
+create_wavelet_stats(wavelet, tag_ID = "237522", output = TRUE, output_folder = project)
+rm(wavelet)
+```
+
+The statistics file holds every wavelet statistic, so the PCA can still
+use any choice of them. Making the statistics again with other settings,
+such as `mask_ends`, or redrawing the figures needs the wavelet made
+again. In the app, untick **Keep each tag’s wavelet** in step 3.

@@ -9,7 +9,7 @@ Optionally loads and plots an existing my.w object."><meta property="og:image" c
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@ Optionally loads and plots an existing my.w object."><meta property="og:image" c
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Create and plot the wavelet power spectrum</h1>
-      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/v1.4.0-windows-prototype/R/2_create_wavelet.R" class="external-link"><code>R/2_create_wavelet.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/R/2_create_wavelet.R" class="external-link"><code>R/2_create_wavelet.R</code></a></small>
       <div class="d-none name"><code>create_wavelet.Rd</code></div>
     </div>
 
@@ -59,6 +59,7 @@ Optionally loads and plots an existing my.w object.</p>
 <span>  upper_period_hours <span class="op">=</span> <span class="fl">24</span>,</span>
 <span>  pval <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  full_wavelet <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  save_wavelet <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  output_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -130,6 +131,17 @@ about a third smaller, and making and saving it takes about half the time
 for long records. Use TRUE to keep them, e.g. for
 <code><a href="https://rdrr.io/pkg/WaveletComp/man/reconstruct.html" class="external-link">WaveletComp::reconstruct()</a></code>; the file is then saved compressed, as before
 version 1.4.0.</p></dd>
+
+
+<dt id="arg-save-wavelet">save_wavelet<a class="anchor" aria-label="anchor" href="#arg-save-wavelet"></a></dt>
+<dd><p>TRUE or FALSE. With <code>output = TRUE</code>, save the wavelet
+as <code>&lt;tag_ID&gt;_wavelet.rds</code>? The wavelet of a long, finely sampled record
+can take several GB of disk. With FALSE, only its figures and settings are
+saved (and an earlier saved wavelet of the tag is removed, as it no longer
+matches): give the returned wavelet to <code><a href="create_wavelet_stats.html">create_wavelet_stats()</a></code> straight
+away. Redrawing its figures (<code>load_existing_wavelet</code>) or making its
+wavelet statistics again with other settings then needs the wavelet made
+again. Defaults to TRUE.</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
@@ -221,7 +233,7 @@ your code again. This allows greater range between lower and upper periods</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Class attributes are accessible through following names:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> series loess.span dt dj Wave Phase Ampl Power Power.avg Power.pval Power.avg.pval Ridge Period Scale nc nr coi.1 coi.2 axis.1 axis.2 date.format date.tz </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wavelet saved to /tmp/RtmpChvXYo/data/1_Wavelets/data_wavelet.rds</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wavelet saved to /tmp/RtmphRbpsX/data/1_Wavelets/data_wavelet.rds</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

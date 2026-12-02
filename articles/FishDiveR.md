@@ -50,7 +50,7 @@ a temporary folder; for your own data, use a permanent folder.
 # Use rgl's off-screen device, as k_clustering() can draw a 3D plot
 options(rgl.useNULL = TRUE)
 library(FishDiveR)
-#> FishDiveR version 1.4.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.4.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 
 # Example data shipped with the package
@@ -75,6 +75,16 @@ animal’s longitude (`solar_longitude`). Lines of text above the column
 names are skipped, depths recorded as negative numbers are reversed, and
 depths above the surface are set to 0 m and reported in
 `attr(archive_days, "depth_check")`.
+
+To classify behaviour over periods shorter than a day, `window` splits
+each day into windows that are each analysed like a day: a number of
+hours (`window = 6` for four windows a day), or
+[`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md)
+for a day window from sunrise to sunset and a night window from sunset
+to sunrise, from fixed times or the sun’s times at the GPS positions.
+The later steps match each window by its date and its `window` label.
+Diel depth statistics can’t be used with windows, and windows aren’t yet
+in the app.
 
 ``` r
 
@@ -483,6 +493,19 @@ head(results[, 1:6])
 #> 6   data 2000-01-06       4 1.369029      100 103.091528
 ```
 
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+puts the results in one HTML file to share or keep: the days of each tag
+in each cluster, the mean of each statistic in each cluster, the cluster
+stability, the depth record of each tag by cluster, the example days and
+wavelet spectra already saved, the methods text and each day’s cluster.
+The figures are inside the file, so it opens in any web browser without
+the project folder, e.g. sent by email.
+
+``` r
+
+results_report(project, "data", kmeans_result = kmeans_result, kmeans_data = kmeans_data, output = TRUE)
+```
+
 ## Analysing several tags together
 
 Clustering several tags together finds behaviours shared between
@@ -506,6 +529,76 @@ folder, and
 takes the same `tag_vector`. Tags analysed together should have the same
 wavelet settings, and ideally the same sampling interval (see
 [`thin_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/thin_archive.md)).
+
+## Classifying new tags with a saved model
+
+Clustering again whenever a tag is added can change the clusters and
+their numbers. Instead,
+[`cluster_model()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.md)
+keeps a clustering as a model: the principal components of the wavelet
+statistics, the standardisation of the k-means input and the cluster
+centres.
+[`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+then puts each day of new tags into the model’s clusters, as k-means
+would: it projects the day’s wavelet statistics onto the model’s
+principal components and finds the nearest cluster centre. New tags get
+the same behaviour classes, and a model can be shared, e.g. with a
+paper, for others to classify their tags.
+
+``` r
+
+model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = project)
+model
+#> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
+#> 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics
+#> Made with FishDiveR 1.4.0.9000 on 2026-12-02
+#>  cluster days max_distance
+#>        1    2     1.135856
+#>        2    1     0.000000
+#>        3    2     0.735865
+#>        4    5     1.600147
+
+# Classify a tag. Here it is the model's own tag, so each day is put back in
+# the cluster k-means found for it
+classified <- classify_days(model, tag_vector = "data", data_folder = project)
+classified$days[, c("tag_ID", "date_only", "cluster", "unusual")]
+#>    tag_ID  date_only cluster unusual
+#> 1    data 2000-01-01       4   FALSE
+#> 2    data 2000-01-02       3   FALSE
+#> 3    data 2000-01-03       3   FALSE
+#> 4    data 2000-01-04       4   FALSE
+#> 5    data 2000-01-05       4   FALSE
+#> 6    data 2000-01-06       4   FALSE
+#> 7    data 2000-01-07       4    TRUE
+#> 8    data 2000-01-08       1   FALSE
+#> 9    data 2000-01-09       1   FALSE
+#> 10   data 2000-01-10       2   FALSE
+```
+
+The new tags need their wavelet and depth statistics (steps 1 to 3),
+made with the same wavelet periods as the model’s tags, and ideally the
+same sampling (or thinning) interval, day definition, gap filling,
+surface threshold and day and night:
+[`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+warns of any that differ. With `output = TRUE`,
+[`cluster_model()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.md)
+saves the model as `cluster_model_k=4.rds` beside the k-means results,
+and
+[`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+saves its results in a `Classified` folder. Its result can be given to
+[`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md),
+[`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md),
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md),
+[`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+and
+[`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+like a k-means result.
+
+A model only knows the behaviours of its own tags. A day of a behaviour
+it hasn’t seen is still put in the nearest cluster, but is flagged as
+`unusual` when it is farther from that cluster’s centre than any day of
+the model. Many unusual days suggest clustering the new tags with the
+model’s tags instead.
 
 ## Citation
 

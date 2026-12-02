@@ -9,12 +9,15 @@
 <url><loc>https://calvinsbeale.github.io/FishDiveR/index.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/news/index.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/FishDiveR-package.html</loc></url>
+<url><loc>https://calvinsbeale.github.io/FishDiveR/reference/classify_days.html</loc></url>
+<url><loc>https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/combine_data.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/compare_clusters.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet_stats.html</loc></url>
+<url><loc>https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/index.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.html</loc></url>
@@ -29,6 +32,7 @@
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/r_script.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/read_gps.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/regularise_archive.html</loc></url>
+<url><loc>https://calvinsbeale.github.io/FishDiveR/reference/results_report.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/results_table.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/run_app.html</loc></url>
 <url><loc>https://calvinsbeale.github.io/FishDiveR/reference/sampling_report.html</loc></url>

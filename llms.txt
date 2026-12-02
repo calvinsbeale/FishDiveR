@@ -568,6 +568,10 @@ plots_list <- plot_clusters(
 
 ## All functions
 
+- [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  : Classify the days of new tags with a saved cluster model
+- [`cluster_model()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_model.md)
+  : Save a clustering as a model to classify new tags
 - [`cluster_stability()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.md)
   : Check how stable the clusters are on resampled days
 - [`combine_data()`](https://calvinsbeale.github.io/FishDiveR/reference/combine_data.md)
@@ -580,6 +584,8 @@ plots_list <- plot_clusters(
   : Create and plot the wavelet power spectrum
 - [`create_wavelet_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet_stats.md)
   : create_wavelet_stats
+- [`diel_windows()`](https://calvinsbeale.github.io/FishDiveR/reference/diel_windows.md)
+  : Windows from sunrise to sunset and from sunset to sunrise
 - [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
   : Load time-depth series data from csv file
 - [`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md)
@@ -609,6 +615,8 @@ plots_list <- plot_clusters(
   : Read a tag's daily GPS positions
 - [`regularise_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/regularise_archive.md)
   : Put a depth record on a regular time grid, filling short gaps
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  : One HTML file of the results
 - [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
   : One table of the results, with a row per day
 - [`run_app()`](https://calvinsbeale.github.io/FishDiveR/reference/run_app.md)

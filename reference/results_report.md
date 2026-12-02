@@ -1,0 +1,113 @@
+# One HTML file of the results
+
+`results_report` writes the results of a clustering, or of days
+classified with
+[`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md),
+as one HTML file to share or keep with the analysis: the days of each
+tag in each cluster, the mean of each statistic in each cluster, the
+cluster stability, figures and the methods text, with a table of each
+day's cluster. The figures are inside the file, so it can be opened
+anywhere, e.g. sent by email, without the project folder.
+
+## Usage
+
+``` r
+results_report(
+  data_folder,
+  tag_vector,
+  kmeans_result = NULL,
+  kmeans_data = NULL,
+  seed = NULL,
+  stability = NULL,
+  palette = "default",
+  figures = c("tdr", "days", "stability", "wavelets"),
+  title = "FishDiveR results",
+  file = NULL,
+  output = FALSE
+)
+```
+
+## Arguments
+
+- data_folder:
+
+  The folder of the tags' outputs (the project folder).
+
+- tag_vector:
+
+  The tags analysed together.
+
+- kmeans_result:
+
+  Optional. The k-means result, or days classified with a saved model by
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md);
+  if NULL, the k-means result saved in the '5_k-means' folder is used.
+
+- kmeans_data:
+
+  Optional. The data clustered, from
+  [`combine_data()`](https://calvinsbeale.github.io/FishDiveR/reference/combine_data.md),
+  or saved by
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md);
+  if NULL, the data saved in the '5_k-means' folder is used.
+
+- seed:
+
+  Optional. The random seed set before k-means, to report it.
+
+- stability:
+
+  Optional. The result of
+  [`cluster_stability()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.md);
+  if NULL, one saved for the same number of clusters is used, if any.
+
+- palette:
+
+  The cluster colours, as in
+  [`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md).
+
+- figures:
+
+  The figures to include: any of "tdr" (each tag's depth record by
+  cluster), "days" (example days of each cluster), "stability" and
+  "wavelets" (each tag's wavelet power spectrum).
+
+- title:
+
+  The report's title.
+
+- file:
+
+  Optional. The file to write the report to.
+
+- output:
+
+  Logical. If TRUE and `file` is NULL, the report is saved as
+  'Results_report_k=k.html' in the '5_k-means' folder. Defaults to
+  FALSE.
+
+## Value
+
+The HTML of the report, as a character string, invisibly if it was
+written to a file.
+
+## Details
+
+The depth record of each tag, coloured by cluster, and the stability
+plot are drawn for the report. The example days of each cluster and the
+wavelet spectra are the figures already saved by
+[`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
+and
+[`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md),
+if any.
+
+## Examples
+
+``` r
+# \donttest{
+filepath <- system.file("extdata", package = "FishDiveR")
+report <- results_report(filepath, "data", figures = "stability")
+file <- file.path(tempdir(), "report.html")
+writeLines(report, file)
+# }
+```

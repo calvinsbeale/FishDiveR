@@ -23,7 +23,9 @@ results_table(
 - kmeans_result:
 
   The k-means result, from
-  [`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md).
+  [`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md),
+  or days classified with a saved model by
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md).
 
 - kmeans_data:
 

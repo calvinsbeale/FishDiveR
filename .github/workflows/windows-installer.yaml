@@ -2,8 +2,7 @@
 # installer/build.R on a GitHub-hosted Windows runner. SignPath Foundation
 # signs only installers built this way, from source they can trace.
 #
-# Runs when the windows-installer branch is pushed, or by hand from the
-# Actions tab (once this file is also on the default branch). The installer is
+# Runs when main is pushed, or by hand from the Actions tab. The installer is
 # kept with the run as the artifact "FishDiveR-installer".
 #
 # Signing starts once SignPath has accepted the project and the repository has
@@ -19,7 +18,7 @@
 
 on:
   push:
-    branches: [windows-installer]
+    branches: [main]
   workflow_dispatch:
 
 name: Windows installer

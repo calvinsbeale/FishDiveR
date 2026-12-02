@@ -212,7 +212,7 @@ mod_results_server <- function(id, state) {
         return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
       }
       shiny::p(class = "text-muted mt-4", paste0(
-        k(), " clusters of ", length(kmeans_result()$cluster), " days from ", paste(result_tags(), collapse = ", "), "."
+        k(), " clusters of ", length(kmeans_result()$cluster), " ", day_word(!is.null(kmeans_result()$window)), " from ", paste(result_tags(), collapse = ", "), "."
       ))
     })
 

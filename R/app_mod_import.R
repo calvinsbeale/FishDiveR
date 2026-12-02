@@ -6,6 +6,13 @@ preview_bins <- 2000
 # Date break choices offered for the depth record plot; others can be typed
 date_break_choices <- c("6 hour", "12 hour", "1 day", "2 day", "7 day", "14 day", "28 day", "1 month", "2 month", "3 month", "6 month")
 
+# What to analyse: whole days, or windows (see import_tag_data()'s window)
+window_choices <- c(
+  "Whole days" = "day",
+  "Day and night separately" = "diel",
+  stats::setNames(as.character(c(12, 8, 6, 4, 3, 2, 1)), paste0(c(12, 8, 6, 4, 3, 2, 1), "-hour windows"))
+)
+
 #' @noRd
 mod_import_ui <- function(id) {
   ns <- shiny::NS(id)
@@ -49,27 +56,18 @@ mod_import_ui <- function(id) {
         width = "180px",
         fill = FALSE,
         shiny::selectInput(
-          ns("day_start"),
+          ns("window"),
           shiny::tagList(
-            "Days run from ",
+            "Analyse ",
             help_tip(paste(
-              "Noon-to-noon days keep each night whole, which suits nocturnal and crepuscular animals.",
-              "Each day is labelled with the date it starts on. Every later step uses the same days."
-            ))
+              "Whole days, or shorter windows that are each analysed and clustered like a day, to find behaviour that",
+              "changes within a day. Day and night windows run from sunrise to sunset and from sunset to the next",
+              "sunrise, so their lengths change with the seasons; each night has the date it starts on. Diel",
+              "statistics (step 4) can't be used with windows, and tags can only be clustered together if all are",
+              "imported with the same windows."
+            ), wide = TRUE)
           ),
-          choices = c("Midnight to midnight" = "0", "Noon to noon" = "12")
-        ),
-        shiny::selectInput(
-          ns("day_clock"),
-          shiny::tagList(
-            "Time of day ",
-            help_tip(paste(
-              "Local solar time starts each day at solar midnight (or noon), when the sun is lowest (or highest),",
-              "at each day's longitude from the tag's GPS file. Days then stay in step with the sun as the animal",
-              "moves east or west, which one time zone does not."
-            ))
-          ),
-          choices = c("Tag's time zone" = "zone", "Local solar time (GPS file)" = "solar")
+          choices = window_choices
         ),
         shiny::selectInput(
           ns("depth_sign"),
@@ -82,6 +80,92 @@ mod_import_ui <- function(id) {
             ))
           ),
           choices = c("Detected" = "auto", "Positive numbers" = "positive", "Negative numbers" = "negative")
+        )
+      ),
+      # Diel windows start at sunrise and sunset, not at a time of day
+      shiny::conditionalPanel(
+        "input.window != 'diel'",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "180px",
+          fill = FALSE,
+          shiny::selectInput(
+            ns("day_start"),
+            shiny::tagList(
+              "Days run from ",
+              help_tip(paste(
+                "Noon-to-noon days keep each night whole, which suits nocturnal and crepuscular animals.",
+                "Each day is labelled with the date it starts on. Every later step uses the same days."
+              ))
+            ),
+            choices = c("Midnight to midnight" = "0", "Noon to noon" = "12")
+          ),
+          shiny::selectInput(
+            ns("day_clock"),
+            shiny::tagList(
+              "Time of day ",
+              help_tip(paste(
+                "Local solar time starts each day at solar midnight (or noon), when the sun is lowest (or highest),",
+                "at each day's longitude from the tag's GPS file. Days then stay in step with the sun as the animal",
+                "moves east or west, which one time zone does not."
+              ))
+            ),
+            choices = c("Tag's time zone" = "zone", "Local solar time (GPS file)" = "solar")
+          )
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.window == 'diel'",
+        ns = ns,
+        shiny::radioButtons(
+          ns("win_source"), "Day and night windows from",
+          choices = c("Each tag's GPS file" = "gps", "Fixed times for all tags" = "fixed"),
+          inline = TRUE
+        ),
+        shiny::conditionalPanel(
+          "input.win_source == 'gps'",
+          ns = ns,
+          bslib::layout_column_wrap(
+            width = "200px",
+            fill = FALSE,
+            shiny::selectInput(
+              ns("win_sunrise_type"),
+              shiny::tagList("Day starts at ", help_tip(sun_type_tip("sunrise"), wide = TRUE)),
+              choices = sun_type_choices("sunrise")
+            ),
+            shiny::selectInput(
+              ns("win_sunset_type"),
+              shiny::tagList("Night starts at ", help_tip(sun_type_tip("sunset"), wide = TRUE)),
+              choices = sun_type_choices("sunset")
+            )
+          ),
+          shiny::checkboxInput(
+            ns("win_fill_gps"), width = "100%",
+            shiny::tagList(
+              "Fill gaps of up to 7 days in GPS files ",
+              help_tip(paste(
+                "Days without a position are filled along a straight line between the positions either side.",
+                "Without this, a GPS file with missing days stops the tag's import with an error listing them."
+              ))
+            )
+          ),
+          shiny::checkboxInput(
+            ns("win_fixed_no_gps"), width = "100%",
+            shiny::tagList(
+              "Tags without a GPS file use fixed times ",
+              help_tip("Tags with a GPS file use it; tags without one use the fixed sunrise and sunset times below.")
+            )
+          )
+        ),
+        shiny::conditionalPanel(
+          "input.win_source == 'fixed' || input.win_fixed_no_gps",
+          ns = ns,
+          bslib::layout_column_wrap(
+            width = "160px",
+            fill = FALSE,
+            masked_input(ns("win_sunrise_time"), "Fixed sunrise (local)", pattern = "hh:mm:ss", value = "06:00:00"),
+            masked_input(ns("win_sunset_time"), "Fixed sunset (local)", pattern = "hh:mm:ss", value = "18:00:00")
+          )
         )
       ),
       shiny::uiOutput(ns("outdated_note")),
@@ -200,14 +284,32 @@ mod_import_server <- function(id, state) {
     gap_settings <- shiny::reactive({
       max_fill <- if (is.null(input$max_fill)) 5 else input$max_fill
       min_coverage <- if (is.null(input$min_coverage)) 70 else input$min_coverage
+      # Day and night windows start at sunrise and sunset, so the day start
+      # and time of day don't apply (and are hidden)
+      diel <- identical(input$window, "diel")
       list(
         max_fill = if (is.numeric(max_fill) && !is.na(max_fill) && max_fill >= 0 && max_fill <= 360) max_fill else NA,
         min_coverage = if (is.numeric(min_coverage) && !is.na(min_coverage) && min_coverage >= 0 && min_coverage <= 100) min_coverage else NA,
-        day_start = if (is.null(input$day_start)) 0 else as.numeric(input$day_start),
-        solar = identical(input$day_clock, "solar"),
-        depth_sign = if (is.null(input$depth_sign)) "auto" else input$depth_sign
+        day_start = if (is.null(input$day_start) || diel) 0 else as.numeric(input$day_start),
+        solar = !diel && identical(input$day_clock, "solar"),
+        depth_sign = if (is.null(input$depth_sign)) "auto" else input$depth_sign,
+        window = list(
+          window = if (is.null(input$window)) "day" else input$window,
+          source = if (is.null(input$win_source)) "gps" else input$win_source,
+          sunrise_type = input$win_sunrise_type,
+          sunset_type = input$win_sunset_type,
+          sunrise_time = input$win_sunrise_time,
+          sunset_time = input$win_sunset_time,
+          fixed_no_gps = isTRUE(input$win_fixed_no_gps),
+          fill_gps = isTRUE(input$win_fill_gps)
+        )
       )
     })
+
+    # Each tag's window setting (see app_window_setting())
+    tag_window <- function(gaps, tag) {
+      app_window_setting(gaps$window, state$tags$GPS[match(tag, state$tags$tag_ID)])
+    }
 
     status <- shiny::reactive({
       state$refresh
@@ -217,7 +319,10 @@ mod_import_server <- function(id, state) {
       gaps <- gap_settings()
       if (!is.na(gaps$max_fill) && !is.na(gaps$min_coverage)) {
         gap_changed <- vapply(status$tag_ID, function(tag) {
-          paste(changed_gap_settings(tag, state$project, gaps$max_fill, gaps$min_coverage, gaps$day_start, gaps$solar, gaps$depth_sign), collapse = ", ")
+          paste(changed_gap_settings(
+            tag, state$project, gaps$max_fill, gaps$min_coverage, gaps$day_start, gaps$solar, gaps$depth_sign,
+            window = tag_window(gaps, tag)
+          ), collapse = ", ")
         }, character(1))
         both <- nzchar(status$Settings_changed) & nzchar(gap_changed)
         status$Settings_changed <- paste0(status$Settings_changed, ifelse(both, ", ", ""), gap_changed)
@@ -303,6 +408,16 @@ mod_import_server <- function(id, state) {
         )
         return(FALSE)
       }
+      fixed_times <- vapply(tags$tag_ID, function(tag) {
+        window <- tag_window(gaps, tag)
+        is.list(window) && identical(window$source, "fixed")
+      }, logical(1))
+      is_time <- function(x) isTRUE(grepl("^\\d{2}:\\d{2}:\\d{2}$", x))
+      if (any(fixed_times) && !(is_time(gaps$window$sunrise_time) && is_time(gaps$window$sunset_time) &&
+        gaps$window$sunrise_time < gaps$window$sunset_time)) {
+        shiny::showNotification("Enter fixed sunrise and sunset times as hh:mm:ss, with sunrise first.", type = "error", duration = 10)
+        return(FALSE)
+      }
       # Tags that can't be imported are listed in the log, and not run
       log <- character()
       units <- list()
@@ -312,17 +427,22 @@ mod_import_server <- function(id, state) {
         if (gaps$solar && (is.na(tag$GPS) || !nzchar(tag$GPS) || !file.exists(tag$GPS))) {
           problems <- c(problems, "local solar time needs the tag's GPS file")
         }
+        window <- tag_window(gaps, tag$tag_ID)
+        if (is.list(window) && is.na(window$source)) {
+          problems <- c(problems, "day and night windows need the tag's GPS file, or fixed times for tags without one")
+        }
         if (length(problems) > 0) {
           log <- c(log, paste0("== ", tag$tag_ID, ": skipped (", paste(problems, collapse = "; "), ")"), "")
           next
         }
         units[[length(units) + 1]] <- job_unit(
           tag$tag_ID,
-          function(...) {
-            import_tag_data(...)
+          function(..., window_setting) {
+            import_tag_data(..., window = app_window(window_setting))
             invisible(NULL)
           },
           args = list(
+            window_setting = window,
             tag_ID = tag$tag_ID,
             tag_deploy_UTC = tag$tag_deploy_UTC,
             tag_release_UTC = tag$tag_release_UTC,

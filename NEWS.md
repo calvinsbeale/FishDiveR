@@ -18,10 +18,11 @@
 - `import_tag_data()` has a new `window` argument, to split each day into shorter windows that are each analysed like a day: a number of hours that divides the day evenly (1, 2, 3, 4, 6, 8 or 12), or the new `diel_windows()` for a day window from sunrise to sunset and a night window from sunset to sunrise. `diel_windows()` takes fixed times, or a GPS file for the sun's times at the animal's position, with sunrise, civil, nautical or astronomical twilight. Each record gets a `window` column (e.g. `"12:00"`, or `"day"` and `"night"`), and `date_only` is the date of the day the window belongs to (for diel windows, the local date it starts on). Near the poles, a date the sun doesn't rise or set is one day or one night window.
 - The wavelet and depth statistics, PCA, k-means, cluster stability, `results_table()`, `results_report()`, `methods_text()`, `r_script()`, `cluster_model()` and `classify_days()` match each tag's days by date and window. `plot_cluster_TDR()` colours each window by its cluster, and `plot_clusters()` plots the example windows of each cluster against the time since each window started.
 - Diel depth statistics (`diel = TRUE`) can't be used with windows, as they compare the day and the night within each day; with `diel_windows()` the day and the night are already analysed separately. Tags with windows and tags with whole days can't be combined, and a cluster model of windows only classifies windows.
-- Windows aren't yet in the app.
+- In the app, **Analyse** in step 2 chooses whole days, windows of 1 to 12 hours, or day and night separately, from each tag's GPS file or fixed times. Step 4 says when diel statistics can't be used, and when some tags have windows and others don't.
 
 ## Other changes
 - `plot_clusters()` no longer needs `output_folder` when `output = FALSE`: its figures go to a temporary folder.
+- The standalone Windows app's installer is built by GitHub Actions from the source on GitHub (`.github/workflows/windows-installer.yaml`), so it can be code signed.
 
 # FishDiveR 1.4.0
 

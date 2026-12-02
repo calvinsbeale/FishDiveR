@@ -112,7 +112,9 @@ Two settings above the table control the gaps:
 
 Three more settings: **Days run from** midnight to midnight or noon to noon (which keeps the nights of nocturnal animals whole); **Time of day** in the tag's time zone or in local solar time from the tag's GPS file; and whether **Depths below the surface are** positive or negative numbers (detected by default). Depths above the surface are set to 0 m, and the log reports how many there were.
 
-Changing any of these marks imported tags **Outdated** until they are re-imported. The **Days kept** column shows how many of each tag's days will be analysed.
+**Analyse** chooses whole days (the default) or shorter windows, each analysed and clustered like a day, to find behaviour that changes within a day: windows of 12, 8, 6, 4, 3, 2 or 1 hours, or **Day and night separately**, with a window from sunrise to sunset and another from sunset to the next sunrise. Day and night windows take their times from each tag's GPS file, at sunrise and sunset or civil, nautical or astronomical dawn and dusk, or from fixed times for all tags; **Tags without a GPS file use fixed times** uses fixed times for just those tags. Their lengths change with the seasons, and each night has the date it starts on. Diel statistics in step 4 can't be used with windows, and tags can only be clustered together if all are imported with the same windows. See `import_tag_data()` and `diel_windows()`.
+
+Changing any of these marks imported tags **Outdated** until they are re-imported. The **Days kept** column shows how many of each tag's days (or windows) will be analysed.
 
 If you change a tag's archive, deployment or release time, columns or time zone after importing it, the imported record no longer matches its settings. Step 1 warns when you save the tag and in the table's Check column, and step 2 marks the tag **Outdated** and lists what changed. Re-import it to use the new settings.
 

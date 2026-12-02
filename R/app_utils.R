@@ -521,13 +521,16 @@ gap_summary_lines <- function(summary) {
       " (", vapply(shown$length_s, format_seconds, character(1)), ")"))
     if (nrow(long) > 20) lines <- c(lines, paste0("    ... and ", nrow(long) - 20, " more"))
   }
+  windowed <- "window" %in% names(coverage)
   lines <- c(lines, paste0(
-    "Days kept: ", sum(coverage$kept), " of ", nrow(coverage), " (at least ", summary$min_coverage, "% real records)."
+    if (windowed) "Windows kept: " else "Days kept: ", sum(coverage$kept), " of ", nrow(coverage),
+    " (at least ", summary$min_coverage, "% real records)."
   ))
   dropped <- coverage[!coverage$kept, , drop = FALSE]
   if (nrow(dropped) > 0) {
     shown <- utils::head(dropped, 20)
-    lines <- c(lines, paste0("    ", shown$date, ": ", round(shown$coverage, 1), "% of records"))
+    label <- if (windowed) window_key(shown$date, shown$window) else format(shown$date)
+    lines <- c(lines, paste0("    ", label, ": ", round(shown$coverage, 1), "% of records"))
     if (nrow(dropped) > 20) lines <- c(lines, paste0("    ... and ", nrow(dropped) - 20, " more"))
   }
   lines
@@ -535,11 +538,13 @@ gap_summary_lines <- function(summary) {
 
 #' Gap settings that differ from those a tag was imported with
 #'
-#' @param max_fill_mins,min_coverage,day_start,solar,depth_sign The settings to
-#'   import with now (solar: TRUE for local solar time).
+#' @param max_fill_mins,min_coverage,day_start,solar,depth_sign,window The
+#'   settings to import with now (solar: TRUE for local solar time; window:
+#'   from app_window_setting()).
 #' @returns Descriptions of the changed settings, or character(0).
 #' @noRd
-changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_coverage, day_start = 0, solar = FALSE, depth_sign = "auto") {
+changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_coverage, day_start = 0, solar = FALSE, depth_sign = "auto",
+                                 window = "day") {
   settings_file <- file.path(project_folder, tag_ID, "import_settings.rds")
   if (!file.exists(file.path(project_folder, tag_ID, "archive_days.rds")) || !file.exists(settings_file)) {
     return(character())
@@ -558,7 +563,69 @@ changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_cove
   if (depth_sign != "auto" && !is.null(used$depth_check) && !identical(used$depth_check$sign, depth_sign)) {
     changed <- c(changed, "depth sign")
   }
+  if (!same_window(used$window, window)) changed <- c(changed, "windows")
   changed
+}
+
+#' A tag's window setting in step 2, as saved with its import settings (see
+#' window_setting()): "day", the hours, or a list of the diel window settings
+#'
+#' @param settings The window inputs of step 2: window ("day", "diel" or the
+#'   hours), source ("gps" or "fixed"), sunrise_type, sunset_type,
+#'   sunrise_time, sunset_time, fixed_no_gps and fill_gps.
+#' @param gps The tag's GPS file, or NA or "" if it has none.
+#' @returns The setting; for diel windows from a GPS file the tag doesn't
+#'   have, a list with source NA.
+#' @noRd
+app_window_setting <- function(settings, gps = NA) {
+  window <- settings$window
+  if (is.null(window) || identical(window, "day")) return("day")
+  if (!identical(window, "diel")) return(as.numeric(window))
+  has_gps <- isTRUE(!is.na(gps) && nzchar(gps) && file.exists(gps))
+  if (identical(settings$source, "fixed") || (!has_gps && isTRUE(settings$fixed_no_gps))) {
+    return(list(type = "diel", source = "fixed", sunrise_time = settings$sunrise_time, sunset_time = settings$sunset_time))
+  }
+  list(
+    type = "diel", source = if (has_gps) "GPS" else NA_character_, file = if (has_gps) gps,
+    sunrise_type = if (is.null(settings$sunrise_type)) "sunrise" else settings$sunrise_type,
+    sunset_type = if (is.null(settings$sunset_type)) "sunset" else settings$sunset_type,
+    fill_gps = isTRUE(settings$fill_gps)
+  )
+}
+
+#' The window argument of import_tag_data() for a setting from
+#' app_window_setting(). Reads the GPS file of diel windows.
+#' @noRd
+app_window <- function(setting) {
+  if (!is.list(setting)) return(setting)
+  if (identical(setting$source, "fixed")) {
+    return(diel_windows(sunrise_time = setting$sunrise_time, sunset_time = setting$sunset_time))
+  }
+  diel_windows(GPS = setting$file, sunrise_type = setting$sunrise_type, sunset_type = setting$sunset_type, fill_gps = setting$fill_gps)
+}
+
+#' Whether a tag was imported with a window setting (from
+#' app_window_setting()). Tags imported before windows have whole days.
+#' @noRd
+same_window <- function(used, window) {
+  if (is.null(used)) used <- "day"
+  if (!is.list(used) || !is.list(window)) return(identical(as.character(used), as.character(window)))
+  if (!identical(used$source, window$source)) return(FALSE)
+  fields <- if (identical(window$source, "fixed")) c("sunrise_time", "sunset_time") else c("sunrise_type", "sunset_type")
+  identical(unlist(used[fields]), unlist(window[fields]))
+}
+
+#' "days", or "windows" for days split into windows
+#' @noRd
+day_word <- function(windowed) if (isTRUE(windowed)) "windows" else "days"
+
+#' Whether a tag's days were split into windows when it was imported
+#' @noRd
+tag_windowed <- function(project_folder, tag_ID) {
+  file <- file.path(project_folder, tag_ID, "import_settings.rds")
+  if (!file.exists(file)) return(FALSE)
+  window <- readRDS(file)$window
+  !is.null(window) && !identical(window, "day")
 }
 
 #' One-line summary of a sampling_report(), e.g. "Irregular: 2 gaps, 1 duplicate"

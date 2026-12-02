@@ -227,6 +227,7 @@ mod_stats_server <- function(id, state) {
         kept = status$Wavelet_kept[status$Imported],
         has_gps = !is.na(tags$GPS) & nzchar(tags$GPS) & file.exists(ifelse(is.na(tags$GPS), "", tags$GPS)),
         gps = tags$GPS,
+        windowed = vapply(tags$tag_ID, tag_windowed, logical(1), project_folder = state$project, USE.NAMES = FALSE),
         wave_days = vapply(files, function(f) stats_days(f$wave), integer(1)),
         depth_days = vapply(files, function(f) stats_days(f$depth), integer(1)),
         stringsAsFactors = FALSE
@@ -243,6 +244,13 @@ mod_stats_server <- function(id, state) {
     # Problems with the diel settings for some tags, which stop them running
     diel_problems <- function(info) {
       msgs <- character()
+      windowed <- info$tag_ID[info$windowed]
+      if (isTRUE(input$diel) && length(windowed) > 0) {
+        msgs <- c(msgs, paste0(
+          "Diel statistics compare the day and night within each day, so they can't be used with the windows of ",
+          paste(windowed, collapse = ", "), " (step 2). Untick 'Include diel statistics'."
+        ))
+      }
       source <- diel_source(info)
       if (any(source == "Fixed times") && !(is_time(input$sunrise_time) && is_time(input$sunset_time))) {
         msgs <- c(msgs, "Enter fixed sunrise and sunset times as hh:mm:ss.")
@@ -261,11 +269,12 @@ mod_stats_server <- function(id, state) {
       shiny::validate(shiny::need(state$project, "Open a project folder in step 1."))
       info <- tag_info()
       shiny::validate(shiny::need(!is.null(info), "Import tags in step 2 first."))
+      unit <- ifelse(info$windowed, "windows", "days")
       display <- data.frame(
         `Tag ID` = info$tag_ID,
         Wavelet = ifelse(info$wavelet, "Yes", ""),
-        `Wavelet stats` = ifelse(is.na(info$wave_days), "", paste(info$wave_days, "days")),
-        `Depth stats` = ifelse(is.na(info$depth_days), "", paste(info$depth_days, "days")),
+        `Wavelet stats` = ifelse(is.na(info$wave_days), "", paste(info$wave_days, unit)),
+        `Depth stats` = ifelse(is.na(info$depth_days), "", paste(info$depth_days, unit)),
         `Day/night from` = diel_source(info),
         check.names = FALSE
       )
@@ -277,6 +286,13 @@ mod_stats_server <- function(id, state) {
       info <- tag_info()
       if (is.null(info)) return(NULL)
       msgs <- diel_problems(info)
+      if (any(info$windowed) && !all(info$windowed)) {
+        msgs <- c(msgs, paste0(
+          "The days of ", paste(info$tag_ID[info$windowed], collapse = ", "), " are split into windows and those of ",
+          paste(info$tag_ID[!info$windowed], collapse = ", "), " aren't. Tags can only be clustered together if all are",
+          " imported with the same windows (step 2)."
+        ))
+      }
       no_wavelet <- info$tag_ID[!info$wavelet]
       if (length(no_wavelet) > 0) {
         msgs <- c(msgs, paste0(

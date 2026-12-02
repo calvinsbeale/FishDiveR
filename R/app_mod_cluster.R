@@ -233,7 +233,7 @@ mod_cluster_server <- function(id, state) {
       n_pcs <- length(grep("^PC[0-9]+$", names(data)))
       n_vars <- sum(vapply(data, is.numeric, logical(1)))
       shiny::p(class = "text-muted small", paste0(
-        nrow(data), " days from ", length(unique(data$tag_ID)), " tag(s): ", n_pcs, " principal components and ",
+        nrow(data), " ", day_word("window" %in% names(data)), " from ", length(unique(data$tag_ID)), " tag(s): ", n_pcs, " principal components and ",
         n_vars - n_pcs, " depth statistics."
       ))
     })
@@ -617,7 +617,7 @@ mod_cluster_server <- function(id, state) {
       shiny::p(
         class = "small mt-3",
         paste0(
-          "Last classification: ", nrow(d), " days of ", and_list(unique(d$tag_ID)), " into the ", cl$settings$k,
+          "Last classification: ", nrow(d), " ", day_word(!is.null(d$window)), " of ", and_list(unique(d$tag_ID)), " into the ", cl$settings$k,
           " clusters of a model of ", and_list(m$tags), ". ", sum(d$unusual), " ", if (sum(d$unusual) == 1) "day is" else "days are",
           " unusual: farther from their cluster's centre than any day of the model, so possibly a behaviour it hasn't seen. ",
           "See the results, plots and methods text in step 7, under 'Classified with a saved model'."
@@ -650,7 +650,7 @@ save_app_cluster_model <- function(pc_file, data, kmeans_result, project) {
 #' @noRd
 model_summary_text <- function(m) {
   paste0(
-    m$k, " clusters of ", m$days, " days from ", if (length(m$tags) == 1) "tag " else "tags ", and_list(m$tags), "; ",
+    m$k, " clusters of ", m$days, " ", day_word(isTRUE(m$windowed)), " from ", if (length(m$tags) == 1) "tag " else "tags ", and_list(m$tags), "; ",
     length(m$pca$variables), " wavelet statistics in ", ncol(m$pca$loadings), " principal components (",
     round(m$pca$variance, 1), "% of the variance) and ", length(m$kmeans$depth_variables), " depth statistics",
     if (!is.null(m$wavelet$LP)) paste0("; wavelet periods ", m$wavelet$LP, " min to ", m$wavelet$UP, " h with ", m$wavelet$SO, " suboctaves"),

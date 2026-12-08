@@ -92,7 +92,7 @@ cat(r_script(filepath, "data"))
 #> # This script repeats an analysis of animal diving behaviour with the FishDiveR
 #> # R package (Beale et al. 2026, Movement Ecology 14: 8,
 #> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step
-#> # used. It was written by FishDiveR's r_script() on 2026-12-02 with FishDiveR
+#> # used. It was written by FishDiveR's r_script() on 2026-12-08 with FishDiveR
 #> # 1.4.0.9000, from the settings saved with the results.
 #> #
 #> # What it does:

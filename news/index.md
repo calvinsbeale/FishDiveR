@@ -119,7 +119,11 @@
   to a temporary folder.
 - The standalone Windows app’s installer is built by GitHub Actions from
   the source on GitHub (`.github/workflows/windows-installer.yaml`), so
-  it can be code signed.
+  it can be code signed. Pushing a version tag puts the installer on
+  that version’s GitHub release.
+- The README and
+  [`vignette("app")`](https://calvinsbeale.github.io/FishDiveR/articles/app.md)
+  describe the standalone Windows app and how to install it.
 
 ## FishDiveR 1.4.0
 

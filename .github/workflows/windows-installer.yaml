@@ -3,7 +3,18 @@
 # signs only installers built this way, from source they can trace.
 #
 # Runs when main is pushed, or by hand from the Actions tab. The installer is
-# kept with the run as the artifact "FishDiveR-installer".
+# kept with the run as the artifact "FishDiveR-installer", which only people
+# signed in to GitHub can download.
+#
+# Pushing a version tag, e.g. v1.5.0, also puts the installer on that tag's
+# GitHub release, where anyone can download it:
+#   git tag v1.5.0
+#   git push origin v1.5.0
+# The tag must be "v" and the version in DESCRIPTION, so the version must be
+# set (and NEWS.md's heading renamed, e.g. "# FishDiveR 1.5.0") before tagging.
+# A tag with a suffix, e.g. v1.5.0-rc1, makes a pre-release. If the release
+# already exists, the installer is added to it and its notes are kept;
+# otherwise it is made with install notes and that version's NEWS.md section.
 #
 # Signing starts once SignPath has accepted the project and the repository has
 # (Settings > Secrets and variables > Actions):
@@ -19,6 +30,7 @@
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 name: Windows installer
@@ -36,6 +48,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+
+      # Stop before the long build if a version tag doesn't match DESCRIPTION
+      - name: Check the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(sed -n 's/^Version: *//p' DESCRIPTION | tr -d '\r')
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in
+            "v$version" | "v$version"-*) echo "Tag $tag matches version $version" ;;
+            *) echo "::error::Tag $tag doesn't match the version in DESCRIPTION ($version). Tag v$version instead."; exit 1 ;;
+          esac
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -93,3 +117,70 @@ jobs:
           name: FishDiveR-installer-signed
           path: ${{ runner.temp }}/signed
           if-no-files-found: error
+
+  # Only this job can write to the repository, and it runs only GitHub's own
+  # actions and the gh command line tool
+  release:
+    needs: installer
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+      contents: write
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SIGNED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the installer
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.SIGNED == 'true' && 'FishDiveR-installer-signed' || 'FishDiveR-installer' }}
+          path: installer-out
+
+      - name: Put the installer on the release
+        run: |
+          version=$(sed -n 's/^Version: *//p' DESCRIPTION | tr -d '\r')
+          tag="$GITHUB_REF_NAME"
+          files=$(ls installer-out/FishDiveR-*-setup.exe)
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" $files --clobber
+            exit 0
+          fi
+
+          {
+            echo "## Windows app"
+            echo
+            echo "Download \`FishDiveR-$version-setup.exe\` below, for 64-bit Windows 10 and 11. It includes R and every package FishDiveR uses, so you don't need to install R, and the FishDiveR app opens in your web browser. It installs for your user only, with no administrator rights needed, and installing over an earlier version upgrades it."
+            echo
+            if [ "$SIGNED" != "true" ]; then
+              echo "The installer isn't code signed yet, so Windows may show **\"Windows protected your PC\"**: click **More info**, then **Run anyway**."
+              echo
+            fi
+            echo "See [Using the FishDiveR app](https://calvinsbeale.github.io/FishDiveR/articles/app.html) for a guide to each step. Uninstall from **Settings > Apps > Installed apps > FishDiveR**."
+            echo
+            echo "## R package"
+            echo
+            echo '```r'
+            echo "remotes::install_github(\"calvinsbeale/FishDiveR@$tag\")"
+            echo '```'
+            echo
+            echo "## What's new"
+            # This version's section of NEWS.md, without its heading
+            awk -v v="# FishDiveR $version" '
+              index($0, v) == 1 && (length($0) == length(v) || substr($0, length(v) + 1, 1) == " ") { found = 1; next }
+              found && /^# / { exit }
+              found { print }
+            ' NEWS.md | tr -d '\r' | sed 's/^## /### /'
+            echo
+            echo "See the [changelog](https://calvinsbeale.github.io/FishDiveR/news/index.html) for earlier versions."
+          } > notes.md
+
+          prerelease=""
+          if [ "$tag" != "v$version" ]; then prerelease="--prerelease"; fi
+          gh release create "$tag" $files --verify-tag --title "FishDiveR $version" --notes-file notes.md $prerelease

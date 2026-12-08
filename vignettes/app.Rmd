@@ -37,6 +37,12 @@ FishDiveR::run_app(project_folder = "C:/Tag data/My project")
 
 To stop the app, close the browser tab and press Esc in the R console (or click the red stop sign in RStudio).
 
+### Without R: the Windows app
+
+A test version of the app is available as a standalone app for 64-bit Windows 10 and 11. It includes R and every package it needs, so you don't need to install R. Download it from <https://calvinbeale.co.uk/fishdiver/app/>. It installs for your user only, with no administrator rights needed, and adds FishDiveR to the Start menu. The app opens in your web browser, as above, and closing its browser tab stops it a few seconds later.
+
+The installer isn't code signed yet, so Windows may show "Windows protected your PC" when you run it. Click **More info**, then **Run anyway**.
+
 ## Projects and the folder layout
 
 Everything in the app happens in a **project folder**. The app saves each step's results there, in the same layout the FishDiveR functions use when `output_folder` is the project folder. You can move between the app and R code at any point.

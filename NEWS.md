@@ -22,7 +22,8 @@
 
 ## Other changes
 - `plot_clusters()` no longer needs `output_folder` when `output = FALSE`: its figures go to a temporary folder.
-- The standalone Windows app's installer is built by GitHub Actions from the source on GitHub (`.github/workflows/windows-installer.yaml`), so it can be code signed.
+- The standalone Windows app's installer is built by GitHub Actions from the source on GitHub (`.github/workflows/windows-installer.yaml`), so it can be code signed. Pushing a version tag puts the installer on that version's GitHub release.
+- The README and `vignette("app")` describe the standalone Windows app and how to install it.
 
 # FishDiveR 1.4.0
 

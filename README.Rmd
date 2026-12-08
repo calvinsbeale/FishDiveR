@@ -101,6 +101,16 @@ install.packages(c("shiny", "bslib", "DT"))
 FishDiveR::run_app()
 ```
 
+### Windows app (test version)
+
+The app is also available as a standalone app for 64-bit Windows 10 and 11. It
+includes R and every package it needs, so you don't need to install R. Download
+it from <https://calvinbeale.co.uk/fishdiver/app/>. It installs for your user
+only, with no administrator rights needed.
+
+The installer isn't code signed yet, so Windows may show "Windows protected your
+PC" when you run it. Click **More info**, then **Run anyway**.
+
 ## Learn more
 
 The package has three vignettes:

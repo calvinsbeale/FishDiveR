@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -125,7 +125,7 @@ folder.</p>
 <code class="sourceCode R"><span><span class="co"># Use rgl's off-screen device, as k_clustering() can draw a 3D plot</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>rgl.useNULL <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://calvinsbeale.github.io/FishDiveR/">FishDiveR</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; FishDiveR version 1.4.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
+<span><span class="co">#&gt; FishDiveR version 1.5.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
 <span><span class="co">#&gt;  Type 'citation("FishDiveR")' for citing this R package in publications.</span></span>
 <span></span>
 <span><span class="co"># Example data shipped with the package</span></span>
@@ -544,7 +544,7 @@ be shared, e.g. with a paper, for others to classify their tags.</p>
 <span><span class="va">model</span></span>
 <span><span class="co">#&gt; FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)</span></span>
 <span><span class="co">#&gt; 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics</span></span>
-<span><span class="co">#&gt; Made with FishDiveR 1.4.0.9000 on 2026-12-08</span></span>
+<span><span class="co">#&gt; Made with FishDiveR 1.5.0 on 2026-12-11</span></span>
 <span><span class="co">#&gt;  cluster days max_distance</span></span>
 <span><span class="co">#&gt;        1    2     1.135856</span></span>
 <span><span class="co">#&gt;        2    1     0.000000</span></span>
@@ -563,8 +563,8 @@ be shared, e.g. with a paper, for others to classify their tags.</p>
 <span><span class="co">#&gt; 5    data 2000-01-05       4   FALSE</span></span>
 <span><span class="co">#&gt; 6    data 2000-01-06       4   FALSE</span></span>
 <span><span class="co">#&gt; 7    data 2000-01-07       4    TRUE</span></span>
-<span><span class="co">#&gt; 8    data 2000-01-08       1    TRUE</span></span>
-<span><span class="co">#&gt; 9    data 2000-01-09       1    TRUE</span></span>
+<span><span class="co">#&gt; 8    data 2000-01-08       1   FALSE</span></span>
+<span><span class="co">#&gt; 9    data 2000-01-09       1   FALSE</span></span>
 <span><span class="co">#&gt; 10   data 2000-01-10       2   FALSE</span></span></code></pre></div>
 <p>The new tags need their wavelet and depth statistics (steps 1 to 3),
 made with the same wavelet periods as the model’s tags, and ideally the

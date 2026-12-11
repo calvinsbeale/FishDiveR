@@ -104,15 +104,15 @@ model <- cluster_model(
 # day is put in the cluster k-means found for it
 classified <- classify_days(model, tag_vector = "data", data_folder = filepath)
 classified$days
-#>    tag_ID  date_only cluster  distance percentile unusual
-#> 1    data 2000-01-01       4 1.3140265         40   FALSE
-#> 2    data 2000-01-02       3 0.7351071          0   FALSE
-#> 3    data 2000-01-03       3 0.7351071         50   FALSE
-#> 4    data 2000-01-04       4 0.3401857          0   FALSE
-#> 5    data 2000-01-05       4 1.1591143         20   FALSE
-#> 6    data 2000-01-06       4 1.3152112         60   FALSE
-#> 7    data 2000-01-07       4 1.5828604         80   FALSE
-#> 8    data 2000-01-08       1 1.1024675          0   FALSE
-#> 9    data 2000-01-09       1 1.1024675         50   FALSE
-#> 10   data 2000-01-10       2 0.0000000          0   FALSE
+#>    tag_ID  date_only cluster     distance percentile unusual
+#> 1    data 2000-01-01       4 1.314026e+00         40   FALSE
+#> 2    data 2000-01-02       3 7.351071e-01          0   FALSE
+#> 3    data 2000-01-03       3 7.351071e-01         50   FALSE
+#> 4    data 2000-01-04       4 3.401857e-01          0   FALSE
+#> 5    data 2000-01-05       4 1.159114e+00         20   FALSE
+#> 6    data 2000-01-06       4 1.315211e+00         60   FALSE
+#> 7    data 2000-01-07       4 1.582860e+00         80   FALSE
+#> 8    data 2000-01-08       1 1.102468e+00          0   FALSE
+#> 9    data 2000-01-09       1 1.102468e+00         50   FALSE
+#> 10   data 2000-01-10       2 1.192093e-07        100    TRUE
 ```

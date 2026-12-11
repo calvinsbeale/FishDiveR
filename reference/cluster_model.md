@@ -113,7 +113,7 @@ model <- cluster_model(
 model
 #> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
 #> 297 wavelet statistics in 3 principal components (91.7% of the variance), and 17 depth statistics
-#> Made with FishDiveR 1.4.0.9000 on 2026-12-08
+#> Made with FishDiveR 1.5.0 on 2026-12-11
 #>  cluster days max_distance
 #>        1    2    1.1024675
 #>        2    1    0.0000000

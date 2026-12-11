@@ -17,7 +17,7 @@ tag."><meta property="og:image" content="https://calvinsbeale.github.io/FishDive
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -137,8 +137,8 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # This script repeats an analysis of animal diving behaviour with the FishDiveR</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # R package (Beale et al. 2026, Movement Ecology 14: 8,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-08 with FishDiveR</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.4.0.9000, from the settings saved with the results.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-11 with FishDiveR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.5.0, from the settings saved with the results.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # What it does:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Imports each tag's depth record: whole days between deployment and</span>
@@ -157,7 +157,7 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    and figures.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # To run it:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.4.0.9000.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.5.0 (see the version check below).</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 2. Set raw_data to the folder of the tags' original files and project to a</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    folder for the results (both under 'Folders' below).</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely</span>
@@ -173,8 +173,10 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # Results can differ between FishDiveR versions (see its NEWS), so check this</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # is the version the script was written with.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.4.0.9000") {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.4.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # To install it:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # remotes::install_github("calvinsbeale/FishDiveR@v1.5.0")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.5.0") {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.5.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Folders ----</span>

@@ -1,6 +1,6 @@
 # Changelog
 
-## FishDiveR (development version)
+## FishDiveR 1.5.0
 
 ### Classifying new tags with a saved model
 

@@ -15,7 +15,7 @@ put in the cluster with the nearest centre, as k-means does."><meta property="og
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -140,17 +140,17 @@ that cluster that are nearer the centre than it.</p>
 <span class="r-in"><span><span class="co"># day is put in the cluster k-means found for it</span></span></span>
 <span class="r-in"><span><span class="va">classified</span> <span class="op">&lt;-</span> <span class="fu">classify_days</span><span class="op">(</span><span class="va">model</span>, tag_vector <span class="op">=</span> <span class="st">"data"</span>, data_folder <span class="op">=</span> <span class="va">filepath</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">classified</span><span class="op">$</span><span class="va">days</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    tag_ID  date_only cluster  distance percentile unusual</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    data 2000-01-01       4 1.3140265         40   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    data 2000-01-02       3 0.7351071          0   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    data 2000-01-03       3 0.7351071         50   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    data 2000-01-04       4 0.3401857          0   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5    data 2000-01-05       4 1.1591143         20   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6    data 2000-01-06       4 1.3152112         60   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7    data 2000-01-07       4 1.5828604         80   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8    data 2000-01-08       1 1.1024675          0   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9    data 2000-01-09       1 1.1024675         50   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10   data 2000-01-10       2 0.0000000          0   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    tag_ID  date_only cluster     distance percentile unusual</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    data 2000-01-01       4 1.314026e+00         40   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    data 2000-01-02       3 7.351071e-01          0   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    data 2000-01-03       3 7.351071e-01         50   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    data 2000-01-04       4 3.401857e-01          0   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    data 2000-01-05       4 1.159114e+00         20   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6    data 2000-01-06       4 1.315211e+00         60   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7    data 2000-01-07       4 1.582860e+00         80   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8    data 2000-01-08       1 1.102468e+00          0   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9    data 2000-01-09       1 1.102468e+00         50   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10   data 2000-01-10       2 1.192093e-07        100    TRUE</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

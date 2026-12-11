@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,27 +39,27 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="fishdiver-development-version">FishDiveR (development version)<a class="anchor" aria-label="anchor" href="#fishdiver-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.5.0" id="fishdiver-150">FishDiveR 1.5.0<a class="anchor" aria-label="anchor" href="#fishdiver-150"></a></h2>
 <div class="section level3">
-<h3 id="classifying-new-tags-with-a-saved-model-development-version">Classifying new tags with a saved model<a class="anchor" aria-label="anchor" href="#classifying-new-tags-with-a-saved-model-development-version"></a></h3>
+<h3 id="classifying-new-tags-with-a-saved-model-1-5-0">Classifying new tags with a saved model<a class="anchor" aria-label="anchor" href="#classifying-new-tags-with-a-saved-model-1-5-0"></a></h3>
 <ul><li>New <code><a href="../reference/cluster_model.html">cluster_model()</a></code> keeps a clustering as a model: the principal components of the wavelet statistics, the standardisation of the k-means input, the cluster centres, and the settings each tag was analysed with. It holds no records or statistics, only each day’s cluster and distance from its centre, so it is small (19 KB for 173 days of 3 tags) and can be shared, e.g. with a paper.</li>
 <li>New <code><a href="../reference/classify_days.html">classify_days()</a></code> puts each day of other tags into a model’s clusters: it projects the day’s wavelet statistics onto the model’s principal components and, with its depth statistics standardised as in the model, finds the nearest cluster centre, as k-means does. New tags get the same behaviour classes and cluster numbers. A day farther from its cluster’s centre than any day of the model is flagged as <code>unusual</code>. It stops if a tag’s wavelet periods differ from the model’s, and warns of other settings that differ (sampling interval, day definition, gap filling, surface threshold, day and night).</li>
 <li>The result of <code><a href="../reference/classify_days.html">classify_days()</a></code> works like a k-means result in <code><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR()</a></code>, <code><a href="../reference/plot_clusters.html">plot_clusters()</a></code> (which saves its figures in the <code>Classified</code> folder), <code><a href="../reference/results_table.html">results_table()</a></code>, <code><a href="../reference/methods_text.html">methods_text()</a></code> (which describes the classification), <code><a href="../reference/r_script.html">r_script()</a></code> (which classifies with the model file instead of running the PCA and k-means) and <code><a href="../reference/compare_clusters.html">compare_clusters()</a></code>.</li>
 <li>In the app, each k-means run in step 6 saves its model, and the new <strong>Classify new tags</strong> tab classifies the project’s tags with a saved model. The classified days appear in step 7, with their results table, plots, methods text and R script.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="keeping-only-the-daily-statistics-development-version">Keeping only the daily statistics<a class="anchor" aria-label="anchor" href="#keeping-only-the-daily-statistics-development-version"></a></h3>
+<h3 id="keeping-only-the-daily-statistics-1-5-0">Keeping only the daily statistics<a class="anchor" aria-label="anchor" href="#keeping-only-the-daily-statistics-1-5-0"></a></h3>
 <ul><li>
 <code><a href="../reference/create_wavelet.html">create_wavelet()</a></code> has a new <code>save_wavelet</code> option. With <code>save_wavelet = FALSE</code> the wavelet isn’t saved, only its figures, to save disk space: make its statistics with <code><a href="../reference/create_wavelet_stats.html">create_wavelet_stats()</a></code> straight away from the wavelet it returns. Redrawing its figures, or making its statistics again with other settings, needs it made again.</li>
 <li>In the app, untick <strong>Keep each tag’s wavelet</strong> in step 3 to make each tag’s daily wavelet statistics with its wavelet and keep only them. Step 4 keeps them, and says when its settings need the wavelet made again.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="one-file-html-report-development-version">One-file HTML report<a class="anchor" aria-label="anchor" href="#one-file-html-report-development-version"></a></h3>
+<h3 id="one-file-html-report-1-5-0">One-file HTML report<a class="anchor" aria-label="anchor" href="#one-file-html-report-1-5-0"></a></h3>
 <ul><li>New <code><a href="../reference/results_report.html">results_report()</a></code> writes the results as one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, the cluster stability, each tag’s depth record by cluster, the example days and wavelet spectra already saved, the methods text and each day’s cluster. The figures are inside the file, so it opens in any web browser without the project folder. It works for days classified with a saved model too.</li>
 <li>In the app, step 7 has a <strong>Download report (HTML)</strong> button, and the R script from <code><a href="../reference/r_script.html">r_script()</a></code> makes the report at its end.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="windows-shorter-than-a-day-development-version">Windows shorter than a day<a class="anchor" aria-label="anchor" href="#windows-shorter-than-a-day-development-version"></a></h3>
+<h3 id="windows-shorter-than-a-day-1-5-0">Windows shorter than a day<a class="anchor" aria-label="anchor" href="#windows-shorter-than-a-day-1-5-0"></a></h3>
 <ul><li>
 <code><a href="../reference/import_tag_data.html">import_tag_data()</a></code> has a new <code>window</code> argument, to split each day into shorter windows that are each analysed like a day: a number of hours that divides the day evenly (1, 2, 3, 4, 6, 8 or 12), or the new <code><a href="../reference/diel_windows.html">diel_windows()</a></code> for a day window from sunrise to sunset and a night window from sunset to sunrise. <code><a href="../reference/diel_windows.html">diel_windows()</a></code> takes fixed times, or a GPS file for the sun’s times at the animal’s position, with sunrise, civil, nautical or astronomical twilight. Each record gets a <code>window</code> column (e.g. <code>"12:00"</code>, or <code>"day"</code> and <code>"night"</code>), and <code>date_only</code> is the date of the day the window belongs to (for diel windows, the local date it starts on). Near the poles, a date the sun doesn’t rise or set is one day or one night window.</li>
 <li>The wavelet and depth statistics, PCA, k-means, cluster stability, <code><a href="../reference/results_table.html">results_table()</a></code>, <code><a href="../reference/results_report.html">results_report()</a></code>, <code><a href="../reference/methods_text.html">methods_text()</a></code>, <code><a href="../reference/r_script.html">r_script()</a></code>, <code><a href="../reference/cluster_model.html">cluster_model()</a></code> and <code><a href="../reference/classify_days.html">classify_days()</a></code> match each tag’s days by date and window. <code><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR()</a></code> colours each window by its cluster, and <code><a href="../reference/plot_clusters.html">plot_clusters()</a></code> plots the example windows of each cluster against the time since each window started.</li>
@@ -67,7 +67,7 @@
 <li>In the app, <strong>Analyse</strong> in step 2 chooses whole days, windows of 1 to 12 hours, or day and night separately, from each tag’s GPS file or fixed times. Step 4 says when diel statistics can’t be used, and when some tags have windows and others don’t.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="other-changes-development-version">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-development-version"></a></h3>
+<h3 id="other-changes-1-5-0">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-1-5-0"></a></h3>
 <ul><li>
 <code><a href="../reference/plot_clusters.html">plot_clusters()</a></code> no longer needs <code>output_folder</code> when <code>output = FALSE</code>: its figures go to a temporary folder.</li>
 <li>The standalone Windows app’s installer is built by GitHub Actions from the source on GitHub (<code>.github/workflows/windows-installer.yaml</code>), so it can be code signed. Pushing a version tag puts the installer on that version’s GitHub release.</li>

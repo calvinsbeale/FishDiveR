@@ -1,4 +1,4 @@
-# FishDiveR (development version)
+# FishDiveR 1.5.0
 
 ## Classifying new tags with a saved model
 - New `cluster_model()` keeps a clustering as a model: the principal components of the wavelet statistics, the standardisation of the k-means input, the cluster centres, and the settings each tag was analysed with. It holds no records or statistics, only each day's cluster and distance from its centre, so it is small (19 KB for 173 days of 3 tags) and can be shared, e.g. with a paper.

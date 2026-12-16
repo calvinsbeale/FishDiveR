@@ -159,6 +159,42 @@ mod_stats_ui <- function(id) {
           ))
         )
       ),
+      shiny::checkboxInput(
+        ns("find_dives"),
+        shiny::tagList(
+          "Find dives ",
+          help_tip(paste(
+            "Finds each dive, a period deeper than the depth set, and measures its duration, maximum depth, bottom phase,",
+            "descent and ascent rates and the surface interval after it, with a summary of each day's dives. Dives are",
+            "not clustered: they describe the clusters in the results table and report (step 7). Dives from the surface",
+            "suit animals that return to it; for animals that stay deep, a deeper threshold finds excursions below it.",
+            "See ?find_dives."
+          ), wide = TRUE)
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.find_dives",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "200px",
+          fill = FALSE,
+          shiny::numericInput(
+            ns("dive_threshold"),
+            shiny::tagList("Dives deeper than (m) ", help_tip("A dive starts at the first record deeper than this and ends at the last. Correct any surface offset in step 2 first.")),
+            value = 5, min = 0, step = 0.5
+          ),
+          shiny::numericInput(
+            ns("dive_bottom"),
+            shiny::tagList("Bottom phase (% of max.) ", help_tip("A dive's bottom phase runs from the first to the last record deeper than this percentage of its maximum depth; the descent is before it and the ascent after it.")),
+            value = 80, min = 1, max = 99, step = 5
+          ),
+          shiny::numericInput(
+            ns("dive_min_s"),
+            shiny::tagList("Shortest dive (s) ", help_tip("Shorter dives are left out. Leave it empty to keep dives of at least 2 records.")),
+            value = NA, min = 0, step = 10
+          )
+        )
+      ),
       DT::DTOutput(ns("tag_table"), fill = FALSE),
       shiny::uiOutput(ns("warnings")),
       shiny::div(
@@ -174,7 +210,11 @@ mod_stats_ui <- function(id) {
         width = "200px",
         fill = FALSE,
         shiny::selectInput(ns("view_tag"), "Tag", choices = NULL),
-        shiny::radioButtons(ns("view_stats"), "Show", choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave"), inline = TRUE)
+        shiny::radioButtons(
+          ns("view_stats"), "Show",
+          choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave", "Dives by day" = "dive_daily", "Each dive" = "dives"),
+          inline = TRUE
+        )
       ),
       shiny::uiOutput(ns("view_note")),
       DT::DTOutput(ns("stats_table"), fill = FALSE)
@@ -187,7 +227,9 @@ mod_stats_ui <- function(id) {
 stats_files <- function(project_folder, tag_ID) {
   list(
     wave = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_waveStats.csv")),
-    depth = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_depthStats.csv"))
+    depth = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_depthStats.csv")),
+    dive_daily = file.path(project_folder, tag_ID, "3_Stats", "dive_stats.csv"),
+    dives = file.path(project_folder, tag_ID, "3_Stats", "dives.csv")
   )
 }
 
@@ -204,6 +246,18 @@ mod_stats_server <- function(id, state) {
     stats_log <- shiny::reactiveVal(character())
 
     is_time <- function(x) isTRUE(grepl("^\\d{2}:\\d{2}:\\d{2}$", x))
+
+    # The find_dives() settings: NULL when off, NA if not valid
+    dive_settings <- function() {
+      if (!isTRUE(input$find_dives)) return(NULL)
+      number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+      threshold <- input$dive_threshold
+      bottom <- input$dive_bottom
+      shortest <- input$dive_min_s
+      if (!number(threshold) || threshold < 0 || !number(bottom) || bottom < 1 || bottom > 99) return(NA)
+      if (!is.null(shortest) && !is.na(shortest) && (!is.numeric(shortest) || shortest < 0)) return(NA)
+      list(threshold = threshold, bottom = bottom / 100, min_duration_s = if (number(shortest)) shortest)
+    }
 
     # The surface threshold, the create_depth_stats() default until set
     surface_threshold <- function() {
@@ -230,6 +284,7 @@ mod_stats_server <- function(id, state) {
         windowed = vapply(tags$tag_ID, tag_windowed, logical(1), project_folder = state$project, USE.NAMES = FALSE),
         wave_days = vapply(files, function(f) stats_days(f$wave), integer(1)),
         depth_days = vapply(files, function(f) stats_days(f$depth), integer(1)),
+        dives = vapply(files, function(f) stats_days(f$dives), integer(1)),
         stringsAsFactors = FALSE
       )
     })
@@ -276,6 +331,7 @@ mod_stats_server <- function(id, state) {
         `Wavelet stats` = ifelse(is.na(info$wave_days), "", paste(info$wave_days, unit)),
         `Depth stats` = ifelse(is.na(info$depth_days), "", paste(info$depth_days, unit)),
         `Day/night from` = diel_source(info),
+        Dives = ifelse(is.na(info$dives), "", format(info$dives, big.mark = ",")),
         check.names = FALSE
       )
       selection <- list(mode = "multiple", selected = shiny::isolate(input$tag_table_rows_selected))
@@ -325,6 +381,10 @@ mod_stats_server <- function(id, state) {
       if (job_running(state)) return(FALSE)
       info <- tag_info()
       problems <- diel_problems(info[info$tag_ID %in% tag_IDs, , drop = FALSE])
+      dive_args <- dive_settings()
+      if (identical(dive_args, NA)) {
+        problems <- c(problems, "Enter a dive depth of 0 m or more, a bottom phase from 1 to 99% and a shortest dive of 0 s or more (or empty).")
+      }
       if (length(problems) > 0) {
         shiny::showNotification(paste(problems, collapse = " "), type = "error", duration = 10)
         return(FALSE)
@@ -336,7 +396,7 @@ mod_stats_server <- function(id, state) {
         use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
         job_unit(
           tag,
-          function(tag, project, wavelet, kept, mask_ends, depth_args) {
+          function(tag, project, wavelet, kept, mask_ends, depth_args, dive_args) {
             wave_res <- if (wavelet && !kept) {
               # Made with the wavelet in step 3, which wasn't kept
               stats_settings <- file.path(project, tag, "3_Stats", "wavelet_stats_settings.rds")
@@ -371,7 +431,21 @@ mod_stats_server <- function(id, state) {
               do.call(create_depth_stats, c(list(archive = archive, tag_ID = tag), depth_args))
               invisible(NULL)
             })
-            list(wave = wave_res, depth = depth_res)
+
+            # Dives, or else no dives left from earlier settings
+            dive_files <- file.path(project, tag, "3_Stats", c("dives.csv", "dive_stats.csv", "dive_settings.rds"))
+            dive_res <- if (!is.null(dive_args)) {
+              job_detail("Dives")
+              run_logged({
+                archive <- readRDS(file.path(project, tag, "archive_days.rds"))
+                do.call(find_dives, c(list(archive = archive, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE), dive_args))
+                invisible(NULL)
+              })
+            } else if (any(file.exists(dive_files))) {
+              unlink(dive_files)
+              list(ok = TRUE, log = "Removed the dives found before, as Find dives is off.")
+            }
+            list(wave = wave_res, depth = depth_res, dives = dive_res)
           },
           args = list(
             tag = tag,
@@ -379,6 +453,7 @@ mod_stats_server <- function(id, state) {
             wavelet = isTRUE(row$wavelet),
             kept = isTRUE(row$kept),
             mask_ends = isTRUE(input$mask_ends),
+            dive_args = dive_args,
             depth_args = list(
               diel = isTRUE(input$diel),
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
@@ -406,7 +481,9 @@ mod_stats_server <- function(id, state) {
             wave_res <- res$value$wave
             depth_res <- res$value$depth
             status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
-            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, "")
+            dive_res <- res$value$dives
+            if (!is.null(dive_res) && !dive_res$ok && status == "done") status <- "dives FAILED"
+            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, dive_res$log, "")
           }
           stats_log(c(stats_log(), lines))
           state$refresh <- state$refresh + 1
@@ -469,7 +546,7 @@ mod_stats_server <- function(id, state) {
       stats[numeric_cols] <- lapply(stats[numeric_cols], signif, digits = 4)
       first <- intersect("date_only", names(stats))
       stats <- stats[, c(first, setdiff(names(stats), first)), drop = FALSE]
-      DT::datatable(stats, rownames = FALSE, selection = "none", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
+      DT::datatable(stats, rownames = FALSE, selection = "none", class = "display nowrap", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
     })
 
     # For Run all: make the statistics the imported tags don't have yet

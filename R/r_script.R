@@ -72,7 +72,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       import = read_if(data_folder, tag, "import_settings.rds"),
       wavelet = read_if(data_folder, tag, "1_Wavelets", "wavelet_meta.rds"),
       wave_stats = read_if(data_folder, tag, "3_Stats", "wavelet_stats_settings.rds"),
-      depth = read_if(data_folder, tag, "3_Stats", "depth_stats_settings.rds")
+      depth = read_if(data_folder, tag, "3_Stats", "depth_stats_settings.rds"),
+      dives = read_if(data_folder, tag, "3_Stats", "dive_settings.rds")
     )
   })
 
@@ -217,6 +218,9 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     script_comment("- create_wavelet() calculates the wavelet transform and saves it with figures of its power.", indent = 2),
     script_comment("- create_wavelet_stats() summarises the wavelet power, amplitude and phase at each period for each day.", indent = 2),
     script_comment("- create_depth_stats() calculates each day's depth statistics.", indent = 2),
+    if (any(vapply(settings, function(s) !is.null(s$dives), logical(1)))) {
+      script_comment("- find_dives() finds and measures each dive, and summarises each day's dives (they are not clustered).", indent = 2)
+    },
     ""
   )
   for (tag in tag_vector) {
@@ -416,6 +420,26 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         script_call("create_depth_stats", c(args, list(
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         )), "depth_stats"),
+        ""
+      )
+    }
+
+    dives <- settings[[tag]]$dives
+    if (!is.null(dives)) {
+      default_shortest <- isTRUE(all.equal(dives$min_duration_s, 2 * dives$interval_s))
+      lines <- c(
+        lines,
+        script_comment(
+          "Dives: periods deeper than ", dives$threshold, " m lasting at least ", format_seconds(dives$min_duration_s),
+          ", each with its bottom phase deeper than ", 100 * dives$bottom, "% of its maximum depth. Saved with a daily summary in the 3_Stats folder."
+        ),
+        script_call("find_dives", list(
+          archive = script_code("archive_days"), tag_ID = tag,
+          threshold = dives$threshold,
+          bottom = if (!isTRUE(all.equal(dives$bottom, 0.8))) dives$bottom,
+          min_duration_s = if (!default_shortest) dives$min_duration_s,
+          output = TRUE, output_folder = script_code("project"), verbose = TRUE
+        ), "dives"),
         ""
       )
     }

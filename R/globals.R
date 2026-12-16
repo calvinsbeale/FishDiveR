@@ -2,6 +2,9 @@
 
 utils::globalVariables(c(
   "my.w",
+  "id",
+  "gap",
+  "idx",
   "archive_days",
   "cumulative percentage of variance",
   "PrincipalComponent",

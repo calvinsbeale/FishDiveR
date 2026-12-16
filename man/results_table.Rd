@@ -20,7 +20,8 @@ classified with a saved model by \code{\link[=classify_days]{classify_days()}}.}
 \item{kmeans_data}{The data clustered, from \code{\link[=combine_data]{combine_data()}}.}
 
 \item{data_folder}{Optional. The folder of the tags' outputs, to add each
-day's coverage (the percentage of its records that were real, not filled).}
+day's coverage (the percentage of its records that were real, not filled),
+and its dives, for tags whose dives were found by \code{\link[=find_dives]{find_dives()}}.}
 
 \item{GPS}{Optional. The GPS csv file of each tag, as a character vector
 named by tag ID, to add each day's position ('lat', 'lon', and
@@ -36,7 +37,8 @@ named by tag ID, to add each day's position ('lat', 'lon', and
 A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
 'distance' (from the cluster centre, in the standardised units clustered),
 optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
-statistics and principal component scores.
+statistics and principal component scores, and optionally the daily dive
+summary of \code{\link[=find_dives]{find_dives()}} (its columns starting 'dive_').
 }
 \description{
 \code{results_table} puts each day's cluster together with its tag, date,

@@ -5,6 +5,11 @@
 - The windows and the offset found in each are kept in `attr(archive, "depth_check")$surface_offset`, and the setting with the import settings. `methods_text()` and `r_script()` include it, and `classify_days()` warns if a tag's surface offset differs from the model's tags'.
 - In the app, step 2 has a **Surface offset** setting (none, a fixed offset, or estimated drift with its window and range), and the sampling check of each tag lists the windows without a surface reading.
 
+## Dives
+- New `find_dives()` finds each dive of a depth record, a period deeper than a threshold (5 m by default), and measures its duration, maximum and mean depth, bottom phase (from the first to the last record deeper than 80% of its maximum depth), descent and ascent times and rates, and the surface interval after it. Dives running into the ends of the record, or with records in long gaps, are marked and left out of the daily summary: each day's number of dives, percentage of time deeper than the threshold, and median dive duration, maximum depth, bottom phase fraction, descent and ascent rates and surface interval. For animals that stay deep, a deeper threshold finds excursions below it.
+- Dives are described, not clustered. `results_table()` adds each day's dive summary (its columns starting `dive_`), `results_report()` has a table of the dives in each cluster, and `methods_text()` and `r_script()` include them.
+- In the app, step 4 has **Find dives**, with the dive depth, bottom phase and shortest dive, a **Dives** column in the tag table, and the daily summary and each dive in its viewer.
+
 # FishDiveR 1.5.0
 
 ## Classifying new tags with a saved model

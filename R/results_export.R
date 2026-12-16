@@ -9,7 +9,8 @@
 #'   classified with a saved model by [classify_days()].
 #' @param kmeans_data The data clustered, from [combine_data()].
 #' @param data_folder Optional. The folder of the tags' outputs, to add each
-#'   day's coverage (the percentage of its records that were real, not filled).
+#'   day's coverage (the percentage of its records that were real, not filled),
+#'   and its dives, for tags whose dives were found by [find_dives()].
 #' @param GPS Optional. The GPS csv file of each tag, as a character vector
 #'   named by tag ID, to add each day's position ('lat', 'lon', and
 #'   'gps_filled' for positions filled in a gap). See [read_gps()].
@@ -21,7 +22,8 @@
 #' @returns A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
 #'   'distance' (from the cluster centre, in the standardised units clustered),
 #'   optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
-#'   statistics and principal component scores.
+#'   statistics and principal component scores, and optionally the daily dive
+#'   summary of [find_dives()] (its columns starting 'dive_').
 #'
 #' @export
 #'
@@ -85,6 +87,15 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 
   stats <- data[setdiff(names(data), c("tag_ID", "date_only", "window"))]
   out <- cbind(out, stats)
+  # Each day's dives, for tags whose dives were found
+  dive_stats <- if (!is.null(data_folder)) read_dive_stats(data_folder, unique(out$tag_ID))
+  if (!is.null(dive_stats)) {
+    dive_cols <- grep("^dive_", names(dive_stats), value = TRUE)
+    dive_key <- paste(dive_stats$tag_ID, if (windowed) window_key(dive_stats$date_only, dive_stats$window) else format(dive_stats$date_only))
+    out_key <- paste(out$tag_ID, if (windowed) window_key(out$date_only, out$window) else format(out$date_only))
+    at <- match(out_key, dive_key)
+    for (col in dive_cols) out[[col]] <- dive_stats[[col]][at]
+  }
   rownames(out) <- NULL
   if (isTRUE(output)) {
     dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
@@ -133,6 +144,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   wavelet <- per_tag("1_Wavelets", "wavelet_meta.rds")
   wave_stats <- per_tag("3_Stats", "wavelet_stats_settings.rds")
   depth <- per_tag("3_Stats", "depth_stats_settings.rds")
+  dive_settings <- per_tag("3_Stats", "dive_settings.rds")
   # Days classified with a saved model (see classify_days()) have the
   # model's PCA and clusters
   classified <- inherits(kmeans_result, "FishDiveR_classified")
@@ -281,6 +293,10 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       diel_text
     ))
   }
+
+  # Dives
+  dive_text <- dive_methods(dive_settings, windowed)
+  if (nzchar(dive_text)) text <- c(text, dive_text)
 
   # PCA
   if (!is.null(pca)) {

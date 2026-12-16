@@ -175,6 +175,16 @@ depth_stats <- create_depth_stats(
 names(depth_stats)
 ```
 
+### Dives
+
+`find_dives()` finds each dive, a period deeper than `threshold`, and measures its duration, maximum depth, bottom phase (deeper than 80% of its maximum depth), descent and ascent rates, and the surface interval after it. It also summarises each day's dives. Dives are not clustered, but `results_table()` and `results_report()` add them to the clusters, to describe how the animal dives in each. Dives from the surface suit animals that return to it; for animals that stay deep, a deeper threshold finds excursions below it.
+
+```{r dives}
+dives <- find_dives(archive_days, tag_ID = "data", threshold = 10, output = TRUE, output_folder = project)
+head(dives$dives[, c("start", "duration_s", "max_depth", "bottom_fraction", "surface_s")])
+dives$daily[, c("date_only", "dive_count", "dive_duration_median_min", "dive_depth_median")]
+```
+
 ## 4. Principal component analysis
 
 `pca_data()` collects the chosen wavelet statistics for the tags to analyse. Mean power, power variance and mean amplitude are the defaults: they capture the most variance in the fewest principal components.

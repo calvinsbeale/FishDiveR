@@ -72,6 +72,7 @@ results_report <- function(data_folder,
   sections <- c(
     report_counts(days, k, colours),
     report_profiles(days, k, colours),
+    report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -238,7 +239,7 @@ report_counts <- function(days, k, colours) {
 #' @noRd
 report_profiles <- function(days, k, colours) {
   skip <- c("tag_ID", "date_only", "cluster", "distance", "coverage", "lat", "lon", "gps_filled", "unusual", "percentile")
-  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip]
+  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^dive_", names(days))]
   if (length(vars) == 0) return(NULL)
   cluster <- factor(days$cluster, levels = seq_len(k))
   means <- vapply(vars, function(v) {
@@ -254,6 +255,34 @@ report_profiles <- function(days, k, colours) {
       "(the principal components as scores).</p>"
     ),
     html_table(df, header = c("Statistic", cluster_headers(k, colours)))
+  )
+}
+
+#' Dives of each cluster
+#' @noRd
+report_dives <- function(summary, k, colours) {
+  if (is.null(summary) || sum(summary$dives) == 0) return(NULL)
+  fmt <- function(x) ifelse(is.finite(x), formatC(signif(x, 3), format = "fg", digits = 3), "")
+  rows <- list(
+    "Dives" = format(summary$dives, big.mark = ","),
+    "Dives a day" = fmt(summary$dives_per_day),
+    "Duration (min)" = fmt(summary$duration_min),
+    "Maximum depth (m)" = fmt(summary$max_depth),
+    "Bottom phase (fraction of the dive)" = fmt(summary$bottom_fraction),
+    "Descent rate (m/s)" = fmt(summary$descent_rate),
+    "Ascent rate (m/s)" = fmt(summary$ascent_rate),
+    "Surface interval (min)" = fmt(summary$surface_min),
+    "Time deeper than the dive threshold (%)" = fmt(summary$time_deep_pct)
+  )
+  df <- data.frame(Dives = names(rows), do.call(rbind, rows), check.names = FALSE)
+  c(
+    "<h2>Dives in each cluster</h2>",
+    paste(
+      "<p>The complete dives (see <code>find_dives()</code>) of the days in each cluster: their number, the number a day,",
+      "the median of each measure, and the mean percentage of time deeper than the dive threshold. Dives were not",
+      "clustered: they describe the clusters found from the wavelet and depth statistics.</p>"
+    ),
+    html_table(df, header = c("Dives", cluster_headers(k, colours)))
   )
 }
 

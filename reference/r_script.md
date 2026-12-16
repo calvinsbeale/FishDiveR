@@ -17,6 +17,7 @@ r_script(
   kmeans_result = NULL,
   seed = NULL,
   GPS = NULL,
+  moon = TRUE,
   output = FALSE
 )
 ```
@@ -46,6 +47,12 @@ r_script(
   Optional. GPS file paths named by tag ID, for local solar time and
   diel statistics. Defaults to those in the project's
   'tag_metadata.csv', if any.
+
+- moon:
+
+  Logical. If FALSE, the script leaves the moon out of the results
+  table, methods text and report (see
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)).
 
 - output:
 
@@ -92,8 +99,8 @@ cat(r_script(filepath, "data"))
 #> # This script repeats an analysis of animal diving behaviour with the FishDiveR
 #> # R package (Beale et al. 2026, Movement Ecology 14: 8,
 #> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step
-#> # used. It was written by FishDiveR's r_script() on 2026-12-11 with FishDiveR
-#> # 1.5.0, from the settings saved with the results.
+#> # used. It was written by FishDiveR's r_script() on 2026-12-16 with FishDiveR
+#> # 1.5.0.9000, from the settings saved with the results.
 #> #
 #> # What it does:
 #> # 1. Imports each tag's depth record: whole days between deployment and
@@ -112,7 +119,7 @@ cat(r_script(filepath, "data"))
 #> #    and figures.
 #> #
 #> # To run it:
-#> # 1. Install R and FishDiveR 1.5.0 (see the version check below).
+#> # 1. Install R and FishDiveR 1.5.0.9000.
 #> # 2. Set raw_data to the folder of the tags' original files and project to a
 #> #    folder for the results (both under 'Folders' below).
 #> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely
@@ -128,10 +135,8 @@ cat(r_script(filepath, "data"))
 #> 
 #> # Results can differ between FishDiveR versions (see its NEWS), so check this
 #> # is the version the script was written with.
-#> # To install it:
-#> # remotes::install_github("calvinsbeale/FishDiveR@v1.5.0")
-#> if (packageVersion("FishDiveR") != "1.5.0") {
-#>   warning("This script was written with FishDiveR 1.5.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
+#> if (packageVersion("FishDiveR") != "1.5.0.9000") {
+#>   warning("This script was written with FishDiveR 1.5.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
 #> }
 #> 
 #> ## Folders ----
@@ -279,7 +284,9 @@ cat(r_script(filepath, "data"))
 #> ## Results ----
 #> 
 #> # results_table() writes one table with a row for each day: tag, date, cluster,
-#> # statistics and principal component scores.
+#> # statistics, principal component scores, dives and the water column (if found)
+#> # and the moon's illumination and phase. The moon isn't clustered: it describes
+#> # the clusters.
 #> # methods_text() writes a methods paragraph describing the settings used, with
 #> # references, for a paper's methods section.
 #> results <- results_table(
@@ -289,6 +296,17 @@ cat(r_script(filepath, "data"))
 #>   output = TRUE,
 #>   output_folder = project
 #> )
+#> # cluster_sequences() describes how the clusters follow each other: the chance
+#> # of each cluster on the next day, runs of days in the same cluster, and the
+#> # clusters in each month.
+#> sequences <- cluster_sequences(
+#>   results = results,
+#>   data_folder = project,
+#>   output = TRUE,
+#>   output_folder = project
+#> )
+#> sequences
+#> 
 #> methods <- methods_text(
 #>   data_folder = project,
 #>   tag_vector = tags,
@@ -334,6 +352,13 @@ cat(r_script(filepath, "data"))
 #>   output = TRUE,
 #>   output_folder = project
 #> )
+#> 
+#> # The chance of each cluster on the next day, and the clusters in each month
+#> plot_cluster_sequences(sequences)
+#> plot_cluster_sequences(sequences, type = "months")
+#> 
+#> # The percentage of days of each moon phase in each cluster
+#> plot_cluster_moon(results)
 #> 
 #> # results_report() writes one HTML file to share or keep, with the results, the
 #> # figures above and the methods text, saved in the '5_k-means' folder.

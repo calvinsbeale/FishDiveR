@@ -13,7 +13,7 @@ were real, ready for further statistics."><meta property="og:image" content="htt
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,7 @@ were real, ready for further statistics.</p>
 <span>  <span class="va">kmeans_data</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  GPS <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  moon <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  output_folder <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -79,13 +80,22 @@ classified with a saved model by <code><a href="classify_days.html">classify_day
 
 <dt id="arg-data-folder">data_folder<a class="anchor" aria-label="anchor" href="#arg-data-folder"></a></dt>
 <dd><p>Optional. The folder of the tags' outputs, to add each
-day's coverage (the percentage of its records that were real, not filled).</p></dd>
+day's coverage (the percentage of its records that were real, not filled),
+its dives, for tags whose dives were found by <code><a href="find_dives.html">find_dives()</a></code>, its water
+column, for tags with <code><a href="thermal_structure.html">thermal_structure()</a></code>, and the moon.</p></dd>
 
 
 <dt id="arg-gps">GPS<a class="anchor" aria-label="anchor" href="#arg-gps"></a></dt>
 <dd><p>Optional. The GPS csv file of each tag, as a character vector
 named by tag ID, to add each day's position ('lat', 'lon', and
-'gps_filled' for positions filled in a gap). See <code><a href="read_gps.html">read_gps()</a></code>.</p></dd>
+'gps_filled' for positions filled in a gap), and the percentage of the
+night when the moon was up. See <code><a href="read_gps.html">read_gps()</a></code>.</p></dd>
+
+
+<dt id="arg-moon">moon<a class="anchor" aria-label="anchor" href="#arg-moon"></a></dt>
+<dd><p>Logical. If TRUE (the default) and <code>data_folder</code> is given, the
+moon's illumination and phase on each day are added, and with a GPS file
+the percentage of the night when the moon was up (see <code><a href="moon_by_day.html">moon_by_day()</a></code>).</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
@@ -103,7 +113,11 @@ named by tag ID, to add each day's position ('lat', 'lon', and
     <p>A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
 'distance' (from the cluster centre, in the standardised units clustered),
 optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
-statistics and principal component scores.</p>
+statistics and principal component scores, and optionally the daily dive
+summary of <code><a href="find_dives.html">find_dives()</a></code> (its columns starting 'dive_'), the water
+column of <code><a href="thermal_structure.html">thermal_structure()</a></code> (its columns starting 'thermal_') and the moon
+('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
+files, 'moon_up_night_pct'; see <code><a href="moon_by_day.html">moon_by_day()</a></code>).</p>
     </div>
 
     <div class="section level2">

@@ -17,7 +17,7 @@ tag."><meta property="og:image" content="https://calvinsbeale.github.io/FishDive
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,6 +66,7 @@ tag.</p>
 <span>  kmeans_result <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  GPS <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  moon <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -96,6 +97,11 @@ in the '5_k-means' folder is used.</p></dd>
 <dd><p>Optional. GPS file paths named by tag ID, for local solar time
 and diel statistics. Defaults to those in the project's
 'tag_metadata.csv', if any.</p></dd>
+
+
+<dt id="arg-moon">moon<a class="anchor" aria-label="anchor" href="#arg-moon"></a></dt>
+<dd><p>Logical. If FALSE, the script leaves the moon out of the
+results table, methods text and report (see <code><a href="results_table.html">results_table()</a></code>).</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
@@ -137,8 +143,8 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # This script repeats an analysis of animal diving behaviour with the FishDiveR</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # R package (Beale et al. 2026, Movement Ecology 14: 8,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-11 with FishDiveR</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.5.0, from the settings saved with the results.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-16 with FishDiveR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1.5.0.9000, from the settings saved with the results.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # What it does:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Imports each tag's depth record: whole days between deployment and</span>
@@ -157,7 +163,7 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    and figures.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # To run it:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.5.0 (see the version check below).</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # 1. Install R and FishDiveR 1.5.0.9000.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 2. Set raw_data to the folder of the tags' original files and project to a</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #    folder for the results (both under 'Folders' below).</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely</span>
@@ -173,10 +179,8 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # Results can differ between FishDiveR versions (see its NEWS), so check this</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # is the version the script was written with.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # To install it:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # remotes::install_github("calvinsbeale/FishDiveR@v1.5.0")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.5.0") {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.5.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> if (packageVersion("FishDiveR") != "1.5.0.9000") {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   warning("This script was written with FishDiveR 1.5.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Folders ----</span>
@@ -324,7 +328,9 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ## Results ----</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # results_table() writes one table with a row for each day: tag, date, cluster,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # statistics and principal component scores.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # statistics, principal component scores, dives and the water column (if found)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # and the moon's illumination and phase. The moon isn't clustered: it describes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # the clusters.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # methods_text() writes a methods paragraph describing the settings used, with</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # references, for a paper's methods section.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> results &lt;- results_table(</span>
@@ -334,6 +340,17 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # cluster_sequences() describes how the clusters follow each other: the chance</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # of each cluster on the next day, runs of days in the same cluster, and the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # clusters in each month.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> sequences &lt;- cluster_sequences(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   results = results,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   data_folder = project,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> sequences</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> methods &lt;- methods_text(</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   data_folder = project,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   tag_vector = tags,</span>
@@ -379,6 +396,13 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # The chance of each cluster on the next day, and the clusters in each month</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_sequences(sequences)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_sequences(sequences, type = "months")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # The percentage of days of each moon phase in each cluster</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_moon(results)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # results_report() writes one HTML file to share or keep, with the results, the</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # figures above and the methods text, saved in the '5_k-means' folder.</span>

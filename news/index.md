@@ -1,5 +1,234 @@
 # Changelog
 
+## FishDiveR (development version)
+
+### Correcting the surface offset
+
+- [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
+  has a new `surface_offset` argument, to correct the depths for the
+  depth the tag reads at the surface, which can drift during a
+  deployment (zero-offset correction). It takes a fixed offset in metres
+  to subtract from every depth, e.g. what the tag read on deck, or the
+  new
+  [`surface_drift()`](https://calvinsbeale.github.io/FishDiveR/reference/surface_drift.md),
+  which estimates the offset as it drifts: each window of time’s surface
+  reading is the 2nd percentile of its depths (after a running median of
+  3 records), kept if it is between -5 and 2 m, then interpolated
+  between windows and subtracted. Windows where the animal didn’t reach
+  the surface get the offset of the windows either side, with a warning
+  if that is most of them. The default, 0, leaves the depths as
+  recorded, as before.
+- The windows and the offset found in each are kept in
+  `attr(archive, "depth_check")$surface_offset`, and the setting with
+  the import settings.
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include it, and
+  [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  warns if a tag’s surface offset differs from the model’s tags’.
+- In the app, step 2 has a **Surface offset** setting (none, a fixed
+  offset, or estimated drift with its window and range), and the
+  sampling check of each tag lists the windows without a surface
+  reading.
+
+### Dives
+
+- New
+  [`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)
+  finds each dive of a depth record, a period deeper than a threshold (5
+  m by default), and measures its duration, maximum and mean depth,
+  bottom phase (from the first to the last record deeper than 80% of its
+  maximum depth), descent and ascent times and rates, and the surface
+  interval after it. Dives running into the ends of the record, or with
+  records in long gaps, are marked and left out of the daily summary:
+  each day’s number of dives, percentage of time deeper than the
+  threshold, and median dive duration, maximum depth, bottom phase
+  fraction, descent and ascent rates and surface interval. For animals
+  that stay deep, a deeper threshold finds excursions below it.
+- Dives are described, not clustered.
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+  adds each day’s dive summary (its columns starting `dive_`),
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a table of the dives in each cluster, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include them.
+- In the app, step 4 has **Find dives**, with the dive depth, bottom
+  phase and shortest dive, a **Dives** column in the tag table, and the
+  daily summary and each dive in its viewer.
+
+### The moon
+
+- New
+  [`moon_phase()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_phase.md)
+  gives the fraction of the moon’s disc lit and its phase (0 to 1, with
+  a name from eight equal parts of the cycle: new moon, waxing crescent,
+  first quarter and so on) at any times. New
+  [`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)
+  gives them at the middle of each day (or window) of a tag and, from a
+  GPS file, the percentage of the night (sun below the horizon) when the
+  moon was above the horizon, every 10 minutes. The calculations follow
+  SunCalc, as the sunrise and sunset times do, so no package is added.
+- The moon is described, not clustered.
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+  has a new `moon` argument, `TRUE` by default: with `data_folder` it
+  adds each day’s `moon_illumination`, `moon_phase`, `moon_phase_name`
+  and, with GPS files, `moon_up_night_pct`. New
+  [`plot_cluster_moon()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_moon.md)
+  plots the percentage of days of each phase in each cluster.
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a table and this plot of the moon in each cluster, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  describe it; all three take `GPS` and `moon`.
+- In the app, step 7 has a **Clusters by moon phase** plot, and **Add
+  the moon** adds it to the results table, methods text, R script and
+  report.
+
+### How the clusters follow each other
+
+- New
+  [`cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md)
+  describes the order of the clusters in each tag’s record: the number
+  of times each cluster is followed by each other on the next day (or
+  window) and the chance of each, runs of consecutive days in the same
+  cluster, and the days in each cluster in each month. A day without a
+  cluster breaks the sequence. Runs at the ends of a record, or next to
+  a day without a cluster, are marked incomplete, as they may have been
+  longer, and left out of the mean and median run length. Each cluster’s
+  chance of the same cluster on the next day is given with the chance
+  expected if days were independent, to show whether a behaviour
+  persists. The order of windows comes from each tag’s archive. With
+  `output = TRUE` it saves the transitions, runs, persistence and months
+  as csv files.
+- New
+  [`plot_cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_sequences.md)
+  plots the chance of each cluster on the next day, or the clusters in
+  each month.
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section on how the clusters follow each other, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  describes it; both take `sequences = FALSE` to leave it out.
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  includes it.
+- In the app, step 7 has a **How the clusters follow each other** card,
+  with both plots, the persistence of each cluster, and the runs and
+  transitions to download.
+
+### The water column
+
+- New
+  [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
+  describes the water column from a tag’s temperature records: for each
+  day (or window), a temperature profile from the median temperature of
+  the real records in each depth bin (2 m by default, with at least 3
+  records), the mixed layer depth (the first depth below 10 m where the
+  temperature differs from that at 10 m by at least 0.5 degrees C,
+  interpolated between bins; differences either way count), the
+  thermocline (the depth of the steepest change in temperature, if at
+  least 0.05 degrees C per m), the temperatures at the reference depth
+  and the deepest depth, and the mean temperature the animal
+  experienced. Depths an animal passes through too fast to record leave
+  gaps in a profile: the mixed layer depth and thermocline aren’t
+  measured across gaps of more than 10 m, and each day’s largest gap is
+  given. All the settings can be changed. The profile covers only the
+  depths the animal visited.
+- New
+  [`plot_thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_thermal_structure.md)
+  plots each day’s profile with the mixed layer depth and thermocline
+  and, given the results table, each day’s cluster above.
+- The water column is described, not clustered.
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+  adds each day’s values (its columns starting `thermal_`),
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a table of the water column in each cluster with each tag’s
+  profiles by cluster, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include it.
+- In the app, step 4 has **Describe the water column** for tags with
+  temperature, with its settings, a **Water column** column in the tag
+  table, and the profiles and daily values in its viewer. Step 7 has a
+  **Water column by cluster** plot.
+
+### Pop-up satellite tags
+
+- [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
+  reads Wildlife Computers ‘-Series.csv’ files, the depth (and
+  temperature) time series of pop-up satellite archival tags such as the
+  MiniPAT and sPAT, as transmitted by satellite or from the Data Portal.
+  They are recognised by their column names: the date-times come from
+  the ‘Day’ and ‘Time’ columns and the depths from ‘Depth’, so the
+  column numbers aren’t needed, and the temperatures are read if
+  `temp_col` is set. A repeated record at the same time is left out.
+- New
+  [`read_psat_series()`](https://calvinsbeale.github.io/FishDiveR/reference/read_psat_series.md)
+  reads a Series file on its own, keeping each value’s resolution
+  (‘DRange’ and ‘TRange’: transmitted values are compressed, so deep
+  records can be known only to within several metres). The resolution is
+  kept with the import settings, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  describes the tags’ Series files and their resolution.
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  imports them without column numbers.
+- Files with pressure in decibars instead of depth, such as Lotek PSAT
+  dive logs, can be imported with the pressure column as the depth (1
+  dbar is about 0.99 m of seawater).
+- [`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
+  now warns when the lower period is shorter than twice the sampling
+  interval, the shortest period a record can show (it warned only below
+  the sampling interval), e.g. below 10 minutes for records every 5
+  minutes. Step 3 of the app says so too, with the shortest lower period
+  to choose.
+- In the app, step 1 says when a tag’s archive is a Series file, read by
+  its column names.
+
+### Checking a tag’s fate
+
+- New
+  [`check_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/check_tag_fate.md)
+  looks through a tag’s record for periods that may not be the animal’s
+  own behaviour, to check before analysis: the tag floating at the
+  surface after coming off or releasing early, staying at one depth (a
+  dead animal, or a shed tag, on the bottom), or warmer than any water
+  it recorded on earlier days (eaten by a warm-bodied predator). It
+  summarises the real records of each hour, and flags periods of at
+  least `still_hours` (24) with depths within `still_range` (5 m), at
+  the surface if no deeper than `surface_depth` (2 m), and, with
+  temperature, periods of at least `warm_hours` (3) in which every
+  temperature is more than `warm_margin` (2 °C) warmer. A period that
+  lasts to the end of the record, or any warm period, gives a suggested
+  release time, to set if the check agrees. These are signs, not proof:
+  animals also rest at the surface or on the bottom.
+- New
+  [`plot_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_tag_fate.md)
+  plots each hour’s range of depths, coloured by temperature, with the
+  periods found shaded.
+- The check is saved with the tag as ‘tag_fate.rds’ and ‘tag_fate.csv’.
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  describes it, with references to Musyl et al. (2011) and Kerstetter et
+  al. (2004), and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  runs it after the import.
+- In the app, step 2 has a **Tag fate** tab with the settings, the
+  periods found, the plot and Save PNG.
+
+### Bug fixes
+
+- [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  described the moon even without a clustering; it now does so only with
+  one, as the moon describes the clusters.
+- [`create_depth_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.md)
+  with diel statistics and `output = TRUE` saved the tag’s archive again
+  without its temperature column, so after the daily statistics (step 4
+  in the app) a tag had lost its temperature for time at temperature,
+  colouring by temperature and the water column. It now keeps it. Import
+  tags that lost it again, then make their daily statistics again.
+
 ## FishDiveR 1.5.0
 
 ### Classifying new tags with a saved model

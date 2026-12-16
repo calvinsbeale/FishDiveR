@@ -13,6 +13,7 @@ results_table(
   kmeans_data,
   data_folder = NULL,
   GPS = NULL,
+  moon = TRUE,
   output = FALSE,
   output_folder = NULL
 )
@@ -35,14 +36,27 @@ results_table(
 - data_folder:
 
   Optional. The folder of the tags' outputs, to add each day's coverage
-  (the percentage of its records that were real, not filled).
+  (the percentage of its records that were real, not filled), its dives,
+  for tags whose dives were found by
+  [`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md),
+  its water column, for tags with
+  [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md),
+  and the moon.
 
 - GPS:
 
   Optional. The GPS csv file of each tag, as a character vector named by
   tag ID, to add each day's position ('lat', 'lon', and 'gps_filled' for
-  positions filled in a gap). See
+  positions filled in a gap), and the percentage of the night when the
+  moon was up. See
   [`read_gps()`](https://calvinsbeale.github.io/FishDiveR/reference/read_gps.md).
+
+- moon:
+
+  Logical. If TRUE (the default) and `data_folder` is given, the moon's
+  illumination and phase on each day are added, and with a GPS file the
+  percentage of the night when the moon was up (see
+  [`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).
 
 - output:
 
@@ -58,7 +72,15 @@ results_table(
 A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
 'distance' (from the cluster centre, in the standardised units
 clustered), optionally 'coverage', 'lat', 'lon' and 'gps_filled', then
-the depth statistics and principal component scores.
+the depth statistics and principal component scores, and optionally the
+daily dive summary of
+[`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)
+(its columns starting 'dive\_'), the water column of
+[`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
+(its columns starting 'thermal\_') and the moon ('moon_illumination',
+'moon_phase', 'moon_phase_name' and, with GPS files,
+'moon_up_night_pct'; see
+[`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).
 
 ## Examples
 

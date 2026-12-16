@@ -4,10 +4,11 @@
 classified with
 [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md),
 as one HTML file to share or keep with the analysis: the days of each
-tag in each cluster, the mean of each statistic in each cluster, the
-cluster stability, figures and the methods text, with a table of each
-day's cluster. The figures are inside the file, so it can be opened
-anywhere, e.g. sent by email, without the project folder.
+tag in each cluster, the mean of each statistic in each cluster, their
+dives, water temperature and the moon, how the clusters follow each
+other, the cluster stability, figures and the methods text, with a table
+of each day's cluster. The figures are inside the file, so it can be
+opened anywhere, e.g. sent by email, without the project folder.
 
 ## Usage
 
@@ -19,6 +20,9 @@ results_report(
   kmeans_data = NULL,
   seed = NULL,
   stability = NULL,
+  GPS = NULL,
+  moon = TRUE,
+  sequences = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -60,6 +64,24 @@ results_report(
   Optional. The result of
   [`cluster_stability()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_stability.md);
   if NULL, one saved for the same number of clusters is used, if any.
+
+- GPS:
+
+  Optional. The GPS csv file of each tag, named by tag ID, for the
+  percentage of the night when the moon was up (see
+  [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)).
+
+- moon:
+
+  Logical. If TRUE (the default), the report has the moon phase of the
+  days in each cluster (see
+  [`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).
+
+- sequences:
+
+  Logical. If TRUE (the default), the report has how the clusters follow
+  each other (see
+  [`cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md)).
 
 - palette:
 

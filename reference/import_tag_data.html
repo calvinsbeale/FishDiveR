@@ -11,7 +11,7 @@ column. Data is cropped by deployment and release times."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,6 +65,7 @@ column. Data is cropped by deployment and release times.</p>
 <span>  min_coverage <span class="op">=</span> <span class="fl">70</span>,</span>
 <span>  skip <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  depth_sign <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  surface_offset <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  day_start <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  solar_longitude <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  window <span class="op">=</span> <span class="st">"day"</span>,</span>
@@ -95,7 +96,8 @@ E.g. "2013-10-25 02:46:00"</p></dd>
 
 <dt id="arg-archive">archive<a class="anchor" aria-label="anchor" href="#arg-archive"></a></dt>
 <dd><p>File path of the time-series depth archive. E.g. ("C:/Tag
-data/123456/123456-Archive.csv")</p></dd>
+data/123456/123456-Archive.csv"), or of a Wildlife Computers Series
+file (see Details).</p></dd>
 
 
 <dt id="arg-date-time-col">date_time_col<a class="anchor" aria-label="anchor" href="#arg-date-time-col"></a></dt>
@@ -108,7 +110,9 @@ in UTC, and their format is detected (see <code>date_format</code>).</p></dd>
 
 
 <dt id="arg-temp-col">temp_col<a class="anchor" aria-label="anchor" href="#arg-temp-col"></a></dt>
-<dd><p>(Optional) Column number of temperature series</p></dd>
+<dd><p>(Optional) Column number of temperature series. For a
+Wildlife Computers Series file, set it to any number to read the
+'Temperature' column.</p></dd>
 
 
 <dt id="arg-time-zone">time_zone<a class="anchor" aria-label="anchor" href="#arg-time-zone"></a></dt>
@@ -117,7 +121,8 @@ in UTC, and their format is detected (see <code>date_format</code>).</p></dd>
 
 <dt id="arg-date-format">date_format<a class="anchor" aria-label="anchor" href="#arg-date-format"></a></dt>
 <dd><p>NULL (the default) to detect the format of the
-date-times, or a <code><a href="https://rdrr.io/r/base/strptime.html" class="external-link">strptime()</a></code> format, e.g. "%d/%m/%Y %H:%M:%S". Detected
+date-times, or a <code><a href="https://rdrr.io/r/base/strptime.html" class="external-link">strptime()</a></code> format, e.g. "%d/%m/%Y %H:%M:%S". Not
+used for a Wildlife Computers Series file. Detected
 formats are dates as year-month-day, day/month/year, month/day/year or day
 month-name year (e.g. 2024-03-05, 05/03/2024 or 05-Mar-2024), with times
 as hh:mm:ss or hh:mm, before or after the date, e.g. "00:01:00
@@ -148,6 +153,15 @@ depths below the surface are recorded as positive or negative numbers.
 With "auto", depths are reversed if most of them are below 0, with a
 warning. Depths then above the surface (below 0, e.g. from the pressure
 sensor drifting) are set to 0 m; see Details.</p></dd>
+
+
+<dt id="arg-surface-offset">surface_offset<a class="anchor" aria-label="anchor" href="#arg-surface-offset"></a></dt>
+<dd><p>0 (the default) to leave the depths as recorded; a
+depth in metres to subtract from every depth, e.g. 1.5 if the tag read
+1.5 m at the surface (or -0.8 if it read 0.8 m above it); or
+<code><a href="surface_drift.html">surface_drift()</a></code>, to estimate the offset as it drifts during the
+deployment, from the shallowest depths of each window of time. See
+Details.</p></dd>
 
 
 <dt id="arg-day-start">day_start<a class="anchor" aria-label="anchor" href="#arg-day-start"></a></dt>
@@ -222,11 +236,22 @@ gaps are filled only so that the wavelet can run, and are left out of the
 statistics. Days with less than <code>min_coverage</code> percent of their records
 are left out of the statistics. The sampling check of the records before
 they were put on the grid is kept as <code>attr(archive, "sampling_report")</code>.</p>
-<p>Depths above the surface (below 0) are usually small errors of the pressure
-sensor, and are set to 0 m. How many there were, and on which days, is kept
+<p>With <code>surface_offset</code>, the depths are corrected for the depth the tag
+reads at the surface (zero-offset correction): a fixed offset, or one
+estimated as it drifts with <code><a href="surface_drift.html">surface_drift()</a></code>. Depths above the surface
+(below 0) are usually small errors of the pressure sensor, and are set to 0
+m. How many there were, and on which days, is kept
 as <code>attr(archive, "depth_check")</code>. A warning is given if more than 1\<!-- % -->
 of records are above the surface, or any by more than 5 m, which may show
 the sensor drifting.</p>
+<p>A Wildlife Computers '-Series.csv' file, the depth time series of a
+pop-up satellite archival tag (transmitted by satellite, or from the Data
+Portal), is recognised by its column names and read with
+<code><a href="read_psat_series.html">read_psat_series()</a></code>: <code>date_time_col</code>, <code>depth_col</code> and
+<code>date_format</code> aren't used, and its temperatures are read if
+<code>temp_col</code> is set. Its resolution is kept with the import settings.
+Transmitted series are coarse and have gaps where messages weren't
+received; see <code><a href="read_psat_series.html">read_psat_series()</a></code> for the settings to check.</p>
     </div>
 
     <div class="section level2">
@@ -257,7 +282,7 @@ the sensor drifting.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Maximum depth = 256.6</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Number of full days in dataset: 10</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Regular grid: every 60 s, 14,400 records. Filled 0 records in short gaps; 0 in long gaps (not analysed). 10 of 10 days kept (at least 70% real records).</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Output file: /tmp/RtmpwvM0mA/data/archive_days.rds</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Output file: /tmp/RtmpXS28Fw/data/archive_days.rds</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

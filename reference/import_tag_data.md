@@ -21,6 +21,7 @@ import_tag_data(
   min_coverage = 70,
   skip = "auto",
   depth_sign = "auto",
+  surface_offset = 0,
   day_start = 0,
   solar_longitude = NULL,
   window = "day",
@@ -50,7 +51,8 @@ import_tag_data(
 - archive:
 
   File path of the time-series depth archive. E.g. ("C:/Tag
-  data/123456/123456-Archive.csv")
+  data/123456/123456-Archive.csv"), or of a Wildlife Computers Series
+  file (see Details).
 
 - date_time_col:
 
@@ -63,7 +65,9 @@ import_tag_data(
 
 - temp_col:
 
-  (Optional) Column number of temperature series
+  (Optional) Column number of temperature series. For a Wildlife
+  Computers Series file, set it to any number to read the 'Temperature'
+  column.
 
 - time_zone:
 
@@ -73,12 +77,13 @@ import_tag_data(
 
   NULL (the default) to detect the format of the date-times, or a
   [`strptime()`](https://rdrr.io/r/base/strptime.html) format, e.g.
-  "%d/%m/%Y %H:%M:%S". Detected formats are dates as year-month-day,
-  day/month/year, month/day/year or day month-name year (e.g.
-  2024-03-05, 05/03/2024 or 05-Mar-2024), with times as hh:mm:ss or
-  hh:mm, before or after the date, e.g. "00:01:00 01-Jan-2000" (Wildlife
-  Computers) or "2000-01-01T00:01:00Z". Where no day is above 12, the
-  order of day and month is taken from the spacing of the records.
+  "%d/%m/%Y %H:%M:%S". Not used for a Wildlife Computers Series file.
+  Detected formats are dates as year-month-day, day/month/year,
+  month/day/year or day month-name year (e.g. 2024-03-05, 05/03/2024 or
+  05-Mar-2024), with times as hh:mm:ss or hh:mm, before or after the
+  date, e.g. "00:01:00 01-Jan-2000" (Wildlife Computers) or
+  "2000-01-01T00:01:00Z". Where no day is above 12, the order of day and
+  month is taken from the spacing of the records.
 
 - max_fill_mins:
 
@@ -104,6 +109,15 @@ import_tag_data(
   depths are reversed if most of them are below 0, with a warning.
   Depths then above the surface (below 0, e.g. from the pressure sensor
   drifting) are set to 0 m; see Details.
+
+- surface_offset:
+
+  0 (the default) to leave the depths as recorded; a depth in metres to
+  subtract from every depth, e.g. 1.5 if the tag read 1.5 m at the
+  surface (or -0.8 if it read 0.8 m above it); or
+  [`surface_drift()`](https://calvinsbeale.github.io/FishDiveR/reference/surface_drift.md),
+  to estimate the offset as it drifts during the deployment, from the
+  shallowest depths of each window of time. See Details.
 
 - day_start:
 
@@ -197,11 +211,26 @@ than `min_coverage` percent of their records are left out of the
 statistics. The sampling check of the records before they were put on
 the grid is kept as `attr(archive, "sampling_report")`.
 
+With `surface_offset`, the depths are corrected for the depth the tag
+reads at the surface (zero-offset correction): a fixed offset, or one
+estimated as it drifts with
+[`surface_drift()`](https://calvinsbeale.github.io/FishDiveR/reference/surface_drift.md).
 Depths above the surface (below 0) are usually small errors of the
 pressure sensor, and are set to 0 m. How many there were, and on which
 days, is kept as `attr(archive, "depth_check")`. A warning is given if
 more than 1\\ of records are above the surface, or any by more than 5 m,
 which may show the sensor drifting.
+
+A Wildlife Computers '-Series.csv' file, the depth time series of a
+pop-up satellite archival tag (transmitted by satellite, or from the
+Data Portal), is recognised by its column names and read with
+[`read_psat_series()`](https://calvinsbeale.github.io/FishDiveR/reference/read_psat_series.md):
+`date_time_col`, `depth_col` and `date_format` aren't used, and its
+temperatures are read if `temp_col` is set. Its resolution is kept with
+the import settings. Transmitted series are coarse and have gaps where
+messages weren't received; see
+[`read_psat_series()`](https://calvinsbeale.github.io/FishDiveR/reference/read_psat_series.md)
+for the settings to check.
 
 ## Examples
 
@@ -232,5 +261,5 @@ archive_days <- import_tag_data(
 #> Maximum depth = 256.6
 #> Number of full days in dataset: 10
 #> Regular grid: every 60 s, 14,400 records. Filled 0 records in short gaps; 0 in long gaps (not analysed). 10 of 10 days kept (at least 70% real records).
-#> Output file: /tmp/RtmpwvM0mA/data/archive_days.rds
+#> Output file: /tmp/RtmpXS28Fw/data/archive_days.rds
 ```

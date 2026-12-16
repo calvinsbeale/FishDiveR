@@ -50,7 +50,7 @@ a temporary folder; for your own data, use a permanent folder.
 # Use rgl's off-screen device, as k_clustering() can draw a 3D plot
 options(rgl.useNULL = TRUE)
 library(FishDiveR)
-#> FishDiveR version 1.5.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.5.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 
 # Example data shipped with the package
@@ -74,7 +74,14 @@ the nights of nocturnal animals whole, or in local solar time from the
 animal’s longitude (`solar_longitude`). Lines of text above the column
 names are skipped, depths recorded as negative numbers are reversed, and
 depths above the surface are set to 0 m and reported in
-`attr(archive_days, "depth_check")`.
+`attr(archive_days, "depth_check")`. If the tag’s pressure sensor reads
+the surface as deeper or shallower than 0 m, `surface_offset` corrects
+the depths (zero-offset correction): give the offset in metres, or
+[`surface_drift()`](https://calvinsbeale.github.io/FishDiveR/reference/surface_drift.md)
+to estimate it as it drifts, from the shallowest depths of each day. The
+estimate suits animals that reach the surface most days; for animals
+that stay deep for days, use a fixed offset, such as what the tag read
+on deck before deployment.
 
 To classify behaviour over periods shorter than a day, `window` splits
 each day into windows that are each analysed like a day: a number of
@@ -183,6 +190,81 @@ attr(time_at_depth, "time_at_plot")
 
 ![Percentage of time the example tag spent in each 25 m depth
 range.](FishDiveR_files/figure-html/time-at-depth-1.png)
+
+### Pop-up satellite tags
+
+Most pop-up satellite archival tags are never recovered, so only the
+depth time series they send by satellite is available, usually a record
+every few minutes, with gaps where messages weren’t received.
+[`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
+reads the ‘-Series.csv’ files of Wildlife Computers tags (e.g. MiniPAT
+and sPAT) directly: give one as the `archive`, and its columns are found
+by name, so the column numbers aren’t needed; set `temp_col` to any
+number to read its temperatures.
+[`read_psat_series()`](https://calvinsbeale.github.io/FishDiveR/reference/read_psat_series.md)
+reads one on its own, with the resolution of each transmitted value
+(‘DRange’), which can be several metres for deep records.
+
+``` r
+
+archive_days <- import_tag_data(
+  tag_ID = "PSAT1",
+  tag_deploy_UTC = "2016-08-07 08:10:00",
+  tag_release_UTC = "2016-10-01 00:00:00",
+  archive = "D:/Tags/PSAT1-Series.csv",
+  temp_col = 1, # any number: reads the Temperature column
+  time_zone = "UTC",
+  max_fill_mins = 15, # fills gaps of up to two missing records every 5 minutes
+  min_coverage = 50, # transmitted series often have fewer records a day
+  output = TRUE,
+  output_folder = project
+)
+```
+
+Three settings matter more for transmitted series. `max_fill_mins` must
+be longer than the sampling interval to fill any gap, and `min_coverage`
+sets how many of each day’s records must have been received. The wavelet
+can’t show periods shorter than twice the sampling interval, so set
+`lower_period_mins` in
+[`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
+to at least that, e.g. 10 minutes for records every 5 minutes. Other
+tags’ files are imported by column number as usual; files with pressure
+in decibars, such as Lotek PSAT dive logs, can be imported with the
+pressure column as the depth (1 dbar is about 0.99 m of seawater).
+
+### Checking the tag’s fate
+
+Before analysis, check that the whole record is the animal’s. A tag that
+comes off, or releases early, floats at the surface until it is due to
+pop up; a dead animal may sink and lie on the bottom; and a tag eaten by
+a warm-bodied predator, such as a lamnid shark or a marine mammal,
+records the predator’s body temperature.
+[`check_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/check_tag_fate.md)
+looks for each of these: periods of at least a day with depths within 5
+m, at the surface or deeper, and, with temperature, periods of at least
+3 hours more than 2 °C warmer than any water the tag recorded on earlier
+days.
+[`plot_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_tag_fate.md)
+shows them on the record.
+
+``` r
+
+fate <- check_tag_fate(archive_days, tag_ID = "data", output = TRUE, output_folder = project)
+fate
+#> Tag data: 1 period to check:
+#> - at the surface from 2000-01-02 00:00 UTC for 2 days, at 1.4 m (within 5 m)
+#> Still periods the record goes on after are most likely the animal's own behaviour, such as resting at the surface or on the bottom.
+plot_tag_fate(fate)
+```
+
+![The example tag's range of depths in each hour, with a period near the
+surface shaded.](FishDiveR_files/figure-html/tag-fate-1.png)
+
+These are signs to check, not proof: in the example, the period near the
+surface is followed by more dives, so it is the animal’s own behaviour.
+A period that lasts to the end of the record, or a warm period, gives a
+suggested release time: if the plot agrees that the record after it
+isn’t the animal’s, import the tag again with that release time.
 
 ## 2. Wavelet analysis
 
@@ -294,6 +376,101 @@ names(depth_stats)
 #> [13] "st_sd_diff"         "st_range_diff"      "st_absVV_diff"     
 #> [16] "st_dscVV_diff"      "st_ascVV_diff"      "surf_prop_diff"
 ```
+
+### Dives
+
+[`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)
+finds each dive, a period deeper than `threshold`, and measures its
+duration, maximum depth, bottom phase (deeper than 80% of its maximum
+depth), descent and ascent rates, and the surface interval after it. It
+also summarises each day’s dives. Dives are not clustered, but
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+and
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+add them to the clusters, to describe how the animal dives in each.
+Dives from the surface suit animals that return to it; for animals that
+stay deep, a deeper threshold finds excursions below it.
+
+``` r
+
+dives <- find_dives(archive_days, tag_ID = "data", threshold = 10, output = TRUE, output_folder = project)
+head(dives$dives[, c("start", "duration_s", "max_depth", "bottom_fraction", "surface_s")])
+#>                 start duration_s max_depth bottom_fraction surface_s
+#> 1 2000-01-01 00:00:00        240      16.5       1.0000000        60
+#> 2 2000-01-01 00:05:00        120      16.1       0.5000000        60
+#> 3 2000-01-01 00:08:00        600      22.8       0.1000000       180
+#> 4 2000-01-01 00:21:00        360      14.9       1.0000000       180
+#> 5 2000-01-01 00:30:00        180      18.5       0.6666667        60
+#> 6 2000-01-01 00:34:00        180      18.1       0.3333333        60
+dives$daily[, c("date_only", "dive_count", "dive_duration_median_min", "dive_depth_median")]
+#>     date_only dive_count dive_duration_median_min dive_depth_median
+#> 1  2000-01-01        106                        4             17.30
+#> 2  2000-01-02          0                       NA                NA
+#> 3  2000-01-03          0                       NA                NA
+#> 4  2000-01-04        118                        3             17.15
+#> 5  2000-01-05        115                        3             17.30
+#> 6  2000-01-06        101                        4             17.20
+#> 7  2000-01-07        100                        4             17.00
+#> 8  2000-01-08         67                        6             50.70
+#> 9  2000-01-09         57                        7             49.40
+#> 10 2000-01-10          9                       61            141.80
+```
+
+### The water column
+
+For tags with temperature (imported with `temp_col`),
+[`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
+makes a temperature profile of the water column for each day, from the
+median temperature at each depth, and measures the mixed layer depth
+(where the temperature first differs from that at 10 m by 0.5 °C), the
+thermocline (the steepest change in temperature with depth) and the
+temperatures the animal experienced. The profile covers only the depths
+the animal visited, and depths it passed through too fast to record
+leave gaps: the mixed layer depth and thermocline aren’t measured across
+gaps of more than 10 m. Like dives, the water column isn’t clustered,
+but
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+and
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+add it to the clusters.
+
+The example tag has no temperature, so here it is given a made-up water
+column, 25 °C above a thermocline at 40 m and 18 °C below it. Its deep
+dives pass through the thermocline too fast to record on most days, so
+only those days with enough records there have a mixed layer depth.
+
+``` r
+
+with_temp <- archive_days
+with_temp$temp <- 18 + 3.5 * (1 - tanh((with_temp$depth - 40) / 8))
+thermal <- thermal_structure(with_temp, tag_ID = "data")
+thermal$daily[, c("date_only", "thermal_mean_temp", "thermal_mld", "thermal_thermocline_depth", "thermal_largest_gap")]
+#>     date_only thermal_mean_temp thermal_mld thermal_thermocline_depth
+#> 1  2000-01-01          21.48456          NA                        NA
+#> 2  2000-01-02          24.99954          NA                        NA
+#> 3  2000-01-03          24.99954          NA                        NA
+#> 4  2000-01-04          21.49387          NA                        NA
+#> 5  2000-01-05          21.48513          NA                        NA
+#> 6  2000-01-06          21.49402          NA                        NA
+#> 7  2000-01-07          21.49441          NA                        NA
+#> 8  2000-01-08          20.56391    29.68595                        38
+#> 9  2000-01-09          20.68184    29.64954                        42
+#> 10 2000-01-10          19.17323          NA                        NA
+#>    thermal_largest_gap
+#> 1                  192
+#> 2                    0
+#> 3                    0
+#> 4                  158
+#> 5                  190
+#> 6                  152
+#> 7                  156
+#> 8                    4
+#> 9                    6
+#> 10                 106
+plot_thermal_structure(thermal)
+```
+
+![](FishDiveR_files/figure-html/thermal-1.png)
 
 ## 4. Principal component analysis
 
@@ -469,8 +646,9 @@ shaded grey.](FishDiveR_files/figure-html/Cluster_facet.png)
 
 [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
 gives one table with a row per day: tag, date, cluster, distance from
-the cluster centre, depth statistics and principal component scores
-(and, optionally, the coverage of each day and its position).
+the cluster centre, depth statistics and principal component scores, and
+optionally the coverage of each day, its position, its dives and the
+moon (below).
 [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
 writes a methods paragraph from the settings each step saved, with
 references, and
@@ -493,13 +671,81 @@ head(results[, 1:6])
 #> 6   data 2000-01-06       4 1.369029      100 103.091528
 ```
 
+### How the clusters follow each other
+
+[`cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md)
+describes the order of the clusters: the chance of each cluster on the
+day after each cluster, runs of consecutive days in the same cluster,
+and the clusters in each month. A day without a cluster breaks the
+sequence, and runs at the ends of a record or next to such a day are
+left out of the mean run length, as they may have been longer. A cluster
+that follows itself more often than expected if days were independent
+(`stay` against `stay_expected`) is a behaviour that persists over days.
+
+``` r
+
+sequences <- cluster_sequences(results, data_folder = project)
+sequences$persistence
+#>   cluster days runs complete_runs mean_run median_run longest_run stay
+#> 1       1    2    1             1        2          2           2  0.5
+#> 2       2    1    1             0       NA         NA           1   NA
+#> 3       3    2    1             1        2          2           2  0.5
+#> 4       4    5    2             1        4          4           4  0.6
+#>   stay_expected
+#> 1     0.2222222
+#> 2     0.1111111
+#> 3     0.2222222
+#> 4     0.4444444
+plot_cluster_sequences(sequences)
+```
+
+![](FishDiveR_files/figure-html/sequences-1.png)
+
+### The moon
+
+Many species dive differently with the moon. With `data_folder`,
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+adds the moon’s illumination (the fraction of its disc lit) and phase at
+the middle of each day, and with each tag’s GPS file the percentage of
+the night when the moon was above the horizon (see
+[`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).
+The moon isn’t clustered: it describes the clusters, and
+[`plot_cluster_moon()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_moon.md)
+shows the percentage of days of each phase in each cluster.
+`moon = FALSE` leaves it out.
+
+``` r
+
+results <- results_table(
+  kmeans_result, kmeans_data,
+  data_folder = project,
+  GPS = c(data = file.path(example_folder, "data", "GPS.csv"))
+)
+results[, c("date_only", "cluster", "moon_illumination", "moon_phase_name", "moon_up_night_pct")]
+#>     date_only cluster moon_illumination moon_phase_name moon_up_night_pct
+#> 1  2000-01-01       4       0.234231733 waning crescent         35.211268
+#> 2  2000-01-02       3       0.158302982 waning crescent         29.577465
+#> 3  2000-01-03       3       0.095721938 waning crescent         23.943662
+#> 4  2000-01-04       4       0.047897109 waning crescent         16.901408
+#> 5  2000-01-05       4       0.016023795        new moon          9.859155
+#> 6  2000-01-06       4       0.001165124        new moon          4.225352
+#> 7  2000-01-07       4       0.004241437        new moon          7.042254
+#> 8  2000-01-08       1       0.025933589        new moon         14.084507
+#> 9  2000-01-09       1       0.066517647 waxing crescent         18.571429
+#> 10 2000-01-10       2       0.125656781 waxing crescent         25.714286
+plot_cluster_moon(results)
+```
+
+![](FishDiveR_files/figure-html/moon-1.png)
+
 [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
 puts the results in one HTML file to share or keep: the days of each tag
-in each cluster, the mean of each statistic in each cluster, the cluster
-stability, the depth record of each tag by cluster, the example days and
-wavelet spectra already saved, the methods text and each day’s cluster.
-The figures are inside the file, so it opens in any web browser without
-the project folder, e.g. sent by email.
+in each cluster, the mean of each statistic in each cluster, their dives
+and the moon, how the clusters follow each other, the cluster stability,
+the depth record of each tag by cluster, the example days and wavelet
+spectra already saved, the methods text and each day’s cluster. The
+figures are inside the file, so it opens in any web browser without the
+project folder, e.g. sent by email.
 
 ``` r
 
@@ -551,7 +797,7 @@ model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = pro
 model
 #> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
 #> 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics
-#> Made with FishDiveR 1.5.0 on 2026-12-11
+#> Made with FishDiveR 1.5.0.9000 on 2026-12-16
 #>  cluster days max_distance
 #>        1    2     1.135856
 #>        2    1     0.000000
@@ -570,8 +816,8 @@ classified$days[, c("tag_ID", "date_only", "cluster", "unusual")]
 #> 5    data 2000-01-05       4   FALSE
 #> 6    data 2000-01-06       4   FALSE
 #> 7    data 2000-01-07       4    TRUE
-#> 8    data 2000-01-08       1   FALSE
-#> 9    data 2000-01-09       1   FALSE
+#> 8    data 2000-01-08       1    TRUE
+#> 9    data 2000-01-09       1    TRUE
 #> 10   data 2000-01-10       2   FALSE
 ```
 

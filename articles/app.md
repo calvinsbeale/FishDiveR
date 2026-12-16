@@ -102,6 +102,15 @@ For example:
 Each tag is checked as it is added: that its files exist, its times are
 in the right format and in order, and its time zone is recognised.
 
+The archive can also be a Wildlife Computers ‘-Series.csv’ file, the
+depth time series a pop-up satellite archival tag sends by satellite.
+Its columns are found by name, so the column numbers aren’t used; set
+any temperature column to read its temperatures. Transmitted series are
+coarse and have gaps: in step 2, set the gaps to fill longer than the
+sampling interval and lower the minimum coverage if few messages were
+received, and in step 3 choose a lower period of at least twice the
+sampling interval (e.g. 10 minutes for records every 5 minutes).
+
 ## The seven steps
 
 The steps are tabs along the top of the app, in workflow order. The
@@ -169,8 +178,15 @@ Three more settings: **Days run from** midnight to midnight or noon to
 noon (which keeps the nights of nocturnal animals whole); **Time of
 day** in the tag’s time zone or in local solar time from the tag’s GPS
 file; and whether **Depths below the surface are** positive or negative
-numbers (detected by default). Depths above the surface are set to 0 m,
-and the log reports how many there were.
+numbers (detected by default). **Surface offset** corrects the depths
+for the depth the tag reads at the surface (zero-offset correction):
+**Fixed offset** subtracts one depth from every record, and **Estimate
+drift** takes each window’s surface reading from its shallowest depths,
+if it is within the range set, and subtracts it, interpolated between
+windows. Use the estimate only for animals that reach the surface in
+most windows. The sampling check lists the windows without a surface
+reading in range. Depths above the surface are then set to 0 m, and the
+log reports how many there were.
 
 **Analyse** chooses whole days (the default) or shorter windows, each
 analysed and clustered like a day, to find behaviour that changes within
@@ -222,13 +238,23 @@ month, or as a heat map of each day. Leave the range width blank for
 about 12 ranges of round values, or set your own, e.g. 25 m or 1 °C.
 Plots can be saved to the tag’s folder.
 
+The **Tag fate** tab checks a tag’s record for periods that may not be
+the animal’s own behaviour: the tag floating at the surface after coming
+off, staying at one depth (a dead animal on the bottom), or warmer than
+the water (eaten by a warm-bodied predator). It lists the periods found,
+shades them on a plot of the record, and saves the check with the tag
+for the methods text. If the record after a period isn’t the animal’s,
+set an earlier release time in step 1 and import the tag again.
+
 ### 3. Wavelets
 
 Set the lower period, upper period and sub-octaves, then run the wavelet
 for selected tags or all tags. The tag table shows each tag’s records,
 sampling interval and **estimated memory**, and the settings of any
 existing wavelet. A warning appears if a selected tag’s wavelet may need
-more than half of your computer’s memory.
+more than half of your computer’s memory, or if the lower period is
+shorter than twice a tag’s sampling interval, the shortest period its
+record can show.
 
 To cut memory and run time, tick **Thin records before the wavelet** and
 choose an interval. Select tags in the table to see a suggested interval
@@ -268,8 +294,23 @@ statistics cover. The wavelet statistics can cover fewer days than the
 depth statistics, as they also leave out days near long gaps; days are
 matched by date for clustering. **Leave out wavelet power near the start
 and end of each tag** treats the ends of each record like gaps, leaving
-out about the first and last 1.4 days for a 24 hour upper period. Select
-a tag to view its statistics.
+out about the first and last 1.4 days for a 24 hour upper period. Tick
+**Find dives** to find each dive, a period deeper than the depth set,
+and measure it (see
+[`?find_dives`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)):
+the table’s **Dives** column counts them, and the results table and
+report in step 7 add each day’s dives and the dives of each cluster.
+Dives are not clustered. For tags with temperature, tick **Describe the
+water column** to make each day’s temperature profile and measure the
+mixed layer depth, the thermocline and the temperature the animal
+experienced (see
+[`?thermal_structure`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)),
+with the depth bins, the records a bin needs, the reference depth, the
+change that ends the mixed layer, the least change that counts as a
+thermocline, and the largest gap in a profile to measure across. The
+water column isn’t clustered either. Select a tag to view its
+statistics, its dives by day, each dive, or its water column, plotted by
+day.
 
 ### 5. PCA
 
@@ -320,27 +361,44 @@ and about how long is left.
 Plot each tag’s depth record with days coloured by cluster, and the most
 typical days of each cluster, optionally with night shaded. The time
 taken to make the example-day plots is shown under **Create plots**.
+**How the clusters follow each other** plots the chance of each cluster
+on the day after each cluster, or the clusters in each month, with each
+cluster’s runs of consecutive days and how often it follows itself
+compared with chance (see
+[`?cluster_sequences`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md));
+the runs and transitions can be downloaded. **Clusters by moon phase**
+shows the percentage of days of each phase of the moon in each cluster,
+to see whether a behaviour follows the moon. **Water column by cluster**
+plots a tag’s daily temperature profiles, with the mixed layer depth,
+the thermocline and each day’s cluster, for tags whose water column was
+described in step 4.
 
 **Results table, methods and report** downloads one table with a row per
-day (tag, date, cluster, position, statistics and principal component
-scores), a methods paragraph describing the settings used, with
-references, and an R script of the FishDiveR code that repeats the
-analysis with those settings (from
+day (tag, date, cluster, position, statistics, principal component
+scores, dives, the water column and the moon), a methods paragraph
+describing the settings used, with references, and an R script of the
+FishDiveR code that repeats the analysis with those settings (from
 [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)).
 The script is commented for readers who don’t know FishDiveR,
 e.g. reviewers of a paper: it says what each step does and what its
 settings mean, checks the FishDiveR version, makes the main figures, and
 runs on another computer by changing two folder paths at the top. Keep
 it with your results, share it with a paper, or use it to carry on in R.
+**Add the moon** (ticked by default) adds each day’s moon illumination
+and phase to the table, methods text, script and report and, for tags
+with a GPS file, the percentage of the night when the moon was up (see
+[`?moon_by_day`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md));
+the moon isn’t clustered.
 
 **Download report (HTML)** downloads the results as one HTML file to
 share or keep (from
 [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)):
 the days of each tag in each cluster, the mean of each statistic in each
-cluster, the cluster stability, each tag’s depth record by cluster, the
-example days and wavelet spectra made so far, the methods text and each
-day’s cluster. The figures are inside the file, so it opens in any web
-browser without the project folder.
+cluster, their dives, water temperature and the moon, how the clusters
+follow each other, the cluster stability, each tag’s depth record by
+cluster, the example days and wavelet spectra made so far, the methods
+text and each day’s cluster. The figures are inside the file, so it
+opens in any web browser without the project folder.
 
 ## Tips
 

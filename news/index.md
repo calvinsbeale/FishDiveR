@@ -1,6 +1,6 @@
 # Changelog
 
-## FishDiveR (development version)
+## FishDiveR 1.6.0
 
 ### Correcting the surface offset
 

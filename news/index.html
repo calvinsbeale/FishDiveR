@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,28 +39,28 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="fishdiver-development-version">FishDiveR (development version)<a class="anchor" aria-label="anchor" href="#fishdiver-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.6.0" id="fishdiver-160">FishDiveR 1.6.0<a class="anchor" aria-label="anchor" href="#fishdiver-160"></a></h2>
 <div class="section level3">
-<h3 id="correcting-the-surface-offset-development-version">Correcting the surface offset<a class="anchor" aria-label="anchor" href="#correcting-the-surface-offset-development-version"></a></h3>
+<h3 id="correcting-the-surface-offset-1-6-0">Correcting the surface offset<a class="anchor" aria-label="anchor" href="#correcting-the-surface-offset-1-6-0"></a></h3>
 <ul><li>
 <code><a href="../reference/import_tag_data.html">import_tag_data()</a></code> has a new <code>surface_offset</code> argument, to correct the depths for the depth the tag reads at the surface, which can drift during a deployment (zero-offset correction). It takes a fixed offset in metres to subtract from every depth, e.g. what the tag read on deck, or the new <code><a href="../reference/surface_drift.html">surface_drift()</a></code>, which estimates the offset as it drifts: each window of time’s surface reading is the 2nd percentile of its depths (after a running median of 3 records), kept if it is between -5 and 2 m, then interpolated between windows and subtracted. Windows where the animal didn’t reach the surface get the offset of the windows either side, with a warning if that is most of them. The default, 0, leaves the depths as recorded, as before.</li>
 <li>The windows and the offset found in each are kept in <code>attr(archive, "depth_check")$surface_offset</code>, and the setting with the import settings. <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include it, and <code><a href="../reference/classify_days.html">classify_days()</a></code> warns if a tag’s surface offset differs from the model’s tags’.</li>
 <li>In the app, step 2 has a <strong>Surface offset</strong> setting (none, a fixed offset, or estimated drift with its window and range), and the sampling check of each tag lists the windows without a surface reading.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="dives-development-version">Dives<a class="anchor" aria-label="anchor" href="#dives-development-version"></a></h3>
+<h3 id="dives-1-6-0">Dives<a class="anchor" aria-label="anchor" href="#dives-1-6-0"></a></h3>
 <ul><li>New <code><a href="../reference/find_dives.html">find_dives()</a></code> finds each dive of a depth record, a period deeper than a threshold (5 m by default), and measures its duration, maximum and mean depth, bottom phase (from the first to the last record deeper than 80% of its maximum depth), descent and ascent times and rates, and the surface interval after it. Dives running into the ends of the record, or with records in long gaps, are marked and left out of the daily summary: each day’s number of dives, percentage of time deeper than the threshold, and median dive duration, maximum depth, bottom phase fraction, descent and ascent rates and surface interval. For animals that stay deep, a deeper threshold finds excursions below it.</li>
 <li>Dives are described, not clustered. <code><a href="../reference/results_table.html">results_table()</a></code> adds each day’s dive summary (its columns starting <code>dive_</code>), <code><a href="../reference/results_report.html">results_report()</a></code> has a table of the dives in each cluster, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include them.</li>
 <li>In the app, step 4 has <strong>Find dives</strong>, with the dive depth, bottom phase and shortest dive, a <strong>Dives</strong> column in the tag table, and the daily summary and each dive in its viewer.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="the-moon-development-version">The moon<a class="anchor" aria-label="anchor" href="#the-moon-development-version"></a></h3>
+<h3 id="the-moon-1-6-0">The moon<a class="anchor" aria-label="anchor" href="#the-moon-1-6-0"></a></h3>
 <ul><li>New <code><a href="../reference/moon_phase.html">moon_phase()</a></code> gives the fraction of the moon’s disc lit and its phase (0 to 1, with a name from eight equal parts of the cycle: new moon, waxing crescent, first quarter and so on) at any times. New <code><a href="../reference/moon_by_day.html">moon_by_day()</a></code> gives them at the middle of each day (or window) of a tag and, from a GPS file, the percentage of the night (sun below the horizon) when the moon was above the horizon, every 10 minutes. The calculations follow SunCalc, as the sunrise and sunset times do, so no package is added.</li>
 <li>The moon is described, not clustered. <code><a href="../reference/results_table.html">results_table()</a></code> has a new <code>moon</code> argument, <code>TRUE</code> by default: with <code>data_folder</code> it adds each day’s <code>moon_illumination</code>, <code>moon_phase</code>, <code>moon_phase_name</code> and, with GPS files, <code>moon_up_night_pct</code>. New <code><a href="../reference/plot_cluster_moon.html">plot_cluster_moon()</a></code> plots the percentage of days of each phase in each cluster. <code><a href="../reference/results_report.html">results_report()</a></code> has a table and this plot of the moon in each cluster, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> describe it; all three take <code>GPS</code> and <code>moon</code>.</li>
 <li>In the app, step 7 has a <strong>Clusters by moon phase</strong> plot, and <strong>Add the moon</strong> adds it to the results table, methods text, R script and report.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="how-the-clusters-follow-each-other-development-version">How the clusters follow each other<a class="anchor" aria-label="anchor" href="#how-the-clusters-follow-each-other-development-version"></a></h3>
+<h3 id="how-the-clusters-follow-each-other-1-6-0">How the clusters follow each other<a class="anchor" aria-label="anchor" href="#how-the-clusters-follow-each-other-1-6-0"></a></h3>
 <ul><li>New <code><a href="../reference/cluster_sequences.html">cluster_sequences()</a></code> describes the order of the clusters in each tag’s record: the number of times each cluster is followed by each other on the next day (or window) and the chance of each, runs of consecutive days in the same cluster, and the days in each cluster in each month. A day without a cluster breaks the sequence. Runs at the ends of a record, or next to a day without a cluster, are marked incomplete, as they may have been longer, and left out of the mean and median run length. Each cluster’s chance of the same cluster on the next day is given with the chance expected if days were independent, to show whether a behaviour persists. The order of windows comes from each tag’s archive. With <code>output = TRUE</code> it saves the transitions, runs, persistence and months as csv files.</li>
 <li>New <code><a href="../reference/plot_cluster_sequences.html">plot_cluster_sequences()</a></code> plots the chance of each cluster on the next day, or the clusters in each month.</li>
 <li>
@@ -68,14 +68,14 @@
 <li>In the app, step 7 has a <strong>How the clusters follow each other</strong> card, with both plots, the persistence of each cluster, and the runs and transitions to download.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="the-water-column-development-version">The water column<a class="anchor" aria-label="anchor" href="#the-water-column-development-version"></a></h3>
+<h3 id="the-water-column-1-6-0">The water column<a class="anchor" aria-label="anchor" href="#the-water-column-1-6-0"></a></h3>
 <ul><li>New <code><a href="../reference/thermal_structure.html">thermal_structure()</a></code> describes the water column from a tag’s temperature records: for each day (or window), a temperature profile from the median temperature of the real records in each depth bin (2 m by default, with at least 3 records), the mixed layer depth (the first depth below 10 m where the temperature differs from that at 10 m by at least 0.5 degrees C, interpolated between bins; differences either way count), the thermocline (the depth of the steepest change in temperature, if at least 0.05 degrees C per m), the temperatures at the reference depth and the deepest depth, and the mean temperature the animal experienced. Depths an animal passes through too fast to record leave gaps in a profile: the mixed layer depth and thermocline aren’t measured across gaps of more than 10 m, and each day’s largest gap is given. All the settings can be changed. The profile covers only the depths the animal visited.</li>
 <li>New <code><a href="../reference/plot_thermal_structure.html">plot_thermal_structure()</a></code> plots each day’s profile with the mixed layer depth and thermocline and, given the results table, each day’s cluster above.</li>
 <li>The water column is described, not clustered. <code><a href="../reference/results_table.html">results_table()</a></code> adds each day’s values (its columns starting <code>thermal_</code>), <code><a href="../reference/results_report.html">results_report()</a></code> has a table of the water column in each cluster with each tag’s profiles by cluster, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include it.</li>
 <li>In the app, step 4 has <strong>Describe the water column</strong> for tags with temperature, with its settings, a <strong>Water column</strong> column in the tag table, and the profiles and daily values in its viewer. Step 7 has a <strong>Water column by cluster</strong> plot.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="pop-up-satellite-tags-development-version">Pop-up satellite tags<a class="anchor" aria-label="anchor" href="#pop-up-satellite-tags-development-version"></a></h3>
+<h3 id="pop-up-satellite-tags-1-6-0">Pop-up satellite tags<a class="anchor" aria-label="anchor" href="#pop-up-satellite-tags-1-6-0"></a></h3>
 <ul><li>
 <code><a href="../reference/import_tag_data.html">import_tag_data()</a></code> reads Wildlife Computers ‘-Series.csv’ files, the depth (and temperature) time series of pop-up satellite archival tags such as the MiniPAT and sPAT, as transmitted by satellite or from the Data Portal. They are recognised by their column names: the date-times come from the ‘Day’ and ‘Time’ columns and the depths from ‘Depth’, so the column numbers aren’t needed, and the temperatures are read if <code>temp_col</code> is set. A repeated record at the same time is left out.</li>
 <li>New <code><a href="../reference/read_psat_series.html">read_psat_series()</a></code> reads a Series file on its own, keeping each value’s resolution (‘DRange’ and ‘TRange’: transmitted values are compressed, so deep records can be known only to within several metres). The resolution is kept with the import settings, and <code><a href="../reference/methods_text.html">methods_text()</a></code> describes the tags’ Series files and their resolution. <code><a href="../reference/r_script.html">r_script()</a></code> imports them without column numbers.</li>
@@ -85,14 +85,14 @@
 <li>In the app, step 1 says when a tag’s archive is a Series file, read by its column names.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="checking-a-tags-fate-development-version">Checking a tag’s fate<a class="anchor" aria-label="anchor" href="#checking-a-tags-fate-development-version"></a></h3>
+<h3 id="checking-a-tags-fate-1-6-0">Checking a tag’s fate<a class="anchor" aria-label="anchor" href="#checking-a-tags-fate-1-6-0"></a></h3>
 <ul><li>New <code><a href="../reference/check_tag_fate.html">check_tag_fate()</a></code> looks through a tag’s record for periods that may not be the animal’s own behaviour, to check before analysis: the tag floating at the surface after coming off or releasing early, staying at one depth (a dead animal, or a shed tag, on the bottom), or warmer than any water it recorded on earlier days (eaten by a warm-bodied predator). It summarises the real records of each hour, and flags periods of at least <code>still_hours</code> (24) with depths within <code>still_range</code> (5 m), at the surface if no deeper than <code>surface_depth</code> (2 m), and, with temperature, periods of at least <code>warm_hours</code> (3) in which every temperature is more than <code>warm_margin</code> (2 °C) warmer. A period that lasts to the end of the record, or any warm period, gives a suggested release time, to set if the check agrees. These are signs, not proof: animals also rest at the surface or on the bottom.</li>
 <li>New <code><a href="../reference/plot_tag_fate.html">plot_tag_fate()</a></code> plots each hour’s range of depths, coloured by temperature, with the periods found shaded.</li>
 <li>The check is saved with the tag as ‘tag_fate.rds’ and ‘tag_fate.csv’. <code><a href="../reference/methods_text.html">methods_text()</a></code> describes it, with references to Musyl et al. (2011) and Kerstetter et al. (2004), and <code><a href="../reference/r_script.html">r_script()</a></code> runs it after the import.</li>
 <li>In the app, step 2 has a <strong>Tag fate</strong> tab with the settings, the periods found, the plot and Save PNG.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-1-6-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-6-0"></a></h3>
 <ul><li>
 <code><a href="../reference/methods_text.html">methods_text()</a></code> described the moon even without a clustering; it now does so only with one, as the moon describes the clusters.</li>
 <li>

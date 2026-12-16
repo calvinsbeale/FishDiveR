@@ -3,7 +3,7 @@
 #' `results_report` writes the results of a clustering, or of days classified
 #' with [classify_days()], as one HTML file to share or keep with the
 #' analysis: the days of each tag in each cluster, the mean of each statistic
-#' in each cluster, their dives and the moon, how the clusters follow each
+#' in each cluster, their dives, water temperature and the moon, how the clusters follow each
 #' other, the cluster stability, figures
 #' and the methods text, with a table of each day's cluster. The figures are inside the file, so it can
 #' be opened anywhere, e.g. sent by email, without the project folder.
@@ -83,6 +83,7 @@ results_report <- function(data_folder,
     report_counts(days, k, colours),
     report_profiles(days, k, colours),
     report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
+    report_thermal(days, data_folder, k, colours, palette),
     report_moon(days, k, colours, palette),
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
@@ -251,7 +252,7 @@ report_counts <- function(days, k, colours) {
 #' @noRd
 report_profiles <- function(days, k, colours) {
   skip <- c("tag_ID", "date_only", "cluster", "distance", "coverage", "lat", "lon", "gps_filled", "unusual", "percentile")
-  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^(dive|moon)_", names(days))]
+  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^(dive|moon|thermal)_", names(days))]
   if (length(vars) == 0) return(NULL)
   cluster <- factor(days$cluster, levels = seq_len(k))
   means <- vapply(vars, function(v) {
@@ -295,6 +296,59 @@ report_dives <- function(summary, k, colours) {
       "clustered: they describe the clusters found from the wavelet and depth statistics.</p>"
     ),
     html_table(df, header = c("Dives", cluster_headers(k, colours)))
+  )
+}
+
+#' The water column in each cluster, with each tag's profiles by day
+#' @noRd
+report_thermal <- function(days, data_folder, k, colours, palette) {
+  summary <- cluster_thermal_summary(days, k)
+  if (is.null(summary) || sum(summary$profiles) == 0) return(NULL)
+  unit <- if (!is.null(days$window)) "windows" else "days"
+  fmt <- function(x) ifelse(is.finite(x), formatC(signif(x, 3), format = "fg", digits = 3), "")
+  deg <- paste0(intToUtf8(176), "C")
+  rows <- list(
+    format(summary$profiles),
+    fmt(summary$mean_temp),
+    fmt(summary$ref_temp),
+    fmt(summary$deep_temp),
+    format(summary$mld_days),
+    fmt(summary$mld),
+    fmt(summary$thermocline_depth),
+    fmt(summary$gradient_max),
+    fmt(summary$deepest)
+  )
+  names(rows) <- c(
+    paste0(toupper(substring(unit, 1, 1)), substring(unit, 2), " with a profile"), paste0("Mean temperature experienced (", deg, ")"),
+    paste0("Temperature at the reference depth (", deg, ")"), paste0("Temperature at the deepest depth (", deg, ")"),
+    paste0(toupper(substring(unit, 1, 1)), substring(unit, 2), " with a mixed layer depth"), "Mixed layer depth (m)",
+    "Thermocline depth (m)", paste0("Steepest change (", deg, " per m)"), "Deepest depth of the profile (m)"
+  )
+  df <- data.frame("Water column" = names(rows), do.call(rbind, rows), check.names = FALSE)
+  figures <- lapply(unique(days$tag_ID), function(tag) {
+    thermal <- if (!is.null(data_folder)) read_thermal(data_folder, tag)
+    if (is.null(thermal) || nrow(thermal$profiles) == 0) return(NULL)
+    tryCatch(
+      report_plot(
+        plot_thermal_structure(thermal, results = days, palette = palette),
+        paste0("The water column of tag ", tag, ": the median temperature at each depth on each ", sub("s$", "", unit),
+               ", with the mixed layer depth, the thermocline and the cluster of each ", sub("s$", "", unit), " above."),
+        9, 4.5
+      ),
+      error = function(e) NULL
+    )
+  })
+  c(
+    "<h2>Water temperature in each cluster</h2>",
+    paste0(
+      "<p>The water column of the ", unit, " in each cluster, from the temperature profile of each ", sub("s$", "", unit),
+      " (see <code>thermal_structure()</code>): the number of ", unit, " with a profile, and the median of each measure. ",
+      "The profiles cover only the depths the ", if (length(unique(days$tag_ID)) == 1) "animal" else "animals", " visited, and the ",
+      "mixed layer depth is missing where a profile didn't reach the reference depth or leave the mixed layer, or ",
+      "passed through its bottom too fast to record. The water column was not clustered: it describes the clusters.</p>"
+    ),
+    html_table(df, header = c("Water column", cluster_headers(k, colours))),
+    unlist(figures)
   )
 }
 

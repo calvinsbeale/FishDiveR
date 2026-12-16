@@ -10,8 +10,8 @@
 #' @param kmeans_data The data clustered, from [combine_data()].
 #' @param data_folder Optional. The folder of the tags' outputs, to add each
 #'   day's coverage (the percentage of its records that were real, not filled),
-#'   its dives, for tags whose dives were found by [find_dives()], and the
-#'   moon.
+#'   its dives, for tags whose dives were found by [find_dives()], its water
+#'   column, for tags with [thermal_structure()], and the moon.
 #' @param GPS Optional. The GPS csv file of each tag, as a character vector
 #'   named by tag ID, to add each day's position ('lat', 'lon', and
 #'   'gps_filled' for positions filled in a gap), and the percentage of the
@@ -28,7 +28,8 @@
 #'   'distance' (from the cluster centre, in the standardised units clustered),
 #'   optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
 #'   statistics and principal component scores, and optionally the daily dive
-#'   summary of [find_dives()] (its columns starting 'dive_') and the moon
+#'   summary of [find_dives()] (its columns starting 'dive_'), the water
+#'   column of [thermal_structure()] (its columns starting 'thermal_') and the moon
 #'   ('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
 #'   files, 'moon_up_night_pct'; see [moon_by_day()]).
 #'
@@ -113,6 +114,15 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
     at <- match(out_key, dive_key)
     for (col in dive_cols) out[[col]] <- dive_stats[[col]][at]
   }
+  # Each day's water column, for tags with thermal_structure()
+  thermal_stats <- if (!is.null(data_folder)) read_thermal_stats(data_folder, unique(out$tag_ID))
+  if (!is.null(thermal_stats)) {
+    thermal_cols <- grep("^thermal_", names(thermal_stats), value = TRUE)
+    thermal_key <- paste(thermal_stats$tag_ID, if (windowed) window_key(thermal_stats$date_only, thermal_stats$window) else format(thermal_stats$date_only))
+    out_key <- paste(out$tag_ID, if (windowed) window_key(out$date_only, out$window) else format(out$date_only))
+    at <- match(out_key, thermal_key)
+    for (col in thermal_cols) out[[col]] <- as.numeric(thermal_stats[[col]][at])
+  }
   # The moon on each day, for tags with an archive
   if (length(moon_days) > 0) {
     moon_cols <- c("moon_illumination", "moon_phase", "moon_phase_name")
@@ -185,6 +195,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   wave_stats <- per_tag("3_Stats", "wavelet_stats_settings.rds")
   depth <- per_tag("3_Stats", "depth_stats_settings.rds")
   dive_settings <- per_tag("3_Stats", "dive_settings.rds")
+  thermal_settings <- per_tag("3_Stats", "thermal_settings.rds")
   # Days classified with a saved model (see classify_days()) have the
   # model's PCA and clusters
   classified <- inherits(kmeans_result, "FishDiveR_classified")
@@ -337,6 +348,18 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   # Dives
   dive_text <- dive_methods(dive_settings, windowed)
   if (nzchar(dive_text)) text <- c(text, dive_text)
+
+  # The water column
+  thermal_text <- thermal_methods(thermal_settings, windowed)
+  if (nzchar(thermal_text)) {
+    text <- c(text, thermal_text)
+    refs <- c(refs, deboyer = paste0(
+      "de Boyer Mont", intToUtf8(233), "gut, C., Madec, G., Fischer, A. S., Lazar, A., & Iudicone, D. (2004). Mixed layer depth over the ",
+      "global ocean: An examination of profile data and a profile-based climatology. Journal of Geophysical Research, 109, C12003. ",
+      "https://doi.org/10.1029/2004JC002378"
+    ))
+    used <- c(used, "deboyer")
+  }
 
   # PCA
   if (!is.null(pca)) {

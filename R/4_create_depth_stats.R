@@ -161,9 +161,11 @@ create_depth_stats <- function(archive,
   # Keep the archive's attributes from regularise_archive(), to save them again
   original <- archive
 
-  # Keep only 'date', 'depth' , and 'date_only' columns, and the gap flags
+  # Keep only 'date', 'depth' , and 'date_only' columns, the gap flags and
+  # any temperature, as the archive is saved again with diel statistics
   gap_cols <- intersect(c("filled", "long_gap"), names(archive))
-  archive <- as.data.frame(archive)[c("date", "depth", "date_only", if (windowed) "window", gap_cols)]
+  temp_col <- intersect("temp", names(archive))
+  archive <- as.data.frame(archive)[c("date", "depth", if (length(temp_col) > 0) temp_col, "date_only", if (windowed) "window", gap_cols)]
   by_cols <- c("date_only", if (windowed) "window")
 
   # Convert to data.table for efficiency
@@ -396,7 +398,7 @@ create_depth_stats <- function(archive,
 
       # Reorder columns
       archive <- as.data.frame(archive)
-      archive <- archive[, c("date", "depth", "date_only", gap_cols, "VV_ms", "sunrise", "sunset", "date_tz_adjusted", "daytime")]
+      archive <- archive[, c("date", "depth", temp_col, "date_only", gap_cols, "VV_ms", "sunrise", "sunset", "date_tz_adjusted", "daytime")]
 
       # Convert to data.table for efficiency
       data.table::setDT(archive)

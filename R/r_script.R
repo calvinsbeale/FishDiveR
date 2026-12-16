@@ -75,7 +75,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       wavelet = read_if(data_folder, tag, "1_Wavelets", "wavelet_meta.rds"),
       wave_stats = read_if(data_folder, tag, "3_Stats", "wavelet_stats_settings.rds"),
       depth = read_if(data_folder, tag, "3_Stats", "depth_stats_settings.rds"),
-      dives = read_if(data_folder, tag, "3_Stats", "dive_settings.rds")
+      dives = read_if(data_folder, tag, "3_Stats", "dive_settings.rds"),
+      thermal = read_if(data_folder, tag, "3_Stats", "thermal_settings.rds")
     )
   })
 
@@ -222,6 +223,9 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     script_comment("- create_depth_stats() calculates each day's depth statistics.", indent = 2),
     if (any(vapply(settings, function(s) !is.null(s$dives), logical(1)))) {
       script_comment("- find_dives() finds and measures each dive, and summarises each day's dives (they are not clustered).", indent = 2)
+    },
+    if (any(vapply(settings, function(s) !is.null(s$thermal), logical(1)))) {
+      script_comment("- thermal_structure() makes each day's temperature profile and measures the mixed layer and thermocline (not clustered).", indent = 2)
     },
     ""
   )
@@ -445,6 +449,32 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         ""
       )
     }
+
+    thermal <- settings[[tag]]$thermal
+    if (!is.null(thermal)) {
+      differs <- function(name, default) if (!isTRUE(all.equal(thermal[[name]], default))) thermal[[name]]
+      lines <- c(
+        lines,
+        script_comment(
+          "Water column: each day's temperature profile in ", thermal$bin_width, " m bins (at least ", thermal$min_records,
+          " records each), the mixed layer depth (a change of ", thermal$delta_t, " degrees C from ", thermal$reference_depth,
+          " m) and the thermocline (the steepest change, if at least ", thermal$min_gradient, " degrees C per m), not across gaps of more than ",
+          thermal$max_gap, " m. Saved in the 3_Stats folder."
+        ),
+        script_call("thermal_structure", list(
+          archive = script_code("archive_days"), tag_ID = tag,
+          bin_width = differs("bin_width", 2),
+          min_records = differs("min_records", 3),
+          reference_depth = differs("reference_depth", 10),
+          delta_t = differs("delta_t", 0.5),
+          min_gradient = differs("min_gradient", 0.05),
+          max_gap = differs("max_gap", 10),
+          output = TRUE, output_folder = script_code("project"), verbose = TRUE
+        ), "thermal"),
+        "plot_thermal_structure(thermal)",
+        ""
+      )
+    }
   }
 
   # The results table, methods text and figures
@@ -458,7 +488,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       script_comment(
         "results_table() writes one table with a row for each day: tag, date, cluster, ",
         if (length(gps) > 0) "position (from the GPS files), ", "statistics, principal component scores, ",
-        "dives (if found)",
+        "dives and the water column (if found)",
         if (isTRUE(moon)) {
           paste0(
             " and the moon's illumination and phase",

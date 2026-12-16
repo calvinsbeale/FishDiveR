@@ -195,6 +195,56 @@ mod_stats_ui <- function(id) {
           )
         )
       ),
+      shiny::checkboxInput(
+        ns("find_thermal"),
+        shiny::tagList(
+          "Describe the water column (tags with temperature) ",
+          help_tip(paste(
+            "Makes a temperature profile of the water column for each day, from the median temperature at each depth,",
+            "and measures the mixed layer depth, the thermocline and the temperature the animal experienced. The profile",
+            "covers only the depths the animal visited. Not clustered: it describes the clusters in the results table and",
+            "report (step 7). Tags without temperature are skipped. See ?thermal_structure."
+          ), wide = TRUE)
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.find_thermal",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "200px",
+          fill = FALSE,
+          shiny::numericInput(
+            ns("thermal_bin"),
+            shiny::tagList("Depth bins (m) ", help_tip("Each day's records are put in depth bins this deep; each bin's median temperature makes the profile.")),
+            value = 2, min = 0.1, step = 1
+          ),
+          shiny::numericInput(
+            ns("thermal_min_records"),
+            shiny::tagList("Records a bin needs ", help_tip("Bins with fewer records a day are left out of that day's profile.")),
+            value = 3, min = 1, step = 1
+          ),
+          shiny::numericInput(
+            ns("thermal_ref"),
+            shiny::tagList("Reference depth (m) ", help_tip("The mixed layer depth is measured from the temperature at this depth, deep enough to avoid daily surface warming.")),
+            value = 10, min = 0, step = 1
+          ),
+          shiny::numericInput(
+            ns("thermal_delta"),
+            shiny::tagList(paste0("Mixed layer change (", intToUtf8(176), "C) "), help_tip("The bottom of the mixed layer is the first depth below the reference depth where the temperature differs from it by this much.")),
+            value = 0.5, min = 0.01, step = 0.1
+          ),
+          shiny::numericInput(
+            ns("thermal_gradient"),
+            shiny::tagList(paste0("Thermocline (", intToUtf8(176), "C per m) "), help_tip("The steepest change in temperature with depth counts as a thermocline if at least this.")),
+            value = 0.05, min = 0, step = 0.01
+          ),
+          shiny::numericInput(
+            ns("thermal_gap"),
+            shiny::tagList("Largest gap (m) ", help_tip("Depths an animal passed through too fast to record leave gaps in a profile. The mixed layer depth and thermocline aren't measured across larger gaps.")),
+            value = 10, min = 0.1, step = 1
+          )
+        )
+      ),
       DT::DTOutput(ns("tag_table"), fill = FALSE),
       shiny::uiOutput(ns("warnings")),
       shiny::div(
@@ -212,11 +262,17 @@ mod_stats_ui <- function(id) {
         shiny::selectInput(ns("view_tag"), "Tag", choices = NULL),
         shiny::radioButtons(
           ns("view_stats"), "Show",
-          choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave", "Dives by day" = "dive_daily", "Each dive" = "dives"),
+          choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave", "Dives by day" = "dive_daily", "Each dive" = "dives", "Water column" = "thermal"),
           inline = TRUE
         )
       ),
       shiny::uiOutput(ns("view_note")),
+      shiny::conditionalPanel(
+        "input.view_stats == 'thermal'",
+        ns = ns,
+        shiny::plotOutput(ns("thermal_plot"), height = "380px"),
+        shiny::div(class = "mb-2", shiny::actionButton(ns("save_thermal"), "Save PNG to tag folder"))
+      ),
       DT::DTOutput(ns("stats_table"), fill = FALSE)
     )
   )
@@ -229,7 +285,8 @@ stats_files <- function(project_folder, tag_ID) {
     wave = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_waveStats.csv")),
     depth = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_depthStats.csv")),
     dive_daily = file.path(project_folder, tag_ID, "3_Stats", "dive_stats.csv"),
-    dives = file.path(project_folder, tag_ID, "3_Stats", "dives.csv")
+    dives = file.path(project_folder, tag_ID, "3_Stats", "dives.csv"),
+    thermal = file.path(project_folder, tag_ID, "3_Stats", "thermal_stats.csv")
   )
 }
 
@@ -259,6 +316,23 @@ mod_stats_server <- function(id, state) {
       list(threshold = threshold, bottom = bottom / 100, min_duration_s = if (number(shortest)) shortest)
     }
 
+    # The thermal_structure() settings: NULL when off, NA if not valid
+    thermal_settings <- function() {
+      if (!isTRUE(input$find_thermal)) return(NULL)
+      number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+      bin <- input$thermal_bin
+      min_records <- input$thermal_min_records
+      ref <- input$thermal_ref
+      delta <- input$thermal_delta
+      gradient <- input$thermal_gradient
+      gap <- input$thermal_gap
+      if (!number(bin) || bin <= 0 || !number(min_records) || min_records < 1 || min_records != floor(min_records) ||
+        !number(ref) || ref < 0 || !number(delta) || delta <= 0 || !number(gradient) || gradient < 0 || !number(gap) || gap < bin) {
+        return(NA)
+      }
+      list(bin_width = bin, min_records = min_records, reference_depth = ref, delta_t = delta, min_gradient = gradient, max_gap = gap)
+    }
+
     # The surface threshold, the create_depth_stats() default until set
     surface_threshold <- function() {
       x <- input$surface_threshold
@@ -285,6 +359,7 @@ mod_stats_server <- function(id, state) {
         wave_days = vapply(files, function(f) stats_days(f$wave), integer(1)),
         depth_days = vapply(files, function(f) stats_days(f$depth), integer(1)),
         dives = vapply(files, function(f) stats_days(f$dives), integer(1)),
+        thermal_days = vapply(files, function(f) stats_days(f$thermal), integer(1)),
         stringsAsFactors = FALSE
       )
     })
@@ -332,6 +407,7 @@ mod_stats_server <- function(id, state) {
         `Depth stats` = ifelse(is.na(info$depth_days), "", paste(info$depth_days, unit)),
         `Day/night from` = diel_source(info),
         Dives = ifelse(is.na(info$dives), "", format(info$dives, big.mark = ",")),
+        `Water column` = ifelse(is.na(info$thermal_days), "", paste(info$thermal_days, unit)),
         check.names = FALSE
       )
       selection <- list(mode = "multiple", selected = shiny::isolate(input$tag_table_rows_selected))
@@ -385,6 +461,13 @@ mod_stats_server <- function(id, state) {
       if (identical(dive_args, NA)) {
         problems <- c(problems, "Enter a dive depth of 0 m or more, a bottom phase from 1 to 99% and a shortest dive of 0 s or more (or empty).")
       }
+      thermal_args <- thermal_settings()
+      if (identical(thermal_args, NA)) {
+        problems <- c(problems, paste(
+          "Enter water column settings above 0: depth bins, a whole number of records, a reference depth (0 or more), a mixed layer",
+          "change, a thermocline (0 or more) and a largest gap no smaller than the depth bins."
+        ))
+      }
       if (length(problems) > 0) {
         shiny::showNotification(paste(problems, collapse = " "), type = "error", duration = 10)
         return(FALSE)
@@ -396,7 +479,7 @@ mod_stats_server <- function(id, state) {
         use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
         job_unit(
           tag,
-          function(tag, project, wavelet, kept, mask_ends, depth_args, dive_args) {
+          function(tag, project, wavelet, kept, mask_ends, depth_args, dive_args, thermal_args) {
             wave_res <- if (wavelet && !kept) {
               # Made with the wavelet in step 3, which wasn't kept
               stats_settings <- file.path(project, tag, "3_Stats", "wavelet_stats_settings.rds")
@@ -445,7 +528,25 @@ mod_stats_server <- function(id, state) {
               unlink(dive_files)
               list(ok = TRUE, log = "Removed the dives found before, as Find dives is off.")
             }
-            list(wave = wave_res, depth = depth_res, dives = dive_res)
+            # The water column, or else none left from earlier settings
+            thermal_files <- file.path(project, tag, "3_Stats", c("thermal_profiles.csv", "thermal_stats.csv", "thermal_settings.rds"))
+            thermal_res <- if (!is.null(thermal_args)) {
+              job_detail("Water column")
+              archive <- readRDS(file.path(project, tag, "archive_days.rds"))
+              if (!has_temperature(archive)) {
+                unlink(thermal_files)
+                list(ok = TRUE, log = "Skipped the water column: the tag has no temperature data.")
+              } else {
+                run_logged({
+                  do.call(thermal_structure, c(list(archive = archive, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE), thermal_args))
+                  invisible(NULL)
+                })
+              }
+            } else if (any(file.exists(thermal_files))) {
+              unlink(thermal_files)
+              list(ok = TRUE, log = "Removed the water column made before, as Describe the water column is off.")
+            }
+            list(wave = wave_res, depth = depth_res, dives = dive_res, thermal = thermal_res)
           },
           args = list(
             tag = tag,
@@ -454,6 +555,7 @@ mod_stats_server <- function(id, state) {
             kept = isTRUE(row$kept),
             mask_ends = isTRUE(input$mask_ends),
             dive_args = dive_args,
+            thermal_args = thermal_args,
             depth_args = list(
               diel = isTRUE(input$diel),
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
@@ -483,7 +585,9 @@ mod_stats_server <- function(id, state) {
             status <- if (wave_res$ok && depth_res$ok) "done" else if (depth_res$ok) "depth statistics only" else "FAILED"
             dive_res <- res$value$dives
             if (!is.null(dive_res) && !dive_res$ok && status == "done") status <- "dives FAILED"
-            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, dive_res$log, "")
+            thermal_res <- res$value$thermal
+            if (!is.null(thermal_res) && !thermal_res$ok && status == "done") status <- "water column FAILED"
+            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, dive_res$log, thermal_res$log, "")
           }
           stats_log(c(stats_log(), lines))
           state$refresh <- state$refresh + 1
@@ -547,6 +651,31 @@ mod_stats_server <- function(id, state) {
       first <- intersect("date_only", names(stats))
       stats <- stats[, c(first, setdiff(names(stats), first)), drop = FALSE]
       DT::datatable(stats, rownames = FALSE, selection = "none", class = "display nowrap", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
+    })
+
+    # The water column of the tag shown
+    thermal_plot <- shiny::reactive({
+      state$refresh
+      shiny::req(input$view_tag, identical(input$view_stats, "thermal"))
+      thermal <- read_thermal(state$project, input$view_tag)
+      shiny::validate(shiny::need(!is.null(thermal), "No water column for this tag yet: tick 'Describe the water column' and run its statistics (it needs temperature data)."))
+      shiny::validate(shiny::need(nrow(thermal$profiles) > 0, "No depth bin had enough records for a profile."))
+      plot_thermal_structure(thermal)
+    })
+    output$thermal_plot <- shiny::renderPlot(thermal_plot(), res = 96)
+    shiny::observeEvent(input$save_thermal, {
+      file <- file.path(state$project, input$view_tag, "3_Stats", "water_column.png")
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = thermal_plot(), width = 10, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
     })
 
     # For Run all: make the statistics the imported tags don't have yet

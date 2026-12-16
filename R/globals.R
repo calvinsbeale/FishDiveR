@@ -66,5 +66,9 @@ utils::globalVariables(c(
   "midpoint",
   "PC1",
   "PC2",
-  "f1"
+  "f1",
+  ".N",
+  "x",
+  "w",
+  "line"
 ))

@@ -185,6 +185,20 @@ head(dives$dives[, c("start", "duration_s", "max_depth", "bottom_fraction", "sur
 dives$daily[, c("date_only", "dive_count", "dive_duration_median_min", "dive_depth_median")]
 ```
 
+### The water column
+
+For tags with temperature (imported with `temp_col`), `thermal_structure()` makes a temperature profile of the water column for each day, from the median temperature at each depth, and measures the mixed layer depth (where the temperature first differs from that at 10 m by 0.5 &deg;C), the thermocline (the steepest change in temperature with depth) and the temperatures the animal experienced. The profile covers only the depths the animal visited, and depths it passed through too fast to record leave gaps: the mixed layer depth and thermocline aren't measured across gaps of more than 10 m. Like dives, the water column isn't clustered, but `results_table()` and `results_report()` add it to the clusters.
+
+The example tag has no temperature, so here it is given a made-up water column, 25 &deg;C above a thermocline at 40 m and 18 &deg;C below it. Its deep dives pass through the thermocline too fast to record on most days, so only those days with enough records there have a mixed layer depth.
+
+```{r thermal, fig.width = 8, fig.height = 4}
+with_temp <- archive_days
+with_temp$temp <- 18 + 3.5 * (1 - tanh((with_temp$depth - 40) / 8))
+thermal <- thermal_structure(with_temp, tag_ID = "data")
+thermal$daily[, c("date_only", "thermal_mean_temp", "thermal_mld", "thermal_thermocline_depth", "thermal_largest_gap")]
+plot_thermal_structure(thermal)
+```
+
 ## 4. Principal component analysis
 
 `pca_data()` collects the chosen wavelet statistics for the tags to analyse. Mean power, power variance and mean amplitude are the defaults: they capture the most variance in the fewest principal components.

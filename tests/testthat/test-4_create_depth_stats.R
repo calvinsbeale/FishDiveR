@@ -146,3 +146,19 @@ test_that("diel statistics keep days spent at the surface, matched by date", {
   expect_equal(stats[-3, depth_cols, with = FALSE], expected[-3, depth_cols, with = FALSE])
   expect_equal(stats[-(3:4), diel_cols, with = FALSE], expected[-(3:4), diel_cols, with = FALSE])
 })
+
+test_that("the archive saved with diel statistics keeps its temperature", {
+  folder <- file.path(tempdir(), "depth_stats_temp")
+  unlink(folder, recursive = TRUE)
+  archive <- readRDS(system.file("extdata", "data/archive_days.rds", package = "FishDiveR"))
+  archive$temp <- 20 - archive$depth / 20
+  saved <- file.path(folder, "data", "archive_days.rds")
+  for (gps in list(FALSE, system.file("extdata", "data/GPS.csv", package = "FishDiveR"))) {
+    create_depth_stats(
+      archive, tag_ID = "data", diel = TRUE, sunrise_time = "06:00:00", sunset_time = "18:00:00", GPS = gps,
+      output = TRUE, output_folder = folder
+    )
+    expect_equal(readRDS(saved)$temp, archive$temp)
+  }
+  unlink(folder, recursive = TRUE)
+})

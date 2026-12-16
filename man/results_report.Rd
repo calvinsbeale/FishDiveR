@@ -69,7 +69,7 @@ was written to a file.
 \code{results_report} writes the results of a clustering, or of days classified
 with \code{\link[=classify_days]{classify_days()}}, as one HTML file to share or keep with the
 analysis: the days of each tag in each cluster, the mean of each statistic
-in each cluster, their dives and the moon, how the clusters follow each
+in each cluster, their dives, water temperature and the moon, how the clusters follow each
 other, the cluster stability, figures
 and the methods text, with a table of each day's cluster. The figures are inside the file, so it can
 be opened anywhere, e.g. sent by email, without the project folder.

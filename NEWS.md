@@ -21,6 +21,15 @@
 - `results_report()` has a section on how the clusters follow each other, and `methods_text()` describes it; both take `sequences = FALSE` to leave it out. `r_script()` includes it.
 - In the app, step 7 has a **How the clusters follow each other** card, with both plots, the persistence of each cluster, and the runs and transitions to download.
 
+## The water column
+- New `thermal_structure()` describes the water column from a tag's temperature records: for each day (or window), a temperature profile from the median temperature of the real records in each depth bin (2 m by default, with at least 3 records), the mixed layer depth (the first depth below 10 m where the temperature differs from that at 10 m by at least 0.5 degrees C, interpolated between bins; differences either way count), the thermocline (the depth of the steepest change in temperature, if at least 0.05 degrees C per m), the temperatures at the reference depth and the deepest depth, and the mean temperature the animal experienced. Depths an animal passes through too fast to record leave gaps in a profile: the mixed layer depth and thermocline aren't measured across gaps of more than 10 m, and each day's largest gap is given. All the settings can be changed. The profile covers only the depths the animal visited.
+- New `plot_thermal_structure()` plots each day's profile with the mixed layer depth and thermocline and, given the results table, each day's cluster above.
+- The water column is described, not clustered. `results_table()` adds each day's values (its columns starting `thermal_`), `results_report()` has a table of the water column in each cluster with each tag's profiles by cluster, and `methods_text()` and `r_script()` include it.
+- In the app, step 4 has **Describe the water column** for tags with temperature, with its settings, a **Water column** column in the tag table, and the profiles and daily values in its viewer. Step 7 has a **Water column by cluster** plot.
+
+## Bug fixes
+- `create_depth_stats()` with diel statistics and `output = TRUE` saved the tag's archive again without its temperature column, so after the daily statistics (step 4 in the app) a tag had lost its temperature for time at temperature, colouring by temperature and the water column. It now keeps it. Import tags that lost it again, then make their daily statistics again.
+
 # FishDiveR 1.5.0
 
 ## Classifying new tags with a saved model

@@ -130,11 +130,23 @@ mod_results_ui <- function(id) {
       shiny::div(shiny::actionButton(ns("save_moon"), "Save PNG"))
     ),
     bslib::card(
+      bslib::card_header("Water column by cluster"),
+      shiny::p(
+        "Each day's temperature profile, with the mixed layer depth, the thermocline and the day's cluster above, to see",
+        "whether a behaviour follows the water column (see ?thermal_structure). Made in step 4 for tags with temperature.",
+        "The profile covers only the depths the animal visited. It isn't clustered: it describes the clusters."
+      ),
+      shiny::selectInput(ns("thermal_tag"), "Tag", choices = NULL),
+      shiny::uiOutput(ns("thermal_note")),
+      shiny::plotOutput(ns("thermal_plot"), height = "420px", fill = FALSE),
+      shiny::div(shiny::actionButton(ns("save_thermal"), "Save PNG"))
+    ),
+    bslib::card(
       bslib::card_header("Results table, methods and report"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
         "records, the position (from GPS files), the depth statistics, the principal component scores, the dives",
-        "(if found in step 4) and the moon. The",
+        "and water column (if made in step 4) and the moon. The",
         "methods text describes the settings used in each step, with references: check and edit it before use.",
         "The R script has the FishDiveR code that repeats the analysis with those settings, to keep with your",
         "results or to carry on in R."
@@ -156,7 +168,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives and the moon, how the clusters follow each other, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -360,6 +372,57 @@ mod_results_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = plot, width = 8, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    ## Water column by cluster
+    thermal_tags <- shiny::reactive({
+      state$refresh
+      if (length(sources()) == 0) return(character())
+      tags <- unique(table_data()$tag_ID)
+      tags[file.exists(file.path(state$project, tags, "3_Stats", "thermal_stats.csv"))]
+    })
+
+    shiny::observe({
+      choices <- thermal_tags()
+      current <- shiny::isolate(input$thermal_tag)
+      shiny::updateSelectInput(session, "thermal_tag", choices = choices, selected = if (isTRUE(current %in% choices)) current else choices[1])
+    })
+
+    thermal_plot <- shiny::reactive({
+      shiny::req(length(sources()) > 0, input$thermal_tag)
+      thermal <- read_thermal(state$project, input$thermal_tag)
+      shiny::req(thermal, nrow(thermal$profiles) > 0)
+      plot_thermal_structure(thermal, results = table_data(), palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$thermal_note <- shiny::renderUI({
+      if (length(sources()) == 0) {
+        shiny::p(class = "text-muted", "Run k-means in step 6 first.")
+      } else if (length(thermal_tags()) == 0) {
+        shiny::p(class = "text-muted", "Tick 'Describe the water column' in step 4 and run the statistics of tags with temperature to see it here.")
+      }
+    })
+
+    output$thermal_plot <- shiny::renderPlot(thermal_plot(), res = 96)
+
+    shiny::observeEvent(input$save_thermal, {
+      plot <- tryCatch(thermal_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Describe the water column in step 4 first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Water_column_", input$thermal_tag, "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 10, height = 5, dpi = 300)
           TRUE
         },
         error = function(e) {

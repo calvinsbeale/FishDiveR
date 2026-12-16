@@ -113,6 +113,27 @@ time_at_depth <- plot_time_at(archive_days, breaks = seq(0, 275, by = 25))
 attr(time_at_depth, "time_at_plot")
 ```
 
+### Pop-up satellite tags
+
+Most pop-up satellite archival tags are never recovered, so only the depth time series they send by satellite is available, usually a record every few minutes, with gaps where messages weren't received. `import_tag_data()` reads the '-Series.csv' files of Wildlife Computers tags (e.g. MiniPAT and sPAT) directly: give one as the `archive`, and its columns are found by name, so the column numbers aren't needed; set `temp_col` to any number to read its temperatures. `read_psat_series()` reads one on its own, with the resolution of each transmitted value ('DRange'), which can be several metres for deep records.
+
+```{r psat, eval = FALSE}
+archive_days <- import_tag_data(
+  tag_ID = "PSAT1",
+  tag_deploy_UTC = "2016-08-07 08:10:00",
+  tag_release_UTC = "2016-10-01 00:00:00",
+  archive = "D:/Tags/PSAT1-Series.csv",
+  temp_col = 1, # any number: reads the Temperature column
+  time_zone = "UTC",
+  max_fill_mins = 15, # fills gaps of up to two missing records every 5 minutes
+  min_coverage = 50, # transmitted series often have fewer records a day
+  output = TRUE,
+  output_folder = project
+)
+```
+
+Three settings matter more for transmitted series. `max_fill_mins` must be longer than the sampling interval to fill any gap, and `min_coverage` sets how many of each day's records must have been received. The wavelet can't show periods shorter than twice the sampling interval, so set `lower_period_mins` in `create_wavelet()` to at least that, e.g. 10 minutes for records every 5 minutes. Other tags' files are imported by column number as usual; files with pressure in decibars, such as Lotek PSAT dive logs, can be imported with the pressure column as the depth (1 dbar is about 0.99 m of seawater).
+
 ## 2. Wavelet analysis
 
 `create_wavelet()` runs the continuous wavelet transform over a range of periods, from `lower_period_mins` up to `upper_period_hours`, with `suboctaves` periods for each doubling of period.

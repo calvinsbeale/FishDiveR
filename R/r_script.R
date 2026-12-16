@@ -296,7 +296,11 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           if (known(import$max_fill_mins)) paste0("; gaps of up to ", import$max_fill_mins, " min are filled by linear interpolation, and longer gaps are left out of the statistics"),
           ".",
           if (known(import$min_coverage)) paste0(" Days with less than ", import$min_coverage, "% real (not filled) records are left out of the statistics."),
-          if (isTRUE(import$skip > 0)) paste0(" The archive's first ", import$skip, " lines, before its column names, are skipped."),
+          if (!is.null(import$psat)) {
+            " The archive is a Wildlife Computers Series file (the depth time series of a pop-up satellite tag), read by its column names."
+          } else if (isTRUE(import$skip > 0)) {
+            paste0(" The archive's first ", import$skip, " lines, before its column names, are skipped.")
+          },
           if (known(import$depth_sign)) paste0(" Depths below the surface are ", import$depth_sign, " numbers in the archive"),
           if (!is.null(surface_offset_code(import$surface_offset))) paste0("; the depths are corrected for the depth the tag reads at the surface (surface offset: ", describe_surface_offset(import$surface_offset), ")"),
           if (known(import$depth_sign)) "; depths above the surface are set to 0 m.",
@@ -307,8 +311,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           tag_deploy_UTC = import$tag_deploy_UTC,
           tag_release_UTC = import$tag_release_UTC,
           archive = if (is.character(import$archive)) raw_path(import$archive) else import$archive,
-          date_time_col = import$date_time_col,
-          depth_col = import$depth_col,
+          date_time_col = if (is.null(import$psat)) import$date_time_col,
+          depth_col = if (is.null(import$psat)) import$depth_col,
           temp_col = if (!is.null(import$temp_col) && !is.na(import$temp_col)) import$temp_col,
           time_zone = import$time_zone,
           max_fill_mins = import$max_fill_mins,

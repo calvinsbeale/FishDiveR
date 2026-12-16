@@ -258,9 +258,13 @@ mod_wavelet_server <- function(id, state) {
       if (!settings_ok(s)) {
         msgs <- c(msgs, "Enter positive periods, with the upper period longer than the lower period.")
       } else {
-        too_short <- selected$tag_ID[s$lower_period_mins * 60 < selected$sampling_s]
+        too_short <- selected$tag_ID[s$lower_period_mins * 60 < 2 * selected$sampling_s]
         if (length(too_short) > 0) {
-          msgs <- c(msgs, paste0("The lower period is shorter than the sampling interval of: ", paste(too_short, collapse = ", "), "."))
+          msgs <- c(msgs, paste0(
+            "The lower period is shorter than twice the sampling interval, the shortest period a record can show, of: ",
+            paste(too_short, collapse = ", "), ". Choose at least ",
+            max(2 * selected$sampling_s[selected$tag_ID %in% too_short]) / 60, " minutes."
+          ))
         }
         if (!is.null(ram)) {
           too_big <- selected$tag_ID[!is.na(selected$bytes) & selected$bytes > ram / 2]

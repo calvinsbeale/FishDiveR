@@ -312,8 +312,12 @@ create_wavelet <- function(archive,
   }
 
   # Check lower period length against sampling frequency
-  if (lp_seconds < sampling_frequency) {
-    warning(paste0("The lower period chosen (", lp_seconds, " seconds) is less than the depth data sampling frequency (", sampling_frequency, " seconds)."))
+  # The shortest period a record can show is twice its sampling interval
+  if (lp_seconds < 2 * sampling_frequency) {
+    warning(paste0(
+      "The lower period chosen (", lp_seconds, " seconds) is less than twice the sampling interval (", sampling_frequency,
+      " seconds), the shortest period the record can show. Choose a lower period of at least ", 2 * sampling_frequency / 60, " minutes."
+    ))
     # stop("Adjust lower period to equal or greater than the sampling frequency")
   }
 

@@ -282,6 +282,10 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     ))
   }
 
+  # Pop-up satellite tags' Series files
+  psat_text <- psat_methods(import)
+  if (nzchar(psat_text)) text <- c(text, psat_text)
+
   # Wavelets
   if (any(!vapply(wavelet, is.null, logical(1)))) {
     lp <- values(wavelet, "LP")
@@ -429,7 +433,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
 
   # The moon on each day, added by results_table()
   has_archive <- file.exists(file.path(data_folder, tag_vector, "archive_days.rds"))
-  if (isTRUE(moon) && any(has_archive)) {
+  if (isTRUE(moon) && any(has_archive) && !is.null(kmeans_result)) {
     gps_tags <- tag_vector[has_archive & vapply(tag_vector, function(tag) {
       file <- if (!is.null(GPS) && tag %in% names(GPS)) GPS[[tag]]
       !is.null(file) && !is.na(file) && nzchar(file) && file.exists(file)

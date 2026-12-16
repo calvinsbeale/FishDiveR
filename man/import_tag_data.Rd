@@ -38,19 +38,23 @@ E.g. "2013-10-25 02:46:00"}
 "2014-04-23 23:17:35"}
 
 \item{archive}{File path of the time-series depth archive. E.g. ("C:/Tag
-data/123456/123456-Archive.csv")}
+data/123456/123456-Archive.csv"), or of a Wildlife Computers Series
+file (see Details).}
 
 \item{date_time_col}{Column number of the date time series. Date-times are
 in UTC, and their format is detected (see \code{date_format}).}
 
 \item{depth_col}{Column number of the depth series}
 
-\item{temp_col}{(Optional) Column number of temperature series}
+\item{temp_col}{(Optional) Column number of temperature series. For a
+Wildlife Computers Series file, set it to any number to read the
+'Temperature' column.}
 
 \item{time_zone}{Time zone of the data. E.g. "Asia/Tokyo"}
 
 \item{date_format}{NULL (the default) to detect the format of the
-date-times, or a \code{\link[=strptime]{strptime()}} format, e.g. "\%d/\%m/\%Y \%H:\%M:\%S". Detected
+date-times, or a \code{\link[=strptime]{strptime()}} format, e.g. "\%d/\%m/\%Y \%H:\%M:\%S". Not
+used for a Wildlife Computers Series file. Detected
 formats are dates as year-month-day, day/month/year, month/day/year or day
 month-name year (e.g. 2024-03-05, 05/03/2024 or 05-Mar-2024), with times
 as hh:mm:ss or hh:mm, before or after the date, e.g. "00:01:00
@@ -157,6 +161,15 @@ m. How many there were, and on which days, is kept
 as \code{attr(archive, "depth_check")}. A warning is given if more than 1\\%
 of records are above the surface, or any by more than 5 m, which may show
 the sensor drifting.
+
+A Wildlife Computers '-Series.csv' file, the depth time series of a
+pop-up satellite archival tag (transmitted by satellite, or from the Data
+Portal), is recognised by its column names and read with
+\code{\link[=read_psat_series]{read_psat_series()}}: \code{date_time_col}, \code{depth_col} and
+\code{date_format} aren't used, and its temperatures are read if
+\code{temp_col} is set. Its resolution is kept with the import settings.
+Transmitted series are coarse and have gaps where messages weren't
+received; see \code{\link[=read_psat_series]{read_psat_series()}} for the settings to check.
 }
 \examples{
 # Set file path

@@ -31,6 +31,15 @@
 #' of records are above the surface, or any by more than 5 m, which may show
 #' the sensor drifting.
 #'
+#' A Wildlife Computers '-Series.csv' file, the depth time series of a
+#' pop-up satellite archival tag (transmitted by satellite, or from the Data
+#' Portal), is recognised by its column names and read with
+#' [read_psat_series()]: \code{date_time_col}, \code{depth_col} and
+#' \code{date_format} aren't used, and its temperatures are read if
+#' \code{temp_col} is set. Its resolution is kept with the import settings.
+#' Transmitted series are coarse and have gaps where messages weren't
+#' received; see [read_psat_series()] for the settings to check.
+#'
 #' @name import_tag_data
 #'
 #' @importFrom data.table fread
@@ -44,11 +53,13 @@
 #' @param tag_release_UTC UTC release time in the allowed `POSIXct` format: E.g.
 #'   "2014-04-23 23:17:35"
 #' @param archive File path of the time-series depth archive. E.g. ("C:/Tag
-#'   data/123456/123456-Archive.csv")
+#'   data/123456/123456-Archive.csv"), or of a Wildlife Computers Series
+#'   file (see Details).
 #' @param date_time_col Column number of the date time series. Date-times are
 #'   in UTC, and their format is detected (see \code{date_format}).
 #' @param date_format NULL (the default) to detect the format of the
-#'   date-times, or a [strptime()] format, e.g. "%d/%m/%Y %H:%M:%S". Detected
+#'   date-times, or a [strptime()] format, e.g. "%d/%m/%Y %H:%M:%S". Not
+#'   used for a Wildlife Computers Series file. Detected
 #'   formats are dates as year-month-day, day/month/year, month/day/year or day
 #'   month-name year (e.g. 2024-03-05, 05/03/2024 or 05-Mar-2024), with times
 #'   as hh:mm:ss or hh:mm, before or after the date, e.g. "00:01:00
@@ -56,7 +67,9 @@
 #'   day is above 12, the order of day and month is taken from the spacing of
 #'   the records.
 #' @param depth_col Column number of the depth series
-#' @param temp_col (Optional) Column number of temperature series
+#' @param temp_col (Optional) Column number of temperature series. For a
+#'   Wildlife Computers Series file, set it to any number to read the
+#'   'Temperature' column.
 #' @param time_zone Time zone of the data. E.g. "Asia/Tokyo"
 #' @param max_fill_mins The longest gap, in minutes, to fill by interpolation
 #'   for analysis (default 5, at most 360). See [regularise_archive()].
@@ -198,19 +211,33 @@ import_tag_data <- function(tag_ID,
   }
   day_def <- day_definition(day_start, solar_longitude, window)
 
-  # Lines of text before the column names, e.g. the tag's serial number and
-  # settings, are skipped
-  if (identical(skip, "auto")) skip <- find_header_skip(archive, depth_col)
-  if (skip > 0 && verbose) message("Skipped ", skip, " line(s) before the column names.")
+  # A Wildlife Computers Series file (pop-up satellite tags) is read by its
+  # column names
+  series <- is_psat_series(archive)
+  psat <- NULL
+  if (series) {
+    s <- read_psat_series(archive, verbose = verbose)
+    if (!is.na(temp_col) && !"temp" %in% names(s)) stop("temp_col is set, but the Series file has no temperatures.")
+    tag_archive <- data.table::data.table(date = s$date, depth = s$depth)
+    if (!is.na(temp_col)) tag_archive$temp <- s$temp
+    psat <- psat_series_info(s)
+    skip <- psat_series_skip(archive)
+    rm(s)
+  } else {
+    # Lines of text before the column names, e.g. the tag's serial number and
+    # settings, are skipped
+    if (identical(skip, "auto")) skip <- find_header_skip(archive, depth_col)
+    if (skip > 0 && verbose) message("Skipped ", skip, " line(s) before the column names.")
 
-  # Read the data using fread, with the date-times as text to read below
-  cols <- if (is.na(temp_col)) c(date_time_col, depth_col) else c(date_time_col, depth_col, temp_col)
-  tag_archive <- data.table::fread(
-    archive,
-    skip = if (skip > 0) skip else "__auto__",
-    select = cols, col.names = c("date", "depth", if (!is.na(temp_col)) "temp"),
-    colClasses = list(character = date_time_col)
-  )
+    # Read the data using fread, with the date-times as text to read below
+    cols <- if (is.na(temp_col)) c(date_time_col, depth_col) else c(date_time_col, depth_col, temp_col)
+    tag_archive <- data.table::fread(
+      archive,
+      skip = if (skip > 0) skip else "__auto__",
+      select = cols, col.names = c("date", "depth", if (!is.na(temp_col)) "temp"),
+      colClasses = list(character = date_time_col)
+    )
+  }
 
   # Check that the number of rows is at least 1
   if (nrow(tag_archive) < 1) {
@@ -229,7 +256,7 @@ import_tag_data <- function(tag_ID,
   }
 
   # Read the date-times (UTC), detecting their format unless given
-  if (is.null(date_format)) {
+  if (!series && is.null(date_format)) {
     detected <- detect_date_format(tag_archive$date, what = paste0("date-time column (", date_time_col, ")"))
     date_format <- detected$format
     if (verbose) message("Date-times read as ", describe_date_format(detected))
@@ -241,7 +268,7 @@ import_tag_data <- function(tag_ID,
       )
     }
   }
-  dates <- parse_date_times(tag_archive$date, date_format)
+  dates <- if (series) tag_archive$date else parse_date_times(tag_archive$date, date_format)
   unread <- is.na(dates)
   if (all(unread)) {
     stop("Could not read any date-times in column ", date_time_col, " with the format '", date_format, "'.")
@@ -413,6 +440,7 @@ import_tag_data <- function(tag_ID,
       interval_s = attr(tag_archive, "interval_s"),
       days_kept = sum(attr(tag_archive, "day_coverage")$kept),
       days_total = nrow(attr(tag_archive, "day_coverage")),
+      psat = psat,
       depth_check = c(
         depth_report[c("sign", "sign_detected", "records", "above_surface", "percent_above", "shallowest")],
         list(surface_offset = depth_report$surface_offset[c("found", "total", "min", "max")])

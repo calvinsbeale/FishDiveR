@@ -91,6 +91,8 @@ tag_ID,archive,tag_deploy_UTC,tag_release_UTC,time_zone,GPS
 
 Each tag is checked as it is added: that its files exist, its times are in the right format and in order, and its time zone is recognised.
 
+The archive can also be a Wildlife Computers '-Series.csv' file, the depth time series a pop-up satellite archival tag sends by satellite. Its columns are found by name, so the column numbers aren't used; set any temperature column to read its temperatures. Transmitted series are coarse and have gaps: in step 2, set the gaps to fill longer than the sampling interval and lower the minimum coverage if few messages were received, and in step 3 choose a lower period of at least twice the sampling interval (e.g. 10 minutes for records every 5 minutes).
+
 ## The seven steps
 
 The steps are tabs along the top of the app, in workflow order. The **Next** button at the bottom right of each step moves on to the next one.
@@ -132,7 +134,7 @@ The **Time at depth & temperature** tab shows the percentage of time a tag spent
 
 ### 3. Wavelets
 
-Set the lower period, upper period and sub-octaves, then run the wavelet for selected tags or all tags. The tag table shows each tag's records, sampling interval and **estimated memory**, and the settings of any existing wavelet. A warning appears if a selected tag's wavelet may need more than half of your computer's memory.
+Set the lower period, upper period and sub-octaves, then run the wavelet for selected tags or all tags. The tag table shows each tag's records, sampling interval and **estimated memory**, and the settings of any existing wavelet. A warning appears if a selected tag's wavelet may need more than half of your computer's memory, or if the lower period is shorter than twice a tag's sampling interval, the shortest period its record can show.
 
 To cut memory and run time, tick **Thin records before the wavelet** and choose an interval. Select tags in the table to see a suggested interval for them, with the memory it would save; **Use this suggestion** fills it in. Open **How thinning works** for a full explanation, and see `vignette("large-records", package = "FishDiveR")`.
 

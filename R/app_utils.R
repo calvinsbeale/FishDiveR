@@ -437,6 +437,14 @@ date_note_cache <- new.env(parent = emptyenv())
 archive_date_note <- function(file, col) {
   key <- paste(file, file.mtime(file), col)
   if (!is.null(date_note_cache[[key]])) return(date_note_cache[[key]])
+  if (is_psat_series(file)) {
+    note <- list(ok = TRUE, text = paste(
+      "A Wildlife Computers Series file (pop-up satellite tag): its columns are found by name, so the column numbers",
+      "aren't used. Set any temperature column to read its temperatures."
+    ))
+    date_note_cache[[key]] <- note
+    return(note)
+  }
   note <- tryCatch(
     {
       x <- data.table::fread(file, select = col, nrows = 2000, colClasses = list(character = col), showProgress = FALSE)[[1]]

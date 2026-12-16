@@ -27,7 +27,15 @@
 - The water column is described, not clustered. `results_table()` adds each day's values (its columns starting `thermal_`), `results_report()` has a table of the water column in each cluster with each tag's profiles by cluster, and `methods_text()` and `r_script()` include it.
 - In the app, step 4 has **Describe the water column** for tags with temperature, with its settings, a **Water column** column in the tag table, and the profiles and daily values in its viewer. Step 7 has a **Water column by cluster** plot.
 
+## Pop-up satellite tags
+- `import_tag_data()` reads Wildlife Computers '-Series.csv' files, the depth (and temperature) time series of pop-up satellite archival tags such as the MiniPAT and sPAT, as transmitted by satellite or from the Data Portal. They are recognised by their column names: the date-times come from the 'Day' and 'Time' columns and the depths from 'Depth', so the column numbers aren't needed, and the temperatures are read if `temp_col` is set. A repeated record at the same time is left out.
+- New `read_psat_series()` reads a Series file on its own, keeping each value's resolution ('DRange' and 'TRange': transmitted values are compressed, so deep records can be known only to within several metres). The resolution is kept with the import settings, and `methods_text()` describes the tags' Series files and their resolution. `r_script()` imports them without column numbers.
+- Files with pressure in decibars instead of depth, such as Lotek PSAT dive logs, can be imported with the pressure column as the depth (1 dbar is about 0.99 m of seawater).
+- `create_wavelet()` now warns when the lower period is shorter than twice the sampling interval, the shortest period a record can show (it warned only below the sampling interval), e.g. below 10 minutes for records every 5 minutes. Step 3 of the app says so too, with the shortest lower period to choose.
+- In the app, step 1 says when a tag's archive is a Series file, read by its column names.
+
 ## Bug fixes
+- `methods_text()` described the moon even without a clustering; it now does so only with one, as the moon describes the clusters.
 - `create_depth_stats()` with diel statistics and `output = TRUE` saved the tag's archive again without its temperature column, so after the daily statistics (step 4 in the app) a tag had lost its temperature for time at temperature, colouring by temperature and the water column. It now keeps it. Import tags that lost it again, then make their daily statistics again.
 
 # FishDiveR 1.5.0

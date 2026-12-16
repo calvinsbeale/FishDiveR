@@ -395,9 +395,9 @@ test_that("app runs wavelets for imported tags", {
   shiny::testServer(mod_wavelet_server, args = list(state = state), {
     # Warnings about particular tags only appear for selected tags
     session$setInputs(lower_period_mins = 0.5, upper_period_hours = 24, suboctaves = 12)
-    expect_false(isTRUE(grepl("shorter than the sampling interval", output$warnings$html)))
+    expect_false(isTRUE(grepl("shorter than twice the sampling interval", output$warnings$html)))
     session$setInputs(tag_table_rows_selected = 1)
-    expect_match(output$warnings$html, "shorter than the sampling interval of: example")
+    expect_match(output$warnings$html, "shorter than twice the sampling interval, the shortest period a record can show, of: example")
     session$setInputs(tag_table_rows_selected = NULL)
 
     session$setInputs(lower_period_mins = 30, upper_period_hours = 24, suboctaves = 12)

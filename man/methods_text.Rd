@@ -12,6 +12,7 @@ methods_text(
   stability = NULL,
   GPS = NULL,
   moon = TRUE,
+  sequences = TRUE,
   output = FALSE
 )
 }
@@ -34,6 +35,9 @@ given to \code{\link[=results_table]{results_table()}}, to describe the moon.}
 
 \item{moon}{Logical. If TRUE (the default), the moon's illumination and
 phase added by \code{\link[=results_table]{results_table()}} are described.}
+
+\item{sequences}{Logical. If TRUE (the default), the sequence of clusters
+(see \code{\link[=cluster_sequences]{cluster_sequences()}}) is described.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

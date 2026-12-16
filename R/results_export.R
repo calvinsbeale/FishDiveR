@@ -158,6 +158,8 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #'   given to [results_table()], to describe the moon.
 #' @param moon Logical. If TRUE (the default), the moon's illumination and
 #'   phase added by [results_table()] are described.
+#' @param sequences Logical. If TRUE (the default), the sequence of clusters
+#'   (see [cluster_sequences()]) is described.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -170,7 +172,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -398,6 +400,9 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       used <- c(used, "hennig")
     }
   }
+
+  # The sequence of clusters (see cluster_sequences())
+  if (isTRUE(sequences) && !is.null(kmeans_result)) text <- c(text, sequence_methods(windowed))
 
   # The moon on each day, added by results_table()
   has_archive <- file.exists(file.path(data_folder, tag_vector, "archive_days.rds"))

@@ -294,6 +294,16 @@ results <- results_table(kmeans_result, kmeans_data, data_folder = project)
 head(results[, 1:6])
 ```
 
+### How the clusters follow each other
+
+`cluster_sequences()` describes the order of the clusters: the chance of each cluster on the day after each cluster, runs of consecutive days in the same cluster, and the clusters in each month. A day without a cluster breaks the sequence, and runs at the ends of a record or next to such a day are left out of the mean run length, as they may have been longer. A cluster that follows itself more often than expected if days were independent (`stay` against `stay_expected`) is a behaviour that persists over days.
+
+```{r sequences, fig.width = 5, fig.height = 4.5}
+sequences <- cluster_sequences(results, data_folder = project)
+sequences$persistence
+plot_cluster_sequences(sequences)
+```
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`, `results_table()` adds the moon's illumination (the fraction of its disc lit) and phase at the middle of each day, and with each tag's GPS file the percentage of the night when the moon was above the horizon (see `moon_by_day()`). The moon isn't clustered: it describes the clusters, and `plot_cluster_moon()` shows the percentage of days of each phase in each cluster. `moon = FALSE` leaves it out.
@@ -308,7 +318,7 @@ results[, c("date_only", "cluster", "moon_illumination", "moon_phase_name", "moo
 plot_cluster_moon(results)
 ```
 
-`results_report()` puts the results in one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, their dives and the moon, the cluster stability, the depth record of each tag by cluster, the example days and wavelet spectra already saved, the methods text and each day's cluster. The figures are inside the file, so it opens in any web browser without the project folder, e.g. sent by email.
+`results_report()` puts the results in one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, their dives and the moon, how the clusters follow each other, the cluster stability, the depth record of each tag by cluster, the example days and wavelet spectra already saved, the methods text and each day's cluster. The figures are inside the file, so it opens in any web browser without the project folder, e.g. sent by email.
 
 ```{r report, eval = FALSE}
 results_report(project, "data", kmeans_result = kmeans_result, kmeans_data = kmeans_data, output = TRUE)

@@ -88,6 +88,38 @@ mod_results_ui <- function(id) {
       )
     ),
     bslib::card(
+      bslib::card_header("How the clusters follow each other"),
+      bslib::layout_sidebar(
+        sidebar = bslib::sidebar(
+          width = 300,
+          shiny::radioButtons(
+            ns("seq_type"), "Plot",
+            choiceNames = list("Chance of each cluster on the next day", "Clusters in each month"),
+            choiceValues = c("transitions", "months")
+          ),
+          shiny::actionButton(ns("save_seq"), "Save PNG"),
+          shiny::downloadButton(ns("download_runs"), "Runs (csv)"),
+          shiny::downloadButton(ns("download_transitions"), "Transitions (csv)")
+        ),
+        shiny::p(
+          "How long the animal stays in each behaviour, and which follows which (see ?cluster_sequences). A day",
+          "without a cluster, e.g. with too few records, breaks the sequence. Runs at the ends of a record or next to",
+          "such a day may have been longer, so the mean and median are of complete runs. Staying in a cluster more",
+          "often than expected if days were independent shows the behaviour persists."
+        ),
+        shiny::uiOutput(ns("seq_note")),
+        shiny::plotOutput(ns("seq_plot"), height = "420px", fill = FALSE),
+        shiny::h6("Persistence of each cluster", class = "mt-3"),
+        shiny::p(
+          class = "text-muted small",
+          "Runs are in days (or windows). Complete runs have another cluster just before and after; the mean and median are of",
+          "those. 'Chance it stays' is of the same cluster on the next day, and 'Expected by chance' that chance if",
+          "days were independent."
+        ),
+        shiny::tableOutput(ns("seq_table"))
+      )
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -124,7 +156,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives and the moon, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives and the moon, how the clusters follow each other, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -219,6 +251,85 @@ mod_results_server <- function(id, state) {
           palette = if (is.null(state$palette)) "default" else state$palette, file = file
         )
       }
+    )
+
+    ## How the clusters follow each other
+    sequences <- shiny::reactive({
+      shiny::req(length(sources()) > 0)
+      cluster_sequences(table_data(), data_folder = state$project, k = k())
+    })
+
+    seq_plot <- shiny::reactive({
+      plot_cluster_sequences(
+        sequences(), type = if (is.null(input$seq_type)) "transitions" else input$seq_type,
+        palette = if (is.null(state$palette)) "default" else state$palette
+      )
+    })
+
+    output$seq_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      s <- tryCatch(sequences(), error = function(e) e)
+      if (inherits(s, "error")) return(shiny::p(class = "text-danger", conditionMessage(s)))
+      unit <- if (s$settings$windowed) "windows" else "days"
+      shiny::p(class = "text-muted", paste0(
+        sum(s$transitions), " pairs of consecutive ", unit, ", ", nrow(s$runs), " runs (", sum(s$runs$complete), " complete)."
+      ))
+    })
+
+    output$seq_plot <- shiny::renderPlot(seq_plot(), res = 96)
+
+    output$seq_table <- shiny::renderTable(
+      {
+        s <- sequences()
+        p <- s$persistence
+        unit <- if (s$settings$windowed) "windows" else "days"
+        out <- data.frame(
+          Cluster = p$cluster,
+          p[[if (s$settings$windowed) "windows" else "days"]],
+          Runs = p$runs,
+          Complete = p$complete_runs,
+          p$mean_run, p$median_run, p$longest_run,
+          `Chance it stays` = p$stay,
+          `Expected by chance` = p$stay_expected,
+          check.names = FALSE
+        )
+        names(out)[c(2, 5, 6, 7)] <- c(
+          paste0(toupper(substring(unit, 1, 1)), substring(unit, 2)), "Mean run", "Median run", "Longest run"
+        )
+        out
+      },
+      digits = 2, na = ""
+    )
+
+    shiny::observeEvent(input$save_seq, {
+      plot <- tryCatch(seq_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Run k-means in step 6 first.", type = "error")
+        return()
+      }
+      type <- if (identical(input$seq_type, "months")) "months" else "transitions"
+      file <- file.path(input$source, "5_k-means", paste0("Cluster_", type, "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = if (type == "months") 8 else 6, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_runs <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_runs_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(sequences()$runs, file, row.names = FALSE)
+    )
+
+    output$download_transitions <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_transitions_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(transitions_long(sequences()), file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

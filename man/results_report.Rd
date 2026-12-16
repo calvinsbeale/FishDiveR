@@ -13,6 +13,7 @@ results_report(
   stability = NULL,
   GPS = NULL,
   moon = TRUE,
+  sequences = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -44,6 +45,9 @@ the percentage of the night when the moon was up (see \code{\link[=results_table
 \item{moon}{Logical. If TRUE (the default), the report has the moon phase
 of the days in each cluster (see \code{\link[=moon_by_day]{moon_by_day()}}).}
 
+\item{sequences}{Logical. If TRUE (the default), the report has how the
+clusters follow each other (see \code{\link[=cluster_sequences]{cluster_sequences()}}).}
+
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 
 \item{figures}{The figures to include: any of "tdr" (each tag's depth
@@ -65,7 +69,8 @@ was written to a file.
 \code{results_report} writes the results of a clustering, or of days classified
 with \code{\link[=classify_days]{classify_days()}}, as one HTML file to share or keep with the
 analysis: the days of each tag in each cluster, the mean of each statistic
-in each cluster, their dives and the moon, the cluster stability, figures
+in each cluster, their dives and the moon, how the clusters follow each
+other, the cluster stability, figures
 and the methods text, with a table of each day's cluster. The figures are inside the file, so it can
 be opened anywhere, e.g. sent by email, without the project folder.
 }

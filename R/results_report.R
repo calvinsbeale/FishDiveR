@@ -3,7 +3,8 @@
 #' `results_report` writes the results of a clustering, or of days classified
 #' with [classify_days()], as one HTML file to share or keep with the
 #' analysis: the days of each tag in each cluster, the mean of each statistic
-#' in each cluster, their dives and the moon, the cluster stability, figures
+#' in each cluster, their dives and the moon, how the clusters follow each
+#' other, the cluster stability, figures
 #' and the methods text, with a table of each day's cluster. The figures are inside the file, so it can
 #' be opened anywhere, e.g. sent by email, without the project folder.
 #'
@@ -17,6 +18,8 @@
 #'   the percentage of the night when the moon was up (see [results_table()]).
 #' @param moon Logical. If TRUE (the default), the report has the moon phase
 #'   of the days in each cluster (see [moon_by_day()]).
+#' @param sequences Logical. If TRUE (the default), the report has how the
+#'   clusters follow each other (see [cluster_sequences()]).
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -49,6 +52,7 @@ results_report <- function(data_folder,
                            stability = NULL,
                            GPS = NULL,
                            moon = TRUE,
+                           sequences = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -72,7 +76,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -80,6 +84,7 @@ results_report <- function(data_folder,
     report_profiles(days, k, colours),
     report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
     report_moon(days, k, colours, palette),
+    if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -320,6 +325,50 @@ report_moon <- function(days, k, colours, palette) {
     ),
     html_table(df, header = c("Moon", cluster_headers(k, colours))),
     plot
+  )
+}
+
+#' How the clusters follow each other
+#' @noRd
+report_sequences <- function(days, data_folder, k, colours, palette) {
+  s <- tryCatch(cluster_sequences(days, data_folder = data_folder, k = k), error = function(e) NULL)
+  if (is.null(s) || sum(s$transitions) == 0) return(NULL)
+  unit <- if (s$settings$windowed) "window" else "day"
+  p <- s$persistence
+  fmt <- function(x, digits = 2) ifelse(is.finite(x), formatC(x, format = "f", digits = digits), "")
+  rows <- list(
+    format(p[[if (s$settings$windowed) "windows" else "days"]]),
+    format(p$runs),
+    format(p$complete_runs),
+    fmt(p$mean_run, 1),
+    fmt(p$median_run, 1),
+    ifelse(is.finite(p$longest_run), format(p$longest_run), ""),
+    fmt(p$stay),
+    fmt(p$stay_expected)
+  )
+  names(rows) <- c(
+    paste0(toupper(substring(unit, 1, 1)), substring(unit, 2), "s"), "Runs", "Complete runs", paste0("Mean complete run (", unit, "s)"),
+    paste0("Median complete run (", unit, "s)"), paste0("Longest run (", unit, "s)"),
+    paste("Chance of the same cluster the next", unit), paste0("Expected if ", unit, "s were independent")
+  )
+  persistence <- data.frame(Persistence = names(rows), do.call(rbind, rows), check.names = FALSE)
+  probs <- data.frame(From = paste("Cluster", seq_len(k)), matrix(fmt(s$probabilities), nrow = k), check.names = FALSE)
+  figure <- function(type, caption, width, height) {
+    tryCatch(report_plot(plot_cluster_sequences(s, type, palette), caption, width = width, height = height), error = function(e) NULL)
+  }
+  c(
+    "<h2>How the clusters follow each other</h2>",
+    paste0(
+      "<p>Runs of consecutive ", unit, "s in the same cluster, and the chance of the same cluster on the next ", unit,
+      " compared with that expected if ", unit, "s were independent: more often than expected, the behaviour persists ",
+      "(see <code>cluster_sequences()</code>). Runs at the ends of a record, or next to a ", unit, " without a cluster, ",
+      "may have been longer, so the mean and median are of complete runs.</p>"
+    ),
+    html_table(persistence, header = c("Persistence", cluster_headers(k, colours))),
+    paste0("<p>The chance of each cluster (columns) on the ", unit, " after each cluster (rows), from ", sum(s$transitions), " pairs of consecutive ", unit, "s.</p>"),
+    html_table(probs, header = c("From", cluster_headers(k, colours))),
+    figure("transitions", paste0("The chance of each cluster on the next ", unit, ", with the number of times in brackets."), 5.5, 4.5),
+    if (length(unique(s$months$month)) > 1) figure("months", paste0("The percentage of ", unit, "s in each cluster in each month."), 7, 4)
   )
 }
 

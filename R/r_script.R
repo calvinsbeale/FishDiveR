@@ -481,6 +481,17 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         moon = moon_arg,
         output = TRUE, output_folder = script_code("project")
       ), "results"),
+      script_comment(
+        "cluster_sequences() describes how the clusters follow each other: the chance of each cluster on the ",
+        "next day, runs of days in the same cluster, and the clusters in each month."
+      ),
+      script_call("cluster_sequences", list(
+        results = script_code("results"),
+        data_folder = script_code("project"),
+        output = TRUE, output_folder = script_code("project")
+      ), "sequences"),
+      "sequences",
+      "",
       script_call("methods_text", list(
         data_folder = script_code("project"),
         tag_vector = script_code("tags"),
@@ -531,6 +542,10 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       "  output = TRUE,",
       "  output_folder = project",
       ")",
+      "",
+      "# The chance of each cluster on the next day, and the clusters in each month",
+      "plot_cluster_sequences(sequences)",
+      "plot_cluster_sequences(sequences, type = \"months\")",
       "",
       if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(

@@ -15,6 +15,12 @@
 - The moon is described, not clustered. `results_table()` has a new `moon` argument, `TRUE` by default: with `data_folder` it adds each day's `moon_illumination`, `moon_phase`, `moon_phase_name` and, with GPS files, `moon_up_night_pct`. New `plot_cluster_moon()` plots the percentage of days of each phase in each cluster. `results_report()` has a table and this plot of the moon in each cluster, and `methods_text()` and `r_script()` describe it; all three take `GPS` and `moon`.
 - In the app, step 7 has a **Clusters by moon phase** plot, and **Add the moon** adds it to the results table, methods text, R script and report.
 
+## How the clusters follow each other
+- New `cluster_sequences()` describes the order of the clusters in each tag's record: the number of times each cluster is followed by each other on the next day (or window) and the chance of each, runs of consecutive days in the same cluster, and the days in each cluster in each month. A day without a cluster breaks the sequence. Runs at the ends of a record, or next to a day without a cluster, are marked incomplete, as they may have been longer, and left out of the mean and median run length. Each cluster's chance of the same cluster on the next day is given with the chance expected if days were independent, to show whether a behaviour persists. The order of windows comes from each tag's archive. With `output = TRUE` it saves the transitions, runs, persistence and months as csv files.
+- New `plot_cluster_sequences()` plots the chance of each cluster on the next day, or the clusters in each month.
+- `results_report()` has a section on how the clusters follow each other, and `methods_text()` describes it; both take `sequences = FALSE` to leave it out. `r_script()` includes it.
+- In the app, step 7 has a **How the clusters follow each other** card, with both plots, the persistence of each cluster, and the runs and transitions to download.
+
 # FishDiveR 1.5.0
 
 ## Classifying new tags with a saved model

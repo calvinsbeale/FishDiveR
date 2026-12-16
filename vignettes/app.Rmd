@@ -132,6 +132,8 @@ The depth record of any imported tag can then be plotted. Set the points to plot
 
 The **Time at depth & temperature** tab shows the percentage of time a tag spent in each depth or temperature range, for the whole record, each month, or as a heat map of each day. Leave the range width blank for about 12 ranges of round values, or set your own, e.g. 25 m or 1 &deg;C. Plots can be saved to the tag's folder.
 
+The **Tag fate** tab checks a tag's record for periods that may not be the animal's own behaviour: the tag floating at the surface after coming off, staying at one depth (a dead animal on the bottom), or warmer than the water (eaten by a warm-bodied predator). It lists the periods found, shades them on a plot of the record, and saves the check with the tag for the methods text. If the record after a period isn't the animal's, set an earlier release time in step 1 and import the tag again.
+
 ### 3. Wavelets
 
 Set the lower period, upper period and sub-octaves, then run the wavelet for selected tags or all tags. The tag table shows each tag's records, sampling interval and **estimated memory**, and the settings of any existing wavelet. A warning appears if a selected tag's wavelet may need more than half of your computer's memory, or if the lower period is shorter than twice a tag's sampling interval, the shortest period its record can show.

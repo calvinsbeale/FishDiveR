@@ -34,6 +34,12 @@
 - `create_wavelet()` now warns when the lower period is shorter than twice the sampling interval, the shortest period a record can show (it warned only below the sampling interval), e.g. below 10 minutes for records every 5 minutes. Step 3 of the app says so too, with the shortest lower period to choose.
 - In the app, step 1 says when a tag's archive is a Series file, read by its column names.
 
+## Checking a tag's fate
+- New `check_tag_fate()` looks through a tag's record for periods that may not be the animal's own behaviour, to check before analysis: the tag floating at the surface after coming off or releasing early, staying at one depth (a dead animal, or a shed tag, on the bottom), or warmer than any water it recorded on earlier days (eaten by a warm-bodied predator). It summarises the real records of each hour, and flags periods of at least `still_hours` (24) with depths within `still_range` (5 m), at the surface if no deeper than `surface_depth` (2 m), and, with temperature, periods of at least `warm_hours` (3) in which every temperature is more than `warm_margin` (2 &deg;C) warmer. A period that lasts to the end of the record, or any warm period, gives a suggested release time, to set if the check agrees. These are signs, not proof: animals also rest at the surface or on the bottom.
+- New `plot_tag_fate()` plots each hour's range of depths, coloured by temperature, with the periods found shaded.
+- The check is saved with the tag as 'tag_fate.rds' and 'tag_fate.csv'. `methods_text()` describes it, with references to Musyl et al. (2011) and Kerstetter et al. (2004), and `r_script()` runs it after the import.
+- In the app, step 2 has a **Tag fate** tab with the settings, the periods found, the plot and Save PNG.
+
 ## Bug fixes
 - `methods_text()` described the moon even without a clustering; it now does so only with one, as the moon describes the clusters.
 - `create_depth_stats()` with diel statistics and `output = TRUE` saved the tag's archive again without its temperature column, so after the daily statistics (step 4 in the app) a tag had lost its temperature for time at temperature, colouring by temperature and the water column. It now keeps it. Import tags that lost it again, then make their daily statistics again.

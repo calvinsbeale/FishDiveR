@@ -76,7 +76,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       wave_stats = read_if(data_folder, tag, "3_Stats", "wavelet_stats_settings.rds"),
       depth = read_if(data_folder, tag, "3_Stats", "depth_stats_settings.rds"),
       dives = read_if(data_folder, tag, "3_Stats", "dive_settings.rds"),
-      thermal = read_if(data_folder, tag, "3_Stats", "thermal_settings.rds")
+      thermal = read_if(data_folder, tag, "3_Stats", "thermal_settings.rds"),
+      fate = read_if(data_folder, tag, "tag_fate.rds")
     )
   })
 
@@ -218,6 +219,9 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     "",
     "# For each tag in turn:",
     script_comment("- import_tag_data() reads the depth record and crops it to whole days between deployment and release.", indent = 2),
+    if (any(vapply(settings, function(s) !is.null(s$fate), logical(1)))) {
+      script_comment("- check_tag_fate() looks for signs that the tag came off, the animal died or was eaten: check these before analysis.", indent = 2)
+    },
     script_comment("- create_wavelet() calculates the wavelet transform and saves it with figures of its power.", indent = 2),
     script_comment("- create_wavelet_stats() summarises the wavelet power, amplitude and phase at each period for each day.", indent = 2),
     script_comment("- create_depth_stats() calculates each day's depth statistics.", indent = 2),
@@ -325,6 +329,33 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           window = window_arg,
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         ), "archive_days"),
+        ""
+      )
+    }
+
+    fate <- settings[[tag]]$fate
+    if (!is.null(fate)) {
+      fs <- fate$settings
+      differs <- function(name, default) if (!isTRUE(all.equal(fs[[name]], default))) fs[[name]]
+      lines <- c(
+        lines,
+        script_comment(
+          "Tag fate: periods of at least ", fs$still_hours, " h with depths within ", fs$still_range, " m (at the surface if no deeper than ",
+          fs$surface_depth, " m)", if (isTRUE(fs$temperature)) paste0(", and of at least ", fs$warm_hours, " h more than ", fs$warm_margin,
+          " degrees C warmer than any water recorded on earlier days"), ". Check each period in the plot; if the record after one isn't the animal's, ",
+          "set an earlier release time above and import again."
+        ),
+        script_call("check_tag_fate", list(
+          archive = script_code("archive_days"), tag_ID = tag,
+          still_range = differs("still_range", 5),
+          still_hours = differs("still_hours", 24),
+          surface_depth = differs("surface_depth", 2),
+          warm_margin = differs("warm_margin", 2),
+          warm_hours = differs("warm_hours", 3),
+          output = TRUE, output_folder = script_code("project")
+        ), "fate"),
+        "fate",
+        "plot_tag_fate(fate)",
         ""
       )
     }

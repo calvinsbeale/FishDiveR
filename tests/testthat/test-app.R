@@ -180,6 +180,19 @@ test_that("app imports tags and plots the depth record", {
     session$setInputs(ta_variable = "depth", ta_width = 0.01, ta_create = 4)
     expect_error(time_at_plot(), "Use a wider range")
 
+    # The tag fate check: not run, then run and saved with the tag
+    session$setInputs(fate_tag = "example", fate_still_range = 5, fate_still_hours = 24, fate_surface = 2, fate_warm_margin = 2, fate_warm_hours = 3)
+    expect_match(output$fate_summary, "Not checked yet")
+    session$setInputs(fate_check = 1)
+    expect_true(file.exists(file.path(project, "example", "tag_fate.rds")))
+    expect_match(output$fate_summary, "Tag example: ")
+    expect_match(output$fate_summary, "no temperature, so warm periods weren't looked for")
+    expect_s3_class(fate_plot(), "ggplot")
+    session$setInputs(fate_still_hours = 200, fate_check = 2)
+    expect_match(output$fate_summary, "no periods at the surface or still at depth for 200 h or more")
+    session$setInputs(fate_save = 1)
+    expect_true(file.exists(file.path(project, "example", "tag_fate.png")))
+
     # Remove the tag after confirming
     session$setInputs(tag_table_rows_selected = 1, remove_selected = 1)
     session$setInputs(confirm_remove = 1)

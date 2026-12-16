@@ -230,6 +230,10 @@ mod_import_ui <- function(id) {
       bslib::nav_panel(
         "Time at depth & temperature",
         time_at_panel(ns)
+      ),
+      bslib::nav_panel(
+        "Tag fate",
+        fate_panel(ns)
       )
     )
   )
@@ -314,6 +318,60 @@ time_at_panel <- function(ns) {
     ),
     shiny::uiOutput(ns("ta_note")),
     shiny::uiOutput(ns("ta_plot_ui"))
+  )
+}
+
+#' Sidebar and plot of the tag fate tab
+#' @noRd
+fate_panel <- function(ns) {
+  bslib::layout_sidebar(
+    sidebar = bslib::sidebar(
+      width = 300,
+      shiny::selectInput(ns("fate_tag"), "Tag", choices = NULL),
+      bslib::layout_column_wrap(
+        width = "120px",
+        fill = FALSE,
+        shiny::numericInput(
+          ns("fate_still_range"),
+          shiny::tagList("Still within (m) ", help_tip("Depths that stay within this range count as not changing.")),
+          value = 5, min = 0.1, step = 0.5
+        ),
+        shiny::numericInput(
+          ns("fate_still_hours"),
+          shiny::tagList("For (hours) ", help_tip("The fewest hours in a row for a period at the surface or still at depth.")),
+          value = 24, min = 1, step = 1
+        ),
+        shiny::numericInput(
+          ns("fate_surface"),
+          shiny::tagList("Surface to (m) ", help_tip("A still period with a median depth no deeper than this is at the surface.")),
+          value = 2, min = 0, step = 0.5
+        ),
+        shiny::numericInput(
+          ns("fate_warm_margin"),
+          shiny::tagList(shiny::HTML("Warmer by (&deg;C) "), help_tip(paste(
+            "An hour is warm if every temperature in it is more than this much warmer than any the tag recorded on earlier days.",
+            "Needs the tag's temperature column, set in step 1."
+          ))),
+          value = 2, min = 0, step = 0.5
+        ),
+        shiny::numericInput(
+          ns("fate_warm_hours"),
+          shiny::tagList("Warm for (hours) ", help_tip("The fewest warm hours in a row for a warm period.")),
+          value = 3, min = 1, step = 1
+        )
+      ),
+      shiny::actionButton(ns("fate_check"), "Check", class = "btn-primary"),
+      shiny::actionButton(ns("fate_save"), "Save PNG to tag folder")
+    ),
+    shiny::p(
+      class = "text-muted",
+      "Looks for periods that may not be the animal's own behaviour: the tag floating at the surface after coming off, ",
+      "staying at one depth (a dead animal, or a shed tag, on the bottom), or warmer than the water (eaten by a warm-bodied predator). ",
+      "These are signs to check, not proof: animals also rest at the surface or on the bottom. The check is saved with the tag, ",
+      "and described in the methods text. See ?check_tag_fate."
+    ),
+    shiny::tagAppendAttributes(shiny::verbatimTextOutput(ns("fate_summary")), style = "white-space: pre-wrap;"),
+    shiny::plotOutput(ns("fate_plot"), height = "420px", fill = FALSE)
   )
 }
 
@@ -742,6 +800,78 @@ mod_import_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = time_at_plot(), width = size[1], height = size[2], dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    ## Tag fate
+    shiny::observe({
+      choices <- imported_tags()
+      current <- shiny::isolate(input$fate_tag)
+      shiny::updateSelectInput(session, "fate_tag", choices = choices, selected = if (isTRUE(current %in% choices)) current else choices[1])
+    })
+
+    # The check of the selected tag: run with Check, or as saved
+    fate_run <- shiny::reactiveVal(0)
+    fate <- shiny::reactive({
+      fate_run()
+      state$refresh
+      shiny::req(state$project, input$fate_tag)
+      file <- file.path(state$project, input$fate_tag, "tag_fate.rds")
+      if (file.exists(file)) readRDS(file)
+    })
+
+    shiny::observeEvent(input$fate_check, {
+      tag <- input$fate_tag
+      if (!isTRUE(nzchar(tag))) {
+        shiny::showNotification("Import a tag first.", type = "error")
+        return()
+      }
+      archive <- readRDS(file.path(state$project, tag, "archive_days.rds"))
+      res <- run_logged(check_tag_fate(
+        archive, tag,
+        still_range = input$fate_still_range, still_hours = input$fate_still_hours,
+        surface_depth = input$fate_surface, warm_margin = input$fate_warm_margin, warm_hours = input$fate_warm_hours,
+        output = TRUE, output_folder = state$project
+      ))
+      if (!res$ok) {
+        shiny::showNotification(paste(res$log, collapse = "\n"), type = "error", duration = 10)
+        return()
+      }
+      fate_run(fate_run() + 1)
+    })
+
+    output$fate_summary <- shiny::renderText({
+      f <- fate()
+      if (is.null(f)) return("Not checked yet. Choose the settings, then click Check.")
+      paste(c(
+        fate_summary(f),
+        if (!isTRUE(f$settings$temperature)) "This tag has no temperature, so warm periods weren't looked for."
+      ), collapse = "\n")
+    })
+
+    fate_plot <- shiny::reactive({
+      f <- fate()
+      shiny::req(f)
+      plot_tag_fate(f)
+    })
+    output$fate_plot <- shiny::renderPlot(fate_plot(), res = 96)
+
+    shiny::observeEvent(input$fate_save, {
+      if (is.null(fate())) {
+        shiny::showNotification("Check the tag first.", type = "error")
+        return()
+      }
+      file <- file.path(state$project, input$fate_tag, "tag_fate.png")
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = fate_plot(), width = 12, height = 5, dpi = 300)
           TRUE
         },
         error = function(e) {

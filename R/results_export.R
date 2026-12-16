@@ -196,6 +196,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   depth <- per_tag("3_Stats", "depth_stats_settings.rds")
   dive_settings <- per_tag("3_Stats", "dive_settings.rds")
   thermal_settings <- per_tag("3_Stats", "thermal_settings.rds")
+  fates <- read_fates(data_folder, tag_vector)
   # Days classified with a saved model (see classify_days()) have the
   # model's PCA and clusters
   classified <- inherits(kmeans_result, "FishDiveR_classified")
@@ -285,6 +286,25 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   # Pop-up satellite tags' Series files
   psat_text <- psat_methods(import)
   if (nzchar(psat_text)) text <- c(text, psat_text)
+
+  # Checks of the tags' fate
+  fate_text <- fate_methods(fates)
+  if (nzchar(fate_text)) {
+    text <- c(text, fate_text)
+    refs <- c(refs, musyl = paste0(
+      "Musyl, M. K., Domeier, M. L., Nasby-Lucas, N., Brill, R. W., McNaughton, L. M., Swimmer, J. Y., Lutcavage, M. S., Wilson, S. G., ",
+      "Galuardi, B., & Liddle, J. B. (2011). Performance of pop-up satellite archival tags. Marine Ecology Progress Series, 433, 1-28. ",
+      "https://doi.org/10.3354/meps09202"
+    ))
+    used <- c(used, "musyl")
+    if (grepl("Kerstetter", fate_text, fixed = TRUE)) {
+      refs <- c(refs, kerstetter = paste0(
+        "Kerstetter, D. W., Polovina, J. J., & Graves, J. E. (2004). Evidence of shark predation and scavenging on fishes equipped ",
+        "with pop-up satellite archival tags. Fishery Bulletin, 102(4), 750-756."
+      ))
+      used <- c(used, "kerstetter")
+    }
+  }
 
   # Wavelets
   if (any(!vapply(wavelet, is.null, logical(1)))) {

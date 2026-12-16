@@ -134,6 +134,18 @@ archive_days <- import_tag_data(
 
 Three settings matter more for transmitted series. `max_fill_mins` must be longer than the sampling interval to fill any gap, and `min_coverage` sets how many of each day's records must have been received. The wavelet can't show periods shorter than twice the sampling interval, so set `lower_period_mins` in `create_wavelet()` to at least that, e.g. 10 minutes for records every 5 minutes. Other tags' files are imported by column number as usual; files with pressure in decibars, such as Lotek PSAT dive logs, can be imported with the pressure column as the depth (1 dbar is about 0.99 m of seawater).
 
+### Checking the tag's fate
+
+Before analysis, check that the whole record is the animal's. A tag that comes off, or releases early, floats at the surface until it is due to pop up; a dead animal may sink and lie on the bottom; and a tag eaten by a warm-bodied predator, such as a lamnid shark or a marine mammal, records the predator's body temperature. `check_tag_fate()` looks for each of these: periods of at least a day with depths within 5 m, at the surface or deeper, and, with temperature, periods of at least 3 hours more than 2 &deg;C warmer than any water the tag recorded on earlier days. `plot_tag_fate()` shows them on the record.
+
+```{r tag-fate, fig.height = 4, fig.alt = "The example tag's range of depths in each hour, with a period near the surface shaded."}
+fate <- check_tag_fate(archive_days, tag_ID = "data", output = TRUE, output_folder = project)
+fate
+plot_tag_fate(fate)
+```
+
+These are signs to check, not proof: in the example, the period near the surface is followed by more dives, so it is the animal's own behaviour. A period that lasts to the end of the record, or a warm period, gives a suggested release time: if the plot agrees that the record after it isn't the animal's, import the tag again with that release time.
+
 ## 2. Wavelet analysis
 
 `create_wavelet()` runs the continuous wavelet transform over a range of periods, from `lower_period_mins` up to `upper_period_hours`, with `suboctaves` periods for each doubling of period.

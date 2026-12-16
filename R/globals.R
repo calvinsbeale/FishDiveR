@@ -70,5 +70,11 @@ utils::globalVariables(c(
   ".N",
   "x",
   "w",
-  "line"
+  "line",
+  "start",
+  "end",
+  "temp_median",
+  "depth_min",
+  "depth_max",
+  "type"
 ))

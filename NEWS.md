@@ -1,4 +1,4 @@
-# FishDiveR (development version)
+# FishDiveR 1.6.0
 
 ## Correcting the surface offset
 - `import_tag_data()` has a new `surface_offset` argument, to correct the depths for the depth the tag reads at the surface, which can drift during a deployment (zero-offset correction). It takes a fixed offset in metres to subtract from every depth, e.g. what the tag read on deck, or the new `surface_drift()`, which estimates the offset as it drifts: each window of time's surface reading is the 2nd percentile of its depths (after a running median of 3 records), kept if it is between -5 and 2 m, then interpolated between windows and subtracted. Windows where the animal didn't reach the surface get the offset of the windows either side, with a warning if that is most of them. The default, 0, leaves the depths as recorded, as before.

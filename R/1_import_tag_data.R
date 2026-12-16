@@ -22,8 +22,11 @@
 #' are left out of the statistics. The sampling check of the records before
 #' they were put on the grid is kept as \code{attr(archive, "sampling_report")}.
 #'
-#' Depths above the surface (below 0) are usually small errors of the pressure
-#' sensor, and are set to 0 m. How many there were, and on which days, is kept
+#' With \code{surface_offset}, the depths are corrected for the depth the tag
+#' reads at the surface (zero-offset correction): a fixed offset, or one
+#' estimated as it drifts with [surface_drift()]. Depths above the surface
+#' (below 0) are usually small errors of the pressure sensor, and are set to 0
+#' m. How many there were, and on which days, is kept
 #' as \code{attr(archive, "depth_check")}. A warning is given if more than 1\%
 #' of records are above the surface, or any by more than 5 m, which may show
 #' the sensor drifting.
@@ -67,6 +70,12 @@
 #'   With "auto", depths are reversed if most of them are below 0, with a
 #'   warning. Depths then above the surface (below 0, e.g. from the pressure
 #'   sensor drifting) are set to 0 m; see Details.
+#' @param surface_offset 0 (the default) to leave the depths as recorded; a
+#'   depth in metres to subtract from every depth, e.g. 1.5 if the tag read
+#'   1.5 m at the surface (or -0.8 if it read 0.8 m above it); or
+#'   [surface_drift()], to estimate the offset as it drifts during the
+#'   deployment, from the shallowest depths of each window of time. See
+#'   Details.
 #' @param day_start The hour each day starts: 0 (the default) for days from
 #'   midnight to midnight, or 12 for days from noon to noon, which keep the
 #'   nights of nocturnal animals whole. Each day is labelled with the date it
@@ -139,6 +148,7 @@ import_tag_data <- function(tag_ID,
                             min_coverage = 70,
                             skip = "auto",
                             depth_sign = "auto",
+                            surface_offset = 0,
                             day_start = 0,
                             solar_longitude = NULL,
                             window = "day",
@@ -180,6 +190,7 @@ import_tag_data <- function(tag_ID,
   if (!is.character(depth_sign) || length(depth_sign) != 1 || !depth_sign %in% c("auto", "positive", "negative")) {
     stop("depth_sign must be \"auto\", \"positive\" (depths below the surface are positive numbers) or \"negative\".")
   }
+  surface_offset <- surface_offset_setting(surface_offset)
   # Longitudes for local solar time, from a GPS file if given one
   if (is.character(solar_longitude)) {
     if (length(solar_longitude) != 1 || !file.exists(solar_longitude)) stop("solar_longitude must be a longitude, a data frame of 'date' and 'lon', or the path of a GPS csv file.")
@@ -318,14 +329,17 @@ import_tag_data <- function(tag_ID,
   if (verbose) message(paste0("Depth sampling interval is ", sampling_interval, " seconds"))
 
   # Check the depths: reverse them if recorded as negative numbers below the
-  # surface, and set those above the surface (below 0, e.g. from sensor
-  # drift) to 0
+  # surface, correct them for a surface offset, and set those above the
+  # surface (below 0, e.g. from sensor drift) to 0
   tag_archive$date_only <- day_of(tag_archive$date, time_zone, day_def)
   if (!is.null(day_def$window)) {
     tag_archive$window <- window_of(tag_archive$date, time_zone, day_def)
     check_window_gps(day_def$window, tag_archive$date, time_zone)
   }
-  depth_report <- check_depths(tag_archive$depth, tag_archive$date_only, depth_sign = depth_sign, verbose = verbose)
+  depth_report <- check_depths(
+    tag_archive$depth, tag_archive$date_only,
+    depth_sign = depth_sign, verbose = verbose, date = tag_archive$date, surface_offset = surface_offset
+  )
   tag_archive$depth <- attr(depth_report, "depth")
   attr(depth_report, "depth") <- NULL
 
@@ -392,13 +406,17 @@ import_tag_data <- function(tag_ID,
       min_coverage = min_coverage,
       skip = skip,
       depth_sign = depth_report$sign,
+      surface_offset = surface_offset,
       day_start = day_start,
       solar_longitude = day_def$solar,
       window = window_setting(day_def$window),
       interval_s = attr(tag_archive, "interval_s"),
       days_kept = sum(attr(tag_archive, "day_coverage")$kept),
       days_total = nrow(attr(tag_archive, "day_coverage")),
-      depth_check = depth_report[c("sign", "sign_detected", "records", "above_surface", "percent_above", "shallowest")]
+      depth_check = c(
+        depth_report[c("sign", "sign_detected", "records", "above_surface", "percent_above", "shallowest")],
+        list(surface_offset = depth_report$surface_offset[c("found", "total", "min", "max")])
+      )
     ), file = file.path(output_folder, tag_ID, "import_settings.rds"))
 
     if (verbose) message(paste0("Output file: ", output_folder, "/", tag_ID, "/archive_days.rds"))

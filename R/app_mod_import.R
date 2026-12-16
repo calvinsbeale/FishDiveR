@@ -80,6 +80,49 @@ mod_import_ui <- function(id) {
             ))
           ),
           choices = c("Detected" = "auto", "Positive numbers" = "positive", "Negative numbers" = "negative")
+        ),
+        shiny::selectInput(
+          ns("surface_offset"),
+          shiny::tagList(
+            "Surface offset ",
+            help_tip(paste(
+              "Corrects the depths for the depth the tag reads at the surface, which can drift during a deployment",
+              "(zero-offset correction). 'Fixed offset' subtracts one depth from every record, e.g. what the tag read",
+              "on deck before deployment. 'Estimate drift' takes the surface reading of each window of time as the 2nd",
+              "percentile of its depths, if it is within the range set, and subtracts it, interpolated between windows.",
+              "It suits animals that reach the surface in most windows: for animals that stay deep for days, keep the",
+              "range near 0 m or use a fixed offset. See ?surface_drift."
+            ), wide = TRUE)
+          ),
+          choices = c("None" = "none", "Fixed offset" = "fixed", "Estimate drift" = "drift")
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.surface_offset == 'fixed'",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "180px",
+          fill = FALSE,
+          shiny::numericInput(
+            ns("offset_m"),
+            shiny::tagList("Offset to subtract (m) ", help_tip("The depth the tag reads at the surface: positive if it reads below it, negative if above.")),
+            value = 0, min = -100, max = 100, step = 0.1
+          )
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.surface_offset == 'drift'",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "180px",
+          fill = FALSE,
+          shiny::numericInput(ns("drift_hours"), "Window (hours)", value = 24, min = 1, max = 744, step = 1),
+          shiny::numericInput(
+            ns("drift_min"),
+            shiny::tagList("Surface reading from (m) ", help_tip("The shallowest and deepest a window's surface reading can be. A window whose reading is outside them, as the animal didn't reach the surface, gets the offset of the windows either side.")),
+            value = -5, step = 0.5
+          ),
+          shiny::numericInput(ns("drift_max"), "to (m)", value = 2, step = 0.5)
         )
       ),
       # Diel windows start at sunrise and sunset, not at a time of day
@@ -293,6 +336,7 @@ mod_import_server <- function(id, state) {
         day_start = if (is.null(input$day_start) || diel) 0 else as.numeric(input$day_start),
         solar = !diel && identical(input$day_clock, "solar"),
         depth_sign = if (is.null(input$depth_sign)) "auto" else input$depth_sign,
+        surface_offset = app_surface_offset(input$surface_offset, input$offset_m, input$drift_hours, input$drift_min, input$drift_max),
         window = list(
           window = if (is.null(input$window)) "day" else input$window,
           source = if (is.null(input$win_source)) "gps" else input$win_source,
@@ -321,7 +365,7 @@ mod_import_server <- function(id, state) {
         gap_changed <- vapply(status$tag_ID, function(tag) {
           paste(changed_gap_settings(
             tag, state$project, gaps$max_fill, gaps$min_coverage, gaps$day_start, gaps$solar, gaps$depth_sign,
-            window = tag_window(gaps, tag)
+            window = tag_window(gaps, tag), surface_offset = gaps$surface_offset
           ), collapse = ", ")
         }, character(1))
         both <- nzchar(status$Settings_changed) & nzchar(gap_changed)
@@ -401,6 +445,13 @@ mod_import_server <- function(id, state) {
     import_tags <- function(tags, then = NULL) {
       if (job_running(state)) return(FALSE)
       gaps <- gap_settings()
+      if (identical(gaps$surface_offset, NA)) {
+        shiny::showNotification(
+          "Enter a surface offset from -100 to 100 m, or for drift a window of 1 to 744 hours and a surface reading range with the shallowest first.",
+          type = "error", duration = 10
+        )
+        return(FALSE)
+      }
       if (is.na(gaps$max_fill) || is.na(gaps$min_coverage)) {
         shiny::showNotification(
           "Fill gaps up to 0 to 360 minutes, and keep days with 0 to 100% of their records.",
@@ -454,6 +505,7 @@ mod_import_server <- function(id, state) {
             max_fill_mins = gaps$max_fill,
             min_coverage = gaps$min_coverage,
             depth_sign = gaps$depth_sign,
+            surface_offset = gaps$surface_offset,
             day_start = gaps$day_start,
             solar_longitude = if (gaps$solar) tag$GPS else NULL,
             output = TRUE,

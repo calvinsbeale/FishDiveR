@@ -18,6 +18,7 @@ import_tag_data(
   min_coverage = 70,
   skip = "auto",
   depth_sign = "auto",
+  surface_offset = 0,
   day_start = 0,
   solar_longitude = NULL,
   window = "day",
@@ -72,6 +73,13 @@ depths below the surface are recorded as positive or negative numbers.
 With "auto", depths are reversed if most of them are below 0, with a
 warning. Depths then above the surface (below 0, e.g. from the pressure
 sensor drifting) are set to 0 m; see Details.}
+
+\item{surface_offset}{0 (the default) to leave the depths as recorded; a
+depth in metres to subtract from every depth, e.g. 1.5 if the tag read
+1.5 m at the surface (or -0.8 if it read 0.8 m above it); or
+\code{\link[=surface_drift]{surface_drift()}}, to estimate the offset as it drifts during the
+deployment, from the shallowest depths of each window of time. See
+Details.}
 
 \item{day_start}{The hour each day starts: 0 (the default) for days from
 midnight to midnight, or 12 for days from noon to noon, which keep the
@@ -141,8 +149,11 @@ statistics. Days with less than \code{min_coverage} percent of their records
 are left out of the statistics. The sampling check of the records before
 they were put on the grid is kept as \code{attr(archive, "sampling_report")}.
 
-Depths above the surface (below 0) are usually small errors of the pressure
-sensor, and are set to 0 m. How many there were, and on which days, is kept
+With \code{surface_offset}, the depths are corrected for the depth the tag
+reads at the surface (zero-offset correction): a fixed offset, or one
+estimated as it drifts with \code{\link[=surface_drift]{surface_drift()}}. Depths above the surface
+(below 0) are usually small errors of the pressure sensor, and are set to 0
+m. How many there were, and on which days, is kept
 as \code{attr(archive, "depth_check")}. A warning is given if more than 1\\%
 of records are above the surface, or any by more than 5 m, which may show
 the sensor drifting.

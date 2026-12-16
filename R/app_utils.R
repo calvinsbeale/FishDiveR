@@ -479,7 +479,8 @@ archive_summary <- function(file) {
     day_coverage = attr(archive, "day_coverage"),
     gaps = attr(archive, "gaps"),
     max_fill_mins = attr(archive, "max_fill_mins"),
-    min_coverage = attr(archive, "min_coverage")
+    min_coverage = attr(archive, "min_coverage"),
+    depth_check = attr(archive, "depth_check")
   )
   archive_summary_cache[[key]] <- summary
   summary
@@ -521,6 +522,7 @@ gap_summary_lines <- function(summary) {
       " (", vapply(shown$length_s, format_seconds, character(1)), ")"))
     if (nrow(long) > 20) lines <- c(lines, paste0("    ... and ", nrow(long) - 20, " more"))
   }
+  lines <- c(lines, surface_offset_lines(summary$depth_check$surface_offset))
   windowed <- "window" %in% names(coverage)
   lines <- c(lines, paste0(
     if (windowed) "Windows kept: " else "Days kept: ", sum(coverage$kept), " of ", nrow(coverage),
@@ -538,13 +540,13 @@ gap_summary_lines <- function(summary) {
 
 #' Gap settings that differ from those a tag was imported with
 #'
-#' @param max_fill_mins,min_coverage,day_start,solar,depth_sign,window The
+#' @param max_fill_mins,min_coverage,day_start,solar,depth_sign,window,surface_offset The
 #'   settings to import with now (solar: TRUE for local solar time; window:
-#'   from app_window_setting()).
+#'   from app_window_setting(); surface_offset: from app_surface_offset()).
 #' @returns Descriptions of the changed settings, or character(0).
 #' @noRd
 changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_coverage, day_start = 0, solar = FALSE, depth_sign = "auto",
-                                 window = "day") {
+                                 window = "day", surface_offset = 0) {
   settings_file <- file.path(project_folder, tag_ID, "import_settings.rds")
   if (!file.exists(file.path(project_folder, tag_ID, "archive_days.rds")) || !file.exists(settings_file)) {
     return(character())
@@ -564,6 +566,9 @@ changed_gap_settings <- function(tag_ID, project_folder, max_fill_mins, min_cove
     changed <- c(changed, "depth sign")
   }
   if (!same_window(used$window, window)) changed <- c(changed, "windows")
+  if (!identical(surface_offset, NA) && !isTRUE(all.equal(surface_offset_setting(used$surface_offset), surface_offset_setting(surface_offset)))) {
+    changed <- c(changed, "surface offset")
+  }
   changed
 }
 
@@ -747,3 +752,43 @@ imported_temperature <- function(tag, project_folder) {
 
 # Tick shown in tables, e.g. for tags with temperature data
 tick_mark <- intToUtf8(10003)
+
+#' The surface_offset of import_tag_data() from step 2's settings: 0, a
+#' number of metres, or a list of type "drift" (see surface_offset_setting()),
+#' or NA if they aren't valid
+#' @noRd
+app_surface_offset <- function(choice, offset_m = 0, hours = 24, from = -5, to = 2) {
+  number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+  if (is.null(choice) || identical(choice, "none")) return(0)
+  if (identical(choice, "fixed")) {
+    return(if (number(offset_m) && abs(offset_m) <= 100) offset_m else NA)
+  }
+  if (!number(hours) || hours < 1 || hours > 744 || !number(from) || !number(to) || from >= to) return(NA)
+  list(type = "drift", hours = hours, bounds = c(from, to), quantile = 0.02)
+}
+
+#' Lines of the import log describing a tag's surface offset correction
+#' @noRd
+surface_offset_lines <- function(report) {
+  if (is.null(report) || is.null(report$setting)) return(character())
+  setting <- report$setting
+  if (!is.list(setting)) return(paste0("Surface offset: ", format(setting), " m subtracted from every depth."))
+  windows <- report$windows
+  if (report$found == 0) {
+    return(paste0("Surface offset: not found in any ", format(setting$hours), " h window, so the depths were not corrected."))
+  }
+  lines <- paste0(
+    "Surface offset: found in ", report$found, " of ", report$total, " ", format(setting$hours), " h windows, from ",
+    round(min(windows$reading[windows$found]), 2), " to ", round(max(windows$reading[windows$found]), 2), " m, and subtracted."
+  )
+  missed <- windows[!windows$found, , drop = FALSE]
+  if (nrow(missed) > 0) {
+    shown <- utils::head(missed, 20)
+    lines <- c(lines, "  Windows without a surface reading in range (offset interpolated):", paste0(
+      "    ", format(shown$start, "%Y-%m-%d %H:%M"), " to ", format(shown$end, "%Y-%m-%d %H:%M"),
+      ": ", ifelse(is.na(shown$reading), "no records", paste0(round(shown$reading, 2), " m"))
+    ))
+    if (nrow(missed) > 20) lines <- c(lines, paste0("    ... and ", nrow(missed) - 20, " more"))
+  }
+  lines
+}

@@ -198,6 +198,11 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     total <- sum(unlist(lapply(import, `[[`, "days_total")))
     above <- unlist(lapply(import, function(s) s$depth_check$above_surface))
     flipped <- sum(vapply(import, function(s) identical(s$depth_check$sign, "negative"), logical(1)))
+    offset_text <- surface_offset_methods(import)
+    if (isTRUE(attr(offset_text, "drift"))) {
+      refs <- c(refs, luque = "Luque, S. P., & Fried, R. (2011). Recursive filtering for zero offset correction of diving depth time series with GNU R package diveMove. PLoS ONE, 6(1), e15850. https://doi.org/10.1371/journal.pone.0015850")
+      used <- c(used, "luque")
+    }
     text <- c(text, paste0(
       if (windowed) paste0("Each day was split into ", window_text, ". Records were cropped to full windows between deployment and release") else paste0("Records were cropped to full days (", day_text, ") between deployment and release"),
       if (known(interval)) paste0(", and put on a regular time grid at the sampling interval (", interval, ")") else "",
@@ -205,7 +210,12 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       if (known(fill)) paste0("Gaps of up to ", fill, " min were filled by linear interpolation; longer gaps were left out of the statistics", if (known(coverage)) paste0(", and ", unit, "s with less than ", coverage, "% of their records were left out"), ". ") else "",
       if (total > 0) paste0(kept, " of ", total, " ", unit, "s were kept. ") else "",
       if (flipped > 0) paste0("Depths recorded as negative numbers were reversed for ", flipped, " tag", if (flipped > 1) "s", ". ") else "",
-      if (length(above) > 0 && sum(above) > 0) paste0(format(sum(above), big.mark = ","), " depth records above the surface (pressure sensor error) were set to 0 m.") else ""
+      if (nzchar(offset_text)) paste0(offset_text, " ") else "",
+      if (length(above) > 0 && sum(above) > 0) {
+        paste0(format(sum(above), big.mark = ","), " depth records above the surface", if (nzchar(offset_text)) " after this correction" else " (pressure sensor error)", " were set to 0 m.")
+      } else {
+        ""
+      }
     ))
   }
 

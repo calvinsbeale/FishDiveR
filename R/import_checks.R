@@ -52,17 +52,19 @@ find_header_skip <- function(file, depth_col, n = 500) {
 #'
 #' Depths recorded as negative numbers below the surface (as by some tags and
 #' software) are reversed: with depth_sign = "auto", when most depths are below
-#' 0. Depths then above the surface (below 0), e.g. from the pressure sensor
-#' drifting, are set to 0, with a warning if there are many of them or they
-#' are large.
+#' 0. They are then corrected for a surface offset, if one is given (see
+#' correct_surface_offset()). Depths then above the surface (below 0), e.g.
+#' from the pressure sensor drifting, are set to 0, with a warning if there are
+#' many of them or they are large.
 #'
 #' @returns A list of the sign of the depths in the file ("positive" or
 #'   "negative"), whether it was detected, the number of records, and of those
 #'   above the surface, their percentage and the shallowest depth, and a data
-#'   frame of the days with depths above the surface. The corrected depths are
-#'   its "depth" attribute.
+#'   frame of the days with depths above the surface, and the surface offset
+#'   correction (NULL without one; see correct_surface_offset()). The corrected
+#'   depths are its "depth" attribute.
 #' @noRd
-check_depths <- function(depth, day, depth_sign = "auto", verbose = FALSE) {
+check_depths <- function(depth, day, depth_sign = "auto", verbose = FALSE, date = NULL, surface_offset = 0) {
   detected <- depth_sign == "auto"
   if (detected) {
     depth_sign <- if (stats::median(depth) < 0) "negative" else "positive"
@@ -75,6 +77,10 @@ check_depths <- function(depth, day, depth_sign = "auto", verbose = FALSE) {
     }
   }
   if (depth_sign == "negative") depth <- -depth
+
+  # Subtract the depth the tag reads at the surface
+  corrected <- correct_surface_offset(depth, date, surface_offset_setting(surface_offset), verbose = verbose)
+  depth <- corrected$depth
 
   above <- depth < 0
   n_above <- sum(above)
@@ -92,7 +98,8 @@ check_depths <- function(depth, day, depth_sign = "auto", verbose = FALSE) {
     above_surface = n_above,
     percent_above = if (length(depth) > 0) 100 * n_above / length(depth) else 0,
     shallowest = if (n_above > 0) min(depth) else NA_real_,
-    days = per_day
+    days = per_day,
+    surface_offset = corrected$report
   )
 
   if (n_above > 0) {
@@ -102,10 +109,17 @@ check_depths <- function(depth, day, depth_sign = "auto", verbose = FALSE) {
       ") ", if (n_above > 1) "are" else "is", " above the surface, as shallow as ", round(report$shallowest, 2),
       " m, and set to 0 m."
     )
-    if (report$percent_above > 1 || report$shallowest < -5) {
+    if (!is.null(corrected$report)) {
+      # A correction leaves the readings below the surface reading above 0
+      if (report$shallowest < -5) {
+        warning(text, " Some are still far above the surface after the surface offset correction.", call. = FALSE)
+      } else if (verbose) {
+        message(text)
+      }
+    } else if (report$percent_above > 1 || report$shallowest < -5) {
       warning(
         text, " Many or large negative depths may show the pressure sensor drifting. ",
-        "Consider correcting the depth offset (zero-offset correction) before importing.",
+        "Consider correcting them with surface_offset (zero-offset correction).",
         call. = FALSE
       )
     } else if (verbose) {

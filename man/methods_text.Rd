@@ -10,6 +10,8 @@ methods_text(
   kmeans_result = NULL,
   seed = NULL,
   stability = NULL,
+  GPS = NULL,
+  moon = TRUE,
   output = FALSE
 )
 }
@@ -26,6 +28,12 @@ in the '5_k-means' folder is used.}
 
 \item{stability}{Optional. The result of \code{\link[=cluster_stability]{cluster_stability()}}; if NULL,
 one saved for the same number of clusters is used, if any.}
+
+\item{GPS}{Optional. The GPS csv file of each tag, named by tag ID, as
+given to \code{\link[=results_table]{results_table()}}, to describe the moon.}
+
+\item{moon}{Logical. If TRUE (the default), the moon's illumination and
+phase added by \code{\link[=results_table]{results_table()}} are described.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

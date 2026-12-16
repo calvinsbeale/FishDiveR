@@ -10,6 +10,7 @@ r_script(
   kmeans_result = NULL,
   seed = NULL,
   GPS = NULL,
+  moon = TRUE,
   output = FALSE
 )
 }
@@ -27,6 +28,9 @@ in the '5_k-means' folder is used.}
 \item{GPS}{Optional. GPS file paths named by tag ID, for local solar time
 and diel statistics. Defaults to those in the project's
 'tag_metadata.csv', if any.}
+
+\item{moon}{Logical. If FALSE, the script leaves the moon out of the
+results table, methods text and report (see \code{\link[=results_table]{results_table()}}).}
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for

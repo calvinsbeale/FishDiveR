@@ -10,6 +10,11 @@
 - Dives are described, not clustered. `results_table()` adds each day's dive summary (its columns starting `dive_`), `results_report()` has a table of the dives in each cluster, and `methods_text()` and `r_script()` include them.
 - In the app, step 4 has **Find dives**, with the dive depth, bottom phase and shortest dive, a **Dives** column in the tag table, and the daily summary and each dive in its viewer.
 
+## The moon
+- New `moon_phase()` gives the fraction of the moon's disc lit and its phase (0 to 1, with a name from eight equal parts of the cycle: new moon, waxing crescent, first quarter and so on) at any times. New `moon_by_day()` gives them at the middle of each day (or window) of a tag and, from a GPS file, the percentage of the night (sun below the horizon) when the moon was above the horizon, every 10 minutes. The calculations follow SunCalc, as the sunrise and sunset times do, so no package is added.
+- The moon is described, not clustered. `results_table()` has a new `moon` argument, `TRUE` by default: with `data_folder` it adds each day's `moon_illumination`, `moon_phase`, `moon_phase_name` and, with GPS files, `moon_up_night_pct`. New `plot_cluster_moon()` plots the percentage of days of each phase in each cluster. `results_report()` has a table and this plot of the moon in each cluster, and `methods_text()` and `r_script()` describe it; all three take `GPS` and `moon`.
+- In the app, step 7 has a **Clusters by moon phase** plot, and **Add the moon** adds it to the results table, methods text, R script and report.
+
 # FishDiveR 1.5.0
 
 ## Classifying new tags with a saved model

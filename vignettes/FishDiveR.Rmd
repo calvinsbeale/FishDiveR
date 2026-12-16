@@ -287,14 +287,28 @@ include_saved_figure(file.path(project, "data", "6_Cluster-plots.K=4_shaded", "C
 
 ## Export the results
 
-`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores (and, optionally, the coverage of each day and its position). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app. The script is commented for readers who don't know FishDiveR, so it can be shared with a paper for reviewers and readers to repeat the analysis.
+`results_table()` gives one table with a row per day: tag, date, cluster, distance from the cluster centre, depth statistics and principal component scores, and optionally the coverage of each day, its position, its dives and the moon (below). `methods_text()` writes a methods paragraph from the settings each step saved, with references, and `r_script()` writes the FishDiveR code that repeats the analysis with those settings, e.g. for an analysis made in the app. The script is commented for readers who don't know FishDiveR, so it can be shared with a paper for reviewers and readers to repeat the analysis.
 
 ```{r export}
 results <- results_table(kmeans_result, kmeans_data, data_folder = project)
 head(results[, 1:6])
 ```
 
-`results_report()` puts the results in one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, the cluster stability, the depth record of each tag by cluster, the example days and wavelet spectra already saved, the methods text and each day's cluster. The figures are inside the file, so it opens in any web browser without the project folder, e.g. sent by email.
+### The moon
+
+Many species dive differently with the moon. With `data_folder`, `results_table()` adds the moon's illumination (the fraction of its disc lit) and phase at the middle of each day, and with each tag's GPS file the percentage of the night when the moon was above the horizon (see `moon_by_day()`). The moon isn't clustered: it describes the clusters, and `plot_cluster_moon()` shows the percentage of days of each phase in each cluster. `moon = FALSE` leaves it out.
+
+```{r moon, fig.width = 7, fig.height = 4}
+results <- results_table(
+  kmeans_result, kmeans_data,
+  data_folder = project,
+  GPS = c(data = file.path(example_folder, "data", "GPS.csv"))
+)
+results[, c("date_only", "cluster", "moon_illumination", "moon_phase_name", "moon_up_night_pct")]
+plot_cluster_moon(results)
+```
+
+`results_report()` puts the results in one HTML file to share or keep: the days of each tag in each cluster, the mean of each statistic in each cluster, their dives and the moon, the cluster stability, the depth record of each tag by cluster, the example days and wavelet spectra already saved, the methods text and each day's cluster. The figures are inside the file, so it opens in any web browser without the project folder, e.g. sent by email.
 
 ```{r report, eval = FALSE}
 results_report(project, "data", kmeans_result = kmeans_result, kmeans_data = kmeans_data, output = TRUE)

@@ -10,10 +10,15 @@
 #' @param kmeans_data The data clustered, from [combine_data()].
 #' @param data_folder Optional. The folder of the tags' outputs, to add each
 #'   day's coverage (the percentage of its records that were real, not filled),
-#'   and its dives, for tags whose dives were found by [find_dives()].
+#'   its dives, for tags whose dives were found by [find_dives()], and the
+#'   moon.
 #' @param GPS Optional. The GPS csv file of each tag, as a character vector
 #'   named by tag ID, to add each day's position ('lat', 'lon', and
-#'   'gps_filled' for positions filled in a gap). See [read_gps()].
+#'   'gps_filled' for positions filled in a gap), and the percentage of the
+#'   night when the moon was up. See [read_gps()].
+#' @param moon Logical. If TRUE (the default) and `data_folder` is given, the
+#'   moon's illumination and phase on each day are added, and with a GPS file
+#'   the percentage of the night when the moon was up (see [moon_by_day()]).
 #' @param output Logical. If TRUE, the table is saved as a csv file in
 #'   \code{output_folder}. Defaults to FALSE.
 #' @param output_folder The folder to save the table in, if
@@ -23,7 +28,9 @@
 #'   'distance' (from the cluster centre, in the standardised units clustered),
 #'   optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
 #'   statistics and principal component scores, and optionally the daily dive
-#'   summary of [find_dives()] (its columns starting 'dive_').
+#'   summary of [find_dives()] (its columns starting 'dive_') and the moon
+#'   ('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
+#'   files, 'moon_up_night_pct'; see [moon_by_day()]).
 #'
 #' @export
 #'
@@ -32,13 +39,20 @@
 #' kmeans_data <- readRDS(file.path(filepath, "data/5_k-means/combined_stats.rds"))
 #' kmeans_result <- readRDS(file.path(filepath, "data/5_k-means/kmeans_result.rds"))
 #' head(results_table(kmeans_result, kmeans_data))
-results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = NULL, output = FALSE, output_folder = NULL) {
+results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = NULL, moon = TRUE, output = FALSE, output_folder = NULL) {
   if (!is.list(kmeans_result) || is.null(kmeans_result$cluster)) stop("kmeans_result must be a k-means result from k_clustering().")
   if (!is.data.frame(kmeans_data)) stop("kmeans_data must be a data frame.")
   if (length(kmeans_result$cluster) != nrow(kmeans_data)) {
     stop("kmeans_result has ", length(kmeans_result$cluster), " days, but kmeans_data has ", nrow(kmeans_data), ".")
   }
   if (isTRUE(output) && is.null(output_folder)) stop("When output = TRUE, output_folder must be provided.")
+  if (!is.logical(moon) || length(moon) != 1 || is.na(moon)) stop("moon must be TRUE or FALSE.")
+  if (!is.null(GPS) && is.null(names(GPS))) stop("GPS must be named by tag ID, e.g. c(tag1 = \"GPS1.csv\").")
+  # A tag's GPS file, if it has one that exists
+  gps_file <- function(tag) {
+    file <- if (!is.null(GPS) && tag %in% names(GPS)) GPS[[tag]]
+    if (is.null(file) || is.na(file) || !nzchar(file) || !file.exists(file)) NULL else file
+  }
 
   data <- as.data.frame(kmeans_data)
   tag_ID <- if ("tag_ID" %in% names(data)) as.character(data$tag_ID) else as.character(kmeans_result$tag_ID)
@@ -55,12 +69,16 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
   windowed <- !all(is.na(out$window))
   if (!windowed) out$window <- NULL
   key <- paste(out$tag_ID, out$date_only)
+  moon_days <- list()
   if (!is.null(data_folder)) {
     out$coverage <- NA_real_
     for (tag in unique(out$tag_ID)) {
       file <- file.path(data_folder, tag, "archive_days.rds")
       if (!file.exists(file)) next
-      coverage <- attr(readRDS(file), "day_coverage")
+      archive <- readRDS(file)
+      if (moon) moon_days[[tag]] <- moon_by_day(archive, GPS = gps_file(tag))
+      coverage <- attr(archive, "day_coverage")
+      rm(archive)
       if (is.null(coverage)) next
       rows <- out$tag_ID == tag
       out$coverage[rows] <- coverage$coverage[match(
@@ -69,12 +87,11 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
     }
   }
   if (!is.null(GPS)) {
-    if (is.null(names(GPS))) stop("GPS must be named by tag ID, e.g. c(tag1 = \"GPS1.csv\").")
     out$lat <- out$lon <- NA_real_
     out$gps_filled <- NA
     for (tag in intersect(names(GPS), unique(out$tag_ID))) {
-      file <- GPS[[tag]]
-      if (is.null(file) || is.na(file) || !nzchar(file) || !file.exists(file)) next
+      file <- gps_file(tag)
+      if (is.null(file)) next
       gps <- suppressWarnings(read_gps(file, fill = TRUE, max_gap_days = Inf))
       rows <- out$tag_ID == tag
       at <- match(out$date_only[rows], gps$date)
@@ -95,6 +112,23 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
     out_key <- paste(out$tag_ID, if (windowed) window_key(out$date_only, out$window) else format(out$date_only))
     at <- match(out_key, dive_key)
     for (col in dive_cols) out[[col]] <- dive_stats[[col]][at]
+  }
+  # The moon on each day, for tags with an archive
+  if (length(moon_days) > 0) {
+    moon_cols <- c("moon_illumination", "moon_phase", "moon_phase_name")
+    if (any(vapply(moon_days, function(m) "moon_up_night_pct" %in% names(m), logical(1)))) moon_cols <- c(moon_cols, "moon_up_night_pct")
+    out[moon_cols] <- NA
+    out$moon_phase_name <- NA_character_
+    for (tag in names(moon_days)) {
+      m <- moon_days[[tag]]
+      rows <- which(out$tag_ID == tag)
+      at <- match(
+        if (windowed) window_key(out$date_only[rows], out$window[rows]) else format(out$date_only[rows]),
+        if (windowed && "window" %in% names(m)) window_key(m$date_only, m$window) else format(m$date_only)
+      )
+      for (col in intersect(moon_cols, names(m))) out[[col]][rows] <- m[[col]][at]
+    }
+    for (col in setdiff(moon_cols, "moon_phase_name")) out[[col]] <- as.numeric(out[[col]])
   }
   rownames(out) <- NULL
   if (isTRUE(output)) {
@@ -120,6 +154,10 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' @param seed Optional. The random seed set before k-means, to report it.
 #' @param stability Optional. The result of [cluster_stability()]; if NULL,
 #'   one saved for the same number of clusters is used, if any.
+#' @param GPS Optional. The GPS csv file of each tag, named by tag ID, as
+#'   given to [results_table()], to describe the moon.
+#' @param moon Logical. If TRUE (the default), the moon's illumination and
+#'   phase added by [results_table()] are described.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -132,7 +170,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -359,6 +397,18 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       refs <- c(refs, hennig = "Hennig, C. (2007). Cluster-wise assessment of cluster stability. Computational Statistics & Data Analysis, 52, 258-271.")
       used <- c(used, "hennig")
     }
+  }
+
+  # The moon on each day, added by results_table()
+  has_archive <- file.exists(file.path(data_folder, tag_vector, "archive_days.rds"))
+  if (isTRUE(moon) && any(has_archive)) {
+    gps_tags <- tag_vector[has_archive & vapply(tag_vector, function(tag) {
+      file <- if (!is.null(GPS) && tag %in% names(GPS)) GPS[[tag]]
+      !is.null(file) && !is.na(file) && nzchar(file) && file.exists(file)
+    }, logical(1))]
+    text <- c(text, moon_methods(windowed, gps_tags, sum(has_archive)))
+    refs <- c(refs, suncalc = "Agafonkin, V. SunCalc. https://github.com/mourner/suncalc")
+    used <- c(used, "suncalc")
   }
 
   result <- paste0(

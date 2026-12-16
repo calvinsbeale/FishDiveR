@@ -27,6 +27,8 @@
 #' @param GPS Optional. GPS file paths named by tag ID, for local solar time
 #'   and diel statistics. Defaults to those in the project's
 #'   'tag_metadata.csv', if any.
+#' @param moon Logical. If FALSE, the script leaves the moon out of the
+#'   results table, methods text and report (see [results_table()]).
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
 #'   more than one tag, 'Classified' for days classified with a saved model).
@@ -39,7 +41,7 @@
 #' @examples
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(r_script(filepath, "data"))
-r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, output = FALSE) {
+r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   # Days classified with a saved model (see classify_days()), rather than
@@ -448,22 +450,35 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
   # The results table, methods text and figures
   results_lines <- function(stability) {
     gps <- unlist(lapply(stats::setNames(tag_vector, tag_vector), gps_of))
+    gps_arg <- if (length(gps) > 0) script_code("gps_files")
+    moon_arg <- if (!isTRUE(moon)) FALSE
     c(
       "## Results ----",
       "",
       script_comment(
         "results_table() writes one table with a row for each day: tag, date, cluster, ",
-        if (length(gps) > 0) "position (from the GPS files), ", "statistics and principal component scores."
+        if (length(gps) > 0) "position (from the GPS files), ", "statistics, principal component scores, ",
+        "dives (if found)",
+        if (isTRUE(moon)) {
+          paste0(
+            " and the moon's illumination and phase",
+            if (length(gps) > 0) ", with the percentage of the night when the moon was up", ". The moon isn't clustered: it describes the clusters."
+          )
+        } else {
+          "; the moon is left out (moon = FALSE)."
+        }
       ),
       script_comment(
         "methods_text() writes a methods paragraph describing the settings used, with references, ",
         "for a paper's methods section."
       ),
+      if (length(gps) > 0) paste0("gps_files <- ", script_value(lapply(as.list(gps), raw_path))),
       script_call("results_table", list(
         kmeans_result = script_code("kmeans_result"),
         kmeans_data = script_code("kmeans_data"),
         data_folder = script_code("project"),
-        GPS = if (length(gps) > 0) lapply(as.list(gps), raw_path),
+        GPS = gps_arg,
+        moon = moon_arg,
         output = TRUE, output_folder = script_code("project")
       ), "results"),
       script_call("methods_text", list(
@@ -472,6 +487,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         kmeans_result = script_code("kmeans_result"),
         seed = seed,
         stability = if (!is.null(stability)) script_code("stability"),
+        GPS = gps_arg,
+        moon = moon_arg,
         output = TRUE
       ), "methods"),
       "cat(methods)",
@@ -515,6 +532,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       "  output_folder = project",
       ")",
       "",
+      if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(
         "results_report() writes one HTML file to share or keep, with the results, the figures above and the ",
         "methods text, saved in the '5_k-means' folder."
@@ -526,6 +544,8 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         kmeans_data = script_code("kmeans_data"),
         seed = seed,
         stability = if (!is.null(stability)) script_code("stability"),
+        GPS = gps_arg,
+        moon = moon_arg,
         output = TRUE
       )),
       ""

@@ -3,8 +3,8 @@
 #' `results_report` writes the results of a clustering, or of days classified
 #' with [classify_days()], as one HTML file to share or keep with the
 #' analysis: the days of each tag in each cluster, the mean of each statistic
-#' in each cluster, the cluster stability, figures and the methods text, with
-#' a table of each day's cluster. The figures are inside the file, so it can
+#' in each cluster, their dives and the moon, the cluster stability, figures
+#' and the methods text, with a table of each day's cluster. The figures are inside the file, so it can
 #' be opened anywhere, e.g. sent by email, without the project folder.
 #'
 #' The depth record of each tag, coloured by cluster, and the stability plot
@@ -13,6 +13,10 @@
 #' [create_wavelet()], if any.
 #'
 #' @inheritParams methods_text
+#' @param GPS Optional. The GPS csv file of each tag, named by tag ID, for
+#'   the percentage of the night when the moon was up (see [results_table()]).
+#' @param moon Logical. If TRUE (the default), the report has the moon phase
+#'   of the days in each cluster (see [moon_by_day()]).
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -43,6 +47,8 @@ results_report <- function(data_folder,
                            kmeans_data = NULL,
                            seed = NULL,
                            stability = NULL,
+                           GPS = NULL,
+                           moon = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -60,19 +66,20 @@ results_report <- function(data_folder,
   if (is.null(kmeans_result) || is.null(kmeans_data)) {
     stop("No k-means results found in ", results_folder, ". Give kmeans_result and kmeans_data.")
   }
-  days <- results_table(kmeans_result, kmeans_data, data_folder = data_folder)
+  days <- results_table(kmeans_result, kmeans_data, data_folder = data_folder, GPS = GPS, moon = moon)
   k <- n_clusters(kmeans_result)
   if (is.null(stability) && !classified) {
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon)
 
   tags <- unique(days$tag_ID)
   sections <- c(
     report_counts(days, k, colours),
     report_profiles(days, k, colours),
     report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
+    report_moon(days, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -239,7 +246,7 @@ report_counts <- function(days, k, colours) {
 #' @noRd
 report_profiles <- function(days, k, colours) {
   skip <- c("tag_ID", "date_only", "cluster", "distance", "coverage", "lat", "lon", "gps_filled", "unusual", "percentile")
-  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^dive_", names(days))]
+  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^(dive|moon)_", names(days))]
   if (length(vars) == 0) return(NULL)
   cluster <- factor(days$cluster, levels = seq_len(k))
   means <- vapply(vars, function(v) {
@@ -283,6 +290,36 @@ report_dives <- function(summary, k, colours) {
       "clustered: they describe the clusters found from the wavelet and depth statistics.</p>"
     ),
     html_table(df, header = c("Dives", cluster_headers(k, colours)))
+  )
+}
+
+#' The moon in each cluster
+#' @noRd
+report_moon <- function(days, k, colours, palette) {
+  summary <- cluster_moon_summary(days, k)
+  if (is.null(summary) || sum(summary$counts) == 0) return(NULL)
+  windowed <- !is.null(days$window)
+  unit <- if (windowed) "windows" else "days"
+  counts <- summary$counts
+  totals <- colSums(counts)
+  cells <- matrix(sprintf("%d (%.0f%%)", counts, 100 * counts / rep(pmax(totals, 1), each = nrow(counts))), nrow = nrow(counts))
+  fmt <- function(x, digits) ifelse(is.finite(x), formatC(x, format = "f", digits = digits), "")
+  df <- data.frame(Moon = c(rownames(counts), "Mean illumination (fraction lit)"), rbind(cells, fmt(summary$illumination, 2)), check.names = FALSE)
+  if (!is.null(summary$up)) df <- rbind(df, stats::setNames(data.frame("Mean night with the moon up (%)", t(fmt(summary$up, 0))), names(df)))
+  plot <- tryCatch(
+    report_plot(plot_cluster_moon(days, palette), paste0("The percentage of ", unit, " of each moon phase in each cluster."), width = 7, height = 4),
+    error = function(e) NULL
+  )
+  c(
+    "<h2>The moon in each cluster</h2>",
+    paste0(
+      "<p>The ", unit, " of each cluster in each phase of the moon at their middle, and the percentage of the cluster's ", unit, ", ",
+      "with the mean fraction of the moon lit",
+      if (!is.null(summary$up)) " and, from GPS positions, the mean percentage of the night when the moon was up",
+      " (see <code>moon_by_day()</code>). The moon was not clustered: it describes the clusters.</p>"
+    ),
+    html_table(df, header = c("Moon", cluster_headers(k, colours))),
+    plot
   )
 }
 

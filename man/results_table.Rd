@@ -9,6 +9,7 @@ results_table(
   kmeans_data,
   data_folder = NULL,
   GPS = NULL,
+  moon = TRUE,
   output = FALSE,
   output_folder = NULL
 )
@@ -21,11 +22,17 @@ classified with a saved model by \code{\link[=classify_days]{classify_days()}}.}
 
 \item{data_folder}{Optional. The folder of the tags' outputs, to add each
 day's coverage (the percentage of its records that were real, not filled),
-and its dives, for tags whose dives were found by \code{\link[=find_dives]{find_dives()}}.}
+its dives, for tags whose dives were found by \code{\link[=find_dives]{find_dives()}}, and the
+moon.}
 
 \item{GPS}{Optional. The GPS csv file of each tag, as a character vector
 named by tag ID, to add each day's position ('lat', 'lon', and
-'gps_filled' for positions filled in a gap). See \code{\link[=read_gps]{read_gps()}}.}
+'gps_filled' for positions filled in a gap), and the percentage of the
+night when the moon was up. See \code{\link[=read_gps]{read_gps()}}.}
+
+\item{moon}{Logical. If TRUE (the default) and \code{data_folder} is given, the
+moon's illumination and phase on each day are added, and with a GPS file
+the percentage of the night when the moon was up (see \code{\link[=moon_by_day]{moon_by_day()}}).}
 
 \item{output}{Logical. If TRUE, the table is saved as a csv file in
 \code{output_folder}. Defaults to FALSE.}
@@ -38,7 +45,9 @@ A data frame with a row per day: 'tag_ID', 'date_only', 'cluster',
 'distance' (from the cluster centre, in the standardised units clustered),
 optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
 statistics and principal component scores, and optionally the daily dive
-summary of \code{\link[=find_dives]{find_dives()}} (its columns starting 'dive_').
+summary of \code{\link[=find_dives]{find_dives()}} (its columns starting 'dive_') and the moon
+('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
+files, 'moon_up_night_pct'; see \code{\link[=moon_by_day]{moon_by_day()}}).
 }
 \description{
 \code{results_table} puts each day's cluster together with its tag, date,

@@ -54,7 +54,8 @@ app_setting_inputs <- c(
   "cluster-palette" = "character",
   "cluster-n_resamples" = "numeric",
   "cluster-fraction" = "numeric",
-  "cluster-model_file" = "character"
+  "cluster-model_file" = "character",
+  "results-moon" = "logical"
 )
 
 # Name of the settings file in the project folder

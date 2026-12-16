@@ -88,13 +88,32 @@ mod_results_ui <- function(id) {
       )
     ),
     bslib::card(
+      bslib::card_header("Clusters by moon phase"),
+      shiny::p(
+        "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
+        "The phase is the moon's at the middle of each day. The moon isn't clustered: it describes the clusters."
+      ),
+      shiny::uiOutput(ns("moon_note")),
+      shiny::plotOutput(ns("moon_plot"), height = "400px", fill = FALSE),
+      shiny::div(shiny::actionButton(ns("save_moon"), "Save PNG"))
+    ),
+    bslib::card(
       bslib::card_header("Results table, methods and report"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
-        "records, the position (from GPS files), the depth statistics and the principal component scores. The",
+        "records, the position (from GPS files), the depth statistics, the principal component scores, the dives",
+        "(if found in step 4) and the moon. The",
         "methods text describes the settings used in each step, with references: check and edit it before use.",
         "The R script has the FishDiveR code that repeats the analysis with those settings, to keep with your",
         "results or to carry on in R."
+      ),
+      shiny::checkboxInput(
+        ns("moon"),
+        shiny::tagList("Add the moon ", help_tip(paste(
+          "Adds each day's moon illumination (the fraction of its disc lit) and phase to the results table, methods text,",
+          "R script and report and, for tags with a GPS file, the percentage of the night when the moon was up."
+        ))),
+        value = TRUE
       ),
       shiny::div(
         shiny::downloadButton(ns("download_table"), "Download results table (csv)", class = "btn-primary"),
@@ -105,7 +124,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives and the moon, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -152,7 +171,7 @@ mod_results_server <- function(id, state) {
     table_data <- shiny::reactive({
       file <- file.path(input$source, "5_k-means", "combined_stats.rds")
       shiny::req(file.exists(file))
-      results_table(kmeans_result(), readRDS(file), data_folder = state$project, GPS = gps_files())
+      results_table(kmeans_result(), readRDS(file), data_folder = state$project, GPS = gps_files(), moon = isTRUE(input$moon))
     })
 
     # The seed set before k-means, if any
@@ -163,7 +182,10 @@ mod_results_server <- function(id, state) {
 
     methods <- shiny::reactive({
       state$refresh
-      methods_text(state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed())
+      methods_text(
+        state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
+        GPS = gps_files(), moon = isTRUE(input$moon)
+      )
     })
 
     output$download_table <- shiny::downloadHandler(
@@ -181,7 +203,7 @@ mod_results_server <- function(id, state) {
       content = function(file) {
         script <- r_script(
           state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-          GPS = gps_files()
+          GPS = gps_files(), moon = isTRUE(input$moon)
         )
         writeLines(script, file)
       }
@@ -193,10 +215,49 @@ mod_results_server <- function(id, state) {
         results_report(
           state$project, result_tags(), kmeans_result = kmeans_result(),
           kmeans_data = readRDS(file.path(input$source, "5_k-means", "combined_stats.rds")),
-          seed = kmeans_seed(), palette = if (is.null(state$palette)) "default" else state$palette, file = file
+          seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon),
+          palette = if (is.null(state$palette)) "default" else state$palette, file = file
         )
       }
     )
+
+    ## Clusters by moon phase
+    moon_plot <- shiny::reactive({
+      shiny::req(length(sources()) > 0, isTRUE(input$moon))
+      days <- table_data()
+      shiny::req("moon_phase_name" %in% names(days), any(!is.na(days$moon_phase_name)))
+      plot_cluster_moon(days, palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$moon_note <- shiny::renderUI({
+      if (length(sources()) == 0) {
+        shiny::p(class = "text-muted", "Run k-means in step 6 first.")
+      } else if (!isTRUE(input$moon)) {
+        shiny::p(class = "text-muted", "Tick 'Add the moon' below to plot the clusters by moon phase.")
+      }
+    })
+
+    output$moon_plot <- shiny::renderPlot(moon_plot(), res = 96)
+
+    shiny::observeEvent(input$save_moon, {
+      plot <- tryCatch(moon_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Run k-means in step 6 and tick 'Add the moon' first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Clusters_by_moon_phase_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 8, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
 
     output$methods_note <- shiny::renderUI({
       if (length(sources()) == 0) shiny::p(class = "text-muted mt-2", "Run k-means in step 6 first.")

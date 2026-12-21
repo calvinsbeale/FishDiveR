@@ -44,6 +44,9 @@
 r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
+  # Groupings of the tags in tag_groups.csv to compare (see compare_groups())
+  tag_groups <- read_tag_groups(data_folder, tag_vector)
+  groupings <- if (is.null(tag_groups)) character() else attr(tag_groups, "groupings")
   # Days classified with a saved model (see classify_days()), rather than
   # clustered
   classified <- inherits(kmeans_result, "FishDiveR_classified")
@@ -622,6 +625,21 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (length(groupings) > 0) {
+        c(
+          script_comment(
+            "compare_groups() tests whether the groups of tags in tag_groups.csv differ in their use of the clusters ",
+            "and their daily statistics, with each tag as the unit."
+          ),
+          "tag_groups <- read.csv(file.path(project, \"tag_groups.csv\"), colClasses = \"character\", check.names = FALSE)",
+          "group_comparisons <- list()",
+          paste0("for (by in ", script_value(groupings), ") {"),
+          "  group_comparisons[[by]] <- compare_groups(results, tag_groups, by = by, seed = 1, output = TRUE, output_folder = project)",
+          "  print(group_comparisons[[by]]$tests)",
+          "}",
+          ""
+        )
+      },
       script_call("methods_text", list(
         data_folder = script_code("project"),
         tag_vector = script_code("tags"),
@@ -678,6 +696,16 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       "plot_cluster_sequences(sequences, type = \"months\")",
       "",
       if (length(unique(tag_vector)) > 1) c("# Each tag's days in each cluster, with its proportional similarity index", "plot_individual_consistency(consistency)", ""),
+      if (length(groupings) > 0) {
+        c(
+          "# Each group's use of the clusters, and each tag's mean of the daily statistics",
+          "for (comparison in group_comparisons) {",
+          "  print(plot_compare_groups(comparison))",
+          "  print(plot_compare_groups(comparison, type = \"statistics\"))",
+          "}",
+          ""
+        )
+      },
       if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(
         "results_report() writes one HTML file to share or keep, with the results, the figures above and the ",

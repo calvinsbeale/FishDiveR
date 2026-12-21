@@ -134,18 +134,7 @@ individual_consistency <- function(results,
   if (!is.numeric(k) || length(k) != 1 || is.na(k) || k < max(results$cluster)) {
     stop("k must be the number of clusters, at least the highest cluster number in results.")
   }
-  variables <- if (is.null(variables)) character() else as.character(variables)
-  missing_vars <- setdiff(variables, names(results))
-  if (length(missing_vars) > 0) {
-    default <- c("depth.mean", "depth.sd", "depth.max", "mean.abs_vv", "surface_proportion")
-    if (identical(variables, default)) {
-      variables <- intersect(variables, names(results))
-    } else {
-      stop("variables not in results: ", paste(missing_vars, collapse = ", "), ".")
-    }
-  }
-  not_numeric <- variables[!vapply(results[variables], is.numeric, logical(1))]
-  if (length(not_numeric) > 0) stop("variables must be numeric columns of results: ", paste(not_numeric, collapse = ", "), ".")
+  variables <- check_variables(results, variables)
   windowed <- "window" %in% names(results) && !all(is.na(results$window))
   if (windowed && null == "markov" && is.null(data_folder)) {
     stop("For windows, give data_folder for the order of the windows, or use null = \"independent\".")

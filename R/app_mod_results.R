@@ -145,6 +145,37 @@ mod_results_ui <- function(id) {
       shiny::tableOutput(ns("repeatability_table"))
     ),
     bslib::card(
+      bslib::card_header("Differences between groups"),
+      shiny::p(
+        "Whether groups of tags, such as females and males, sites or seasons, use the clusters differently and differ in",
+        "their daily statistics (see ?compare_groups). Each tag counts once, as days of the same animal aren't",
+        "independent. With few tags p can't be small, however different the groups: the smallest p each test could give",
+        "is shown."
+      ),
+      shiny::p(
+        class = "text-muted small",
+        "Add a grouping, then double-click a cell to type each tag's group and press Enter; leave it empty to leave the tag out. The groups",
+        "are saved in tag_groups.csv in the project folder."
+      ),
+      shiny::div(
+        class = "d-flex align-items-end gap-2 mb-2",
+        shiny::textInput(ns("new_grouping"), "New grouping", placeholder = "e.g. sex"),
+        shiny::div(class = "mb-3", shiny::actionButton(ns("add_grouping"), "Add"))
+      ),
+      DT::DTOutput(ns("groups_edit"), fill = FALSE),
+      shiny::selectInput(ns("group_by"), "Compare by", choices = character()),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_groups"), "Save PNGs"),
+        shiny::downloadButton(ns("download_groups"), "Tests (csv)")
+      ),
+      shiny::uiOutput(ns("groups_note")),
+      shiny::plotOutput(ns("groups_plot"), height = "400px", fill = FALSE),
+      shiny::tableOutput(ns("groups_table")),
+      shiny::tableOutput(ns("groups_tests")),
+      shiny::plotOutput(ns("groups_stats_plot"), height = "500px", fill = FALSE)
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -214,7 +245,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -470,6 +501,179 @@ mod_results_server <- function(id, state) {
     output$download_consistency <- shiny::downloadHandler(
       filename = function() paste0("FishDiveR_individuals_k=", k(), ".csv"),
       content = function(file) utils::write.csv(consistency()$tags, file, row.names = FALSE)
+    )
+
+    ## Differences between groups
+    groups_file <- shiny::reactive({
+      shiny::req(state$project)
+      file.path(state$project, "tag_groups.csv")
+    })
+    tag_groups <- shiny::reactiveVal(data.frame(tag_ID = character(), stringsAsFactors = FALSE))
+
+    shiny::observe({
+      state$refresh
+      file <- groups_file()
+      groups <- if (file.exists(file)) {
+        tryCatch(
+          utils::read.csv(file, colClasses = "character", na.strings = c("", "NA"), check.names = FALSE),
+          error = function(e) NULL
+        )
+      }
+      if (is.null(groups) || !"tag_ID" %in% names(groups)) groups <- data.frame(tag_ID = character(), stringsAsFactors = FALSE)
+      tag_groups(groups)
+    })
+
+    save_tag_groups <- function(groups) {
+      tag_groups(groups)
+      tryCatch(
+        utils::write.csv(groups, groups_file(), row.names = FALSE, na = ""),
+        error = function(e) shiny::showNotification(paste("Could not save tag_groups.csv:", conditionMessage(e)), type = "error")
+      )
+    }
+
+    groupings <- shiny::reactive(setdiff(names(tag_groups()), "tag_ID"))
+
+    shiny::observe({
+      choices <- groupings()
+      current <- shiny::isolate(input$group_by)
+      shiny::updateSelectInput(session, "group_by", choices = choices, selected = if (!is.null(current) && current %in% choices) current else choices[1])
+    })
+
+    # The groups of the tags in these results, one column per grouping
+    groups_shown <- shiny::reactive({
+      groups <- tag_groups()
+      tags <- sort(result_tags())
+      shown <- data.frame(tag_ID = tags, stringsAsFactors = FALSE)
+      for (g in groupings()) shown[[g]] <- groups[[g]][match(tags, groups$tag_ID)]
+      shown
+    })
+
+    output$groups_edit <- DT::renderDT({
+      shown <- groups_shown()
+      names(shown)[1] <- "Tag"
+      DT::datatable(
+        shown,
+        editable = list(target = "cell", disable = list(columns = 0)), selection = "none", rownames = FALSE,
+        fillContainer = FALSE, options = list(dom = "t", pageLength = 1000, ordering = FALSE),
+        # Enter saves the cell, as clicking away does
+        callback = DT::JS("table.on('keydown', 'td input', function(e) { if (e.keyCode === 13) $(this).trigger('blur'); });")
+      )
+    })
+
+    shiny::observeEvent(input$groups_edit_cell_edit, {
+      info <- input$groups_edit_cell_edit
+      shown <- groups_shown()
+      tag <- shown$tag_ID[info$row]
+      grouping <- names(shown)[info$col + 1]
+      if (is.na(tag) || is.na(grouping) || grouping == "tag_ID") return()
+      value <- trimws(as.character(info$value))
+      groups <- tag_groups()
+      if (!tag %in% groups$tag_ID) {
+        new_row <- groups[NA_integer_, , drop = FALSE]
+        new_row$tag_ID <- tag
+        groups <- rbind(groups, new_row)
+      }
+      groups[[grouping]][groups$tag_ID == tag] <- if (nzchar(value)) value else NA_character_
+      rownames(groups) <- NULL
+      save_tag_groups(groups)
+    })
+
+    shiny::observeEvent(input$add_grouping, {
+      name <- trimws(input$new_grouping)
+      if (!nzchar(name)) return(shiny::showNotification("Type a name for the grouping, e.g. sex.", type = "warning"))
+      if (name == "tag_ID" || name %in% groupings()) return(shiny::showNotification(paste0("There is already a grouping called ", name, "."), type = "warning"))
+      groups <- tag_groups()
+      groups[[name]] <- rep(NA_character_, nrow(groups))
+      save_tag_groups(groups)
+      shiny::updateTextInput(session, "new_grouping", value = "")
+    })
+
+    comparison <- shiny::reactive({
+      shiny::req(length(sources()) > 0, input$group_by, input$group_by %in% groupings())
+      compare_groups(table_data(), tag_groups(), by = input$group_by, k = k(), seed = 1)
+    })
+
+    output$groups_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      if (length(groupings()) == 0) return(shiny::p(class = "text-muted", "Add a grouping to compare groups of tags."))
+      cg <- tryCatch(comparison(), error = function(e) e)
+      if (inherits(cg, "error")) return(shiny::p(class = "text-danger", conditionMessage(cg)))
+      t1 <- cg$tests[cg$tests$test == "clusters", ]
+      left <- cg$left_out
+      shiny::p(class = "text-muted", paste0(
+        "Use of the clusters: pseudo-F ", format_f(t1$statistic), ", R", intToUtf8(178), " ", sprintf("%.2f", t1$r2),
+        ", p = ", format_p(t1$p), " (smallest possible ", format_p(t1$min_p), "), from ", nrow(cg$tags), " tags in ",
+        nrow(cg$groups), " groups.",
+        if (nrow(left) > 0) paste0(" Left out: ", and_list(paste0(left$tag_ID, " (", left$reason, ")")), ".") else ""
+      ))
+    })
+
+    palette_now <- function() if (is.null(state$palette)) "default" else state$palette
+    groups_plot <- shiny::reactive(plot_compare_groups(comparison(), palette = palette_now()))
+    groups_stats_plot <- shiny::reactive({
+      shiny::req(length(comparison()$settings$variables) > 0)
+      plot_compare_groups(comparison(), type = "statistics")
+    })
+    output$groups_plot <- shiny::renderPlot(groups_plot(), res = 96)
+    output$groups_stats_plot <- shiny::renderPlot(groups_stats_plot(), res = 96)
+
+    output$groups_table <- shiny::renderTable(
+      {
+        g <- comparison()$groups
+        out <- g[c("group", "tags", "days", paste0("cluster_", seq_len(k())))]
+        names(out) <- c("Group", "Tags", if (isTRUE(comparison()$settings$windowed)) "Windows" else "Days", paste("Cluster", seq_len(k()), "(%)"))
+        out$Tags <- as.integer(out$Tags)
+        out[[3]] <- as.integer(out[[3]])
+        pct <- paste("Cluster", seq_len(k()), "(%)")
+        out[pct] <- lapply(out[pct], function(x) sprintf("%.0f", x))
+        out
+      },
+      na = ""
+    )
+
+    output$groups_tests <- shiny::renderTable(
+      {
+        t <- comparison()$tests
+        data.frame(
+          Test = ifelse(t$test == "clusters", "Use of the clusters", t$test), Tags = as.integer(t$tags),
+          `Pseudo-F or F` = vapply(t$statistic, format_f, character(1)),
+          R2 = sprintf("%.2f", t$r2), p = vapply(t$p, format_p, character(1)),
+          `Smallest possible p` = vapply(t$min_p, format_p, character(1)),
+          check.names = FALSE
+        )
+      },
+      na = ""
+    )
+
+    shiny::observeEvent(input$save_groups, {
+      cg <- tryCatch(comparison(), error = function(e) NULL)
+      if (is.null(cg)) {
+        shiny::showNotification("Comparing groups needs k-means results and a grouping with at least 2 groups.", type = "error")
+        return()
+      }
+      name <- gsub("[^A-Za-z0-9_.-]", "_", cg$settings$by)
+      folder <- file.path(input$source, "5_k-means")
+      files <- c(
+        file.path(folder, paste0("Group_clusters_", name, "_k=", k(), ".png")),
+        if (length(cg$settings$variables) > 0) file.path(folder, paste0("Group_statistics_", name, "_k=", k(), ".png"))
+      )
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(files[1], plot = plot_compare_groups(cg, palette = palette_now()), width = max(5, 2 + 1.2 * nrow(cg$groups)), height = 5, dpi = 300)
+          if (length(files) > 1) ggplot2::ggsave(files[2], plot = plot_compare_groups(cg, type = "statistics"), width = 8, height = 6, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", paste(basename(files), collapse = " and "), "in", folder))
+    })
+
+    output$download_groups <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_groups_", gsub("[^A-Za-z0-9_.-]", "_", input$group_by), "_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(comparison()$tests, file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

@@ -15,6 +15,7 @@ results_report(
   moon = TRUE,
   sequences = TRUE,
   consistency = TRUE,
+  groups = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -52,6 +53,10 @@ clusters follow each other (see \code{\link[=cluster_sequences]{cluster_sequence
 \item{consistency}{Logical. If TRUE (the default), the report has the
 consistency between individuals (see \code{\link[=individual_consistency]{individual_consistency()}}), for
 more than one tag.}
+
+\item{groups}{Logical. If TRUE (the default), the report has the
+differences between groups of tags (see \code{\link[=compare_groups]{compare_groups()}}) for each
+grouping in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

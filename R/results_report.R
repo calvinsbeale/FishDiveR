@@ -23,6 +23,9 @@
 #' @param consistency Logical. If TRUE (the default), the report has the
 #'   consistency between individuals (see [individual_consistency()]), for
 #'   more than one tag.
+#' @param groups Logical. If TRUE (the default), the report has the
+#'   differences between groups of tags (see [compare_groups()]) for each
+#'   grouping in 'tag_groups.csv' in `data_folder` with at least 2 groups.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -57,6 +60,7 @@ results_report <- function(data_folder,
                            moon = TRUE,
                            sequences = TRUE,
                            consistency = TRUE,
+                           groups = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -80,7 +84,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -92,6 +96,7 @@ results_report <- function(data_folder,
     report_moon(days, k, colours, palette),
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
     if (isTRUE(consistency)) report_consistency(days, data_folder, k, colours, palette),
+    if (isTRUE(groups)) report_groups(days, data_folder, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -563,6 +568,61 @@ report_consistency <- function(days, data_folder, k, colours, palette) {
     summary_text,
     figure,
     rep_table
+  )
+}
+
+#' Differences between groups of tags, for each grouping in tag_groups.csv
+#' @noRd
+report_groups <- function(days, data_folder, k, colours, palette) {
+  tag_groups <- read_tag_groups(data_folder, unique(as.character(days$tag_ID)))
+  if (is.null(tag_groups)) return(NULL)
+  fmt <- function(x, digits = 2) ifelse(is.finite(x), formatC(x, format = "f", digits = digits), "")
+  pval <- function(p) vapply(p, function(x) if (is.na(x)) "" else format_p(x), character(1))
+  windowed <- "window" %in% names(days) && !all(is.na(days$window))
+  unit <- if (windowed) "windows" else "days"
+  sections <- lapply(attr(tag_groups, "groupings"), function(by) {
+    heading <- paste0("<h3>By ", html_escape(by), "</h3>")
+    cg <- tryCatch(compare_groups(days, tag_groups, by = by, k = k, seed = 1), error = function(e) e)
+    if (inherits(cg, "error")) return(c(heading, paste0("<p>Not tested: ", html_escape(conditionMessage(cg)), "</p>")))
+    g <- cg$groups
+    variables <- cg$settings$variables
+    group_df <- data.frame(Group = g$group, Tags = format(g$tags), Days = format(g$days), check.names = FALSE, stringsAsFactors = FALSE)
+    for (j in seq_len(k)) group_df[[paste("Cluster", j)]] <- fmt(g[[paste0("cluster_", j)]], 0)
+    for (v in variables) group_df[[v]] <- fmt(g[[v]])
+    t <- cg$tests
+    test_df <- data.frame(
+      Test = ifelse(t$test == "clusters", "Use of the clusters (PERMANOVA)", t$test), Tags = format(t$tags),
+      `Pseudo-F or F` = ifelse(is.na(t$statistic), "", vapply(t$statistic, format_f, character(1))), R2 = fmt(t$r2), p = pval(t$p), `Smallest possible p` = pval(t$min_p),
+      check.names = FALSE, stringsAsFactors = FALSE
+    )
+    left <- cg$left_out
+    figure <- function(type, caption, width, height) {
+      tryCatch(report_plot(plot_compare_groups(cg, type, palette), caption, width, height), error = function(e) NULL)
+    }
+    c(
+      heading,
+      html_table(group_df, header = c("Group", "Tags", if (windowed) "Windows" else "Days", cluster_headers(k, colours), html_escape(variables))),
+      paste0(
+        "<p>The percentage of ", unit, " in each cluster and the daily statistics are the means of each group's tags.",
+        if (nrow(left) > 0) paste0(" Left out: ", html_escape(and_list(paste0(left$tag_ID, " (", left$reason, ")"))), ".") else "",
+        "</p>"
+      ),
+      html_table(test_df, header = c("Test", "Tags", "Pseudo-F or F", "R&sup2;", "p", "Smallest possible p")),
+      figure("clusters", paste0("The mean percentage of the ", unit, " of each group's tags in each cluster."), max(5, 2 + 1.2 * nrow(g)), 4.5),
+      if (length(variables) > 0) figure("statistics", "Each tag's mean of the daily statistics, with the mean of each group's tags.", 8, 5.5)
+    )
+  })
+  c(
+    "<h2>Differences between groups</h2>",
+    paste0(
+      "<p>Whether the groups of tags in <code>tag_groups.csv</code> differ (see <code>compare_groups()</code>), with each tag ",
+      "as the unit, as ", unit, " of the same animal aren't independent. The use of the clusters is compared by PERMANOVA on the ",
+      "Bray-Curtis dissimilarities between the tags' percentages of ", unit, " in each cluster, and each daily statistic by a ",
+      "one-way analysis of variance of the tags' means. R&sup2; is the share of the variation between groups. The p-values come from ",
+      "dividing the tags into groups of the same sizes in other ways, so with few tags p can't be small, however different the ",
+      "groups: the smallest p each test could give is shown.</p>"
+    ),
+    unlist(sections)
   )
 }
 

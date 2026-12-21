@@ -14,6 +14,7 @@ methods_text(
   moon = TRUE,
   sequences = TRUE,
   consistency = TRUE,
+  groups = TRUE,
   output = FALSE
 )
 }
@@ -43,6 +44,10 @@ phase added by \code{\link[=results_table]{results_table()}} are described.}
 \item{consistency}{Logical. If TRUE (the default), the consistency
 between individuals (see \code{\link[=individual_consistency]{individual_consistency()}}) is described, for
 more than one tag.}
+
+\item{groups}{Logical. If TRUE (the default), the differences between
+groups of tags (see \code{\link[=compare_groups]{compare_groups()}}) are described, for each grouping
+in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

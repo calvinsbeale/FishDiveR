@@ -18,6 +18,12 @@
 - With more than one tag, `results_report()` has a section on consistency between individuals with the plot, and `methods_text()` and `r_script()` include it (new `consistency` argument to leave it out).
 - In the app, step 7 has a **Consistency between individuals** card, with the plot, each tag's PSi and the repeatability of the daily statistics.
 
+## Differences between groups
+- New `compare_groups()` tests whether groups of tags, such as females and males, sites or seasons, use the clusters differently and differ in their daily statistics, with each tag as the unit, as days of the same animal aren't independent. Cluster use is compared by PERMANOVA (Anderson 2001) on the Bray-Curtis dissimilarities between the tags' percentages of days in each cluster, and each daily statistic by a one-way analysis of variance of the tags' means. The p-values come from dividing the tags into groups of the same sizes in every possible way where there are up to 10,000 ways, otherwise in 999 random ways, and the smallest p each test could give is shown, as with few tags p can't be small however different the groups.
+- New `plot_compare_groups()` plots each group's use of the clusters, or each tag's mean of the daily statistics by group.
+- The groups are kept in `tag_groups.csv` in the project folder: a `tag_ID` column and one column per grouping. `results_report()` has a section for each grouping with at least 2 groups, and `methods_text()` and `r_script()` include them (new `groups` argument to leave them out).
+- In the app, step 7 has a **Differences between groups** card, where you add groupings and type each tag's group, with the plots and tests.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

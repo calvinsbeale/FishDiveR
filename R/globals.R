@@ -85,6 +85,6 @@ utils::globalVariables(c(
   "records",
   "bin",
   "shape",
-  "tag",
+  "tag", "value", "variable",
   "text"
 ))

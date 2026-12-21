@@ -182,6 +182,9 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' @param consistency Logical. If TRUE (the default), the consistency
 #'   between individuals (see [individual_consistency()]) is described, for
 #'   more than one tag.
+#' @param groups Logical. If TRUE (the default), the differences between
+#'   groups of tags (see [compare_groups()]) are described, for each grouping
+#'   in 'tag_groups.csv' in `data_folder` with at least 2 groups.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -194,7 +197,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -477,6 +480,14 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       lessells = "Lessells, C. M., & Boag, P. T. (1987). Unrepeatable repeatabilities: a common mistake. The Auk, 104, 116-121."
     )
     used <- c(used, "bolnick", "lessells")
+  }
+
+  # Differences between groups of tags (see compare_groups())
+  tag_groups <- if (isTRUE(groups) && !is.null(kmeans_result)) read_tag_groups(data_folder, tag_vector)
+  if (!is.null(tag_groups)) {
+    text <- c(text, group_methods(attr(tag_groups, "groupings"), windowed))
+    refs <- c(refs, anderson = "Anderson, M. J. (2001). A new method for non-parametric multivariate analysis of variance. Austral Ecology, 26, 32-46.")
+    used <- c(used, "anderson")
   }
 
   # The moon on each day, added by results_table()

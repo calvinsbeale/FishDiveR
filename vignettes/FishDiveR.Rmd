@@ -393,6 +393,23 @@ plot_individual_consistency(consistency)
 
 With five days each and few changes of behaviour, the two halves' difference could be chance (`is_p`), as expected.
 
+### Differences between groups
+
+`compare_groups()` tests whether groups of tags, such as females and males, sites or seasons, use the clusters differently and differ in their daily statistics. Days of the same animal aren't independent, so each tag counts once: cluster use is compared by PERMANOVA (Anderson 2001, *Austral Ecology* 26:32-46) on the Bray-Curtis dissimilarities between the tags' percentages of days in each cluster, and each daily statistic by a one-way analysis of variance of the tags' means. The p-values come from dividing the tags into groups of the same sizes in other ways, so with few tags p can't be small, however different the groups: with 3 tags in each of 2 groups it can't be below 0.1. `min_p` gives the smallest p each test could give. The groups can be kept in `tag_groups.csv` in the project folder, with a `tag_ID` column and a column for each grouping, and `results_report()` then has a section for each.
+
+Here each pair of the example's days stands in for a tag, and the first three tags for one site, to show the output.
+
+```{r compare-groups, fig.width = 5, fig.height = 4.5}
+five_tags <- results
+five_tags$tag_ID <- paste0("tag_", rep(1:5, each = 2))
+groups <- data.frame(tag_ID = paste0("tag_", 1:5), site = c("A", "A", "A", "B", "B"))
+comparison <- compare_groups(five_tags, groups, min_days = 2)
+comparison$tests
+plot_compare_groups(comparison)
+```
+
+There are only 10 ways to divide 5 tags into groups of 3 and 2, so no p-value can be below 0.1.
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`, `results_table()` adds the moon's illumination (the fraction of its disc lit) and phase at the middle of each day, and with each tag's GPS file the percentage of the night when the moon was above the horizon (see `moon_by_day()`). The moon isn't clustered: it describes the clusters, and `plot_cluster_moon()` shows the percentage of days of each phase in each cluster. `moon = FALSE` leaves it out.

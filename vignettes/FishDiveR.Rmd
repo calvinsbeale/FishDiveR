@@ -232,6 +232,22 @@ thermal$daily[, c("date_only", "thermal_mean_temp", "thermal_mld", "thermal_ther
 plot_thermal_structure(thermal)
 ```
 
+### Dawn and dusk
+
+Many animals change depth at dawn and dusk. `twilight_stats()` describes each day's dawn (from the start of twilight to sunrise) and dusk (from sunset to the end of twilight): the mean depth and vertical speed at night, at dawn, in the day and at dusk, how far the depth changes across each dawn and dusk (the mean depth in the hour after minus that in the hour before, positive deeper), and, where it changes by at least 10 m, when: the time the depth first passes halfway, in minutes from sunrise or sunset (negative before). Dawn and dusk come from a GPS file, with civil twilight (the sun 6 degrees below the horizon) by default, or `"nautical"` or `"astronomical"`, or from fixed `sunrise_time` and `sunset_time` with `twilight_minutes` of twilight. Twilight is short, about 20 to 70 minutes, so records every few minutes give only a few records in it, and the timing is no more precise than the sampling interval. Days must be whole days, not windows. Like dives and the water column, dawn and dusk aren't clustered, but `results_table()` and `results_report()` add them to the clusters, and `plot_twilight()` plots the depth around sunrise and sunset, for the days of each cluster given the results table.
+
+```{r twilight, fig.width = 8, fig.height = 3.5}
+twilight <- twilight_stats(
+  archive_days,
+  tag_ID = "data",
+  GPS = file.path(example_folder, "data", "GPS.csv")
+)
+twilight$daily[, c("date_only", "twilight_night_depth", "twilight_day_depth", "twilight_dawn_change", "twilight_dawn_time", "twilight_dusk_change", "twilight_dusk_time")]
+plot_twilight(twilight)
+```
+
+On most days the example tag descends by about 180 to 210 m at dawn and comes back up at dusk. On 8 and 9 January it does the reverse, rising by 60 to 80 m at dawn, and on 2, 3 and 10 January its changes are too small to time. It moves within 6 minutes of sunrise, and 12 to 16 minutes before sunset. Over all its days the plot mixes these behaviours; given the results table, it plots the days of each cluster separately.
+
 ## 4. Principal component analysis
 
 `pca_data()` collects the chosen wavelet statistics for the tags to analyse. Mean power, power variance and mean amplitude are the defaults: they capture the most variance in the fewest principal components.

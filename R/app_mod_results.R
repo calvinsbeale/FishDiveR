@@ -142,11 +142,21 @@ mod_results_ui <- function(id) {
       shiny::div(shiny::actionButton(ns("save_thermal"), "Save PNG"))
     ),
     bslib::card(
+      bslib::card_header("Dawn and dusk by cluster"),
+      shiny::p(
+        "The median depth around sunrise and sunset of the days in each cluster, with dawn and dusk shaded, to see how",
+        "each behaviour moves at dawn and dusk (see ?twilight_stats). Made in step 4. It isn't clustered: it describes the clusters."
+      ),
+      shiny::uiOutput(ns("twilight_note")),
+      shiny::plotOutput(ns("twilight_plot"), height = "380px", fill = FALSE),
+      shiny::div(shiny::actionButton(ns("save_twilight"), "Save PNG"))
+    ),
+    bslib::card(
       bslib::card_header("Results table, methods and report"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
-        "records, the position (from GPS files), the depth statistics, the principal component scores, the dives",
-        "and water column (if made in step 4) and the moon. The",
+        "records, the position (from GPS files), the depth statistics, the principal component scores, the dives,",
+        "water column and dawn and dusk (if made in step 4) and the moon. The",
         "methods text describes the settings used in each step, with references: check and edit it before use.",
         "The R script has the FishDiveR code that repeats the analysis with those settings, to keep with your",
         "results or to carry on in R."
@@ -423,6 +433,50 @@ mod_results_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = plot, width = 10, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    ## Dawn and dusk by cluster
+    twilight_all <- shiny::reactive({
+      state$refresh
+      if (length(sources()) == 0) return(list())
+      tags <- unique(table_data()$tag_ID)
+      out <- lapply(tags, function(tag) read_twilight(state$project, tag))
+      out[!vapply(out, is.null, logical(1))]
+    })
+
+    twilight_plot <- shiny::reactive({
+      shiny::req(length(sources()) > 0, length(twilight_all()) > 0)
+      plot_twilight(twilight_all(), results = table_data(), palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$twilight_note <- shiny::renderUI({
+      if (length(sources()) == 0) {
+        shiny::p(class = "text-muted", "Run k-means in step 6 first.")
+      } else if (length(twilight_all()) == 0) {
+        shiny::p(class = "text-muted", "Tick 'Describe dawn and dusk' in step 4 and run the statistics to see it here.")
+      }
+    })
+
+    output$twilight_plot <- shiny::renderPlot(twilight_plot(), res = 96)
+
+    shiny::observeEvent(input$save_twilight, {
+      plot <- tryCatch(twilight_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Describe dawn and dusk in step 4 first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Dawn_dusk_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 10, height = 4.5, dpi = 300)
           TRUE
         },
         error = function(e) {

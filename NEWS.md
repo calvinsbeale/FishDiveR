@@ -1,3 +1,11 @@
+# FishDiveR (development version)
+
+## Dawn and dusk
+- New `twilight_stats()` describes each day's dawn and dusk: the mean depth and mean absolute vertical speed of the real records at night, at dawn, in the day and at dusk, how far the depth changes across each dawn and dusk (the mean depth in the hour after minus the hour before, by default; positive deeper), and, where it changes by at least 10 m, when: the time the depth first passes halfway, in minutes from sunrise or sunset. Dawn runs from the start of twilight to sunrise and dusk from sunset to the end of twilight, from each day's GPS position (civil, nautical or astronomical twilight) or from fixed sunrise and sunset times with a set length of twilight. A dawn or dusk belongs to the day whose records include its sunrise or sunset, so it works with days from noon to noon or in solar time, but not with windows.
+- New `plot_twilight()` plots the median depth around sunrise and sunset, with dawn and dusk shaded, for one tag or several, and for the days of each cluster given the results table.
+- Dawn and dusk are described, not clustered. `results_table()` adds each day's values (its columns starting `twilight_`), `results_report()` has a table of dawn and dusk in each cluster with the plot, and `methods_text()` and `r_script()` include them.
+- In the app, step 4 has **Describe dawn and dusk**, with its settings, a **Dawn/dusk** column in the tag table, and the values and plot in its viewer. Step 7 has a **Dawn and dusk by cluster** plot.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

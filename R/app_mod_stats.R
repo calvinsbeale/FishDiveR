@@ -245,6 +245,51 @@ mod_stats_ui <- function(id) {
           )
         )
       ),
+      shiny::checkboxInput(
+        ns("find_twilight"),
+        shiny::tagList(
+          "Describe dawn and dusk ",
+          help_tip(paste(
+            "Each day's mean depth and vertical speed at night, at dawn, in the day and at dusk, how far the depth changes",
+            "across each dawn and dusk, and when, in minutes from sunrise or sunset. Dawn and dusk come from each tag's GPS",
+            "file, or from fixed times for tags without one. Not clustered: it describes the clusters in the results table and",
+            "report (step 7). Tags imported with windows are skipped. See ?twilight_stats."
+          ), wide = TRUE)
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.find_twilight",
+        ns = ns,
+        bslib::layout_column_wrap(
+          width = "200px",
+          fill = FALSE,
+          shiny::selectInput(
+            ns("twilight_type"),
+            shiny::tagList("Twilight, from a GPS file ", help_tip("Dawn runs from the start of this twilight to sunrise, and dusk from sunset to its end: when the sun is 6, 12 or 18 degrees below the horizon.")),
+            choices = stats::setNames(
+              c("civil", "nautical", "astronomical"),
+              paste0(c("Civil (sun ", "Nautical (", "Astronomical ("), c(6, 12, 18), intToUtf8(176), c(" below)", ")", ")"))
+            )
+          ),
+          masked_input(ns("twilight_sunrise"), "Fixed sunrise, tags without GPS", pattern = "hh:mm:ss", value = "06:00:00"),
+          masked_input(ns("twilight_sunset"), "Fixed sunset, tags without GPS", pattern = "hh:mm:ss", value = "18:00:00"),
+          shiny::numericInput(
+            ns("twilight_minutes"),
+            shiny::tagList("Fixed twilight (min) ", help_tip("With fixed times, dawn is this long before sunrise and dusk this long after sunset.")),
+            value = 30, min = 1, step = 5
+          ),
+          shiny::numericInput(
+            ns("twilight_span"),
+            shiny::tagList("Compare over (h) ", help_tip("The change across dawn or dusk is the mean depth over this long after it minus that over this long before it.")),
+            value = 1, min = 0.25, step = 0.25
+          ),
+          shiny::numericInput(
+            ns("twilight_change"),
+            shiny::tagList("Smallest change to time (m) ", help_tip("Changes in depth across dawn or dusk this large or larger are timed: when the depth passes halfway.")),
+            value = 10, min = 0, step = 5
+          )
+        )
+      ),
       DT::DTOutput(ns("tag_table"), fill = FALSE),
       shiny::uiOutput(ns("warnings")),
       shiny::div(
@@ -262,7 +307,7 @@ mod_stats_ui <- function(id) {
         shiny::selectInput(ns("view_tag"), "Tag", choices = NULL),
         shiny::radioButtons(
           ns("view_stats"), "Show",
-          choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave", "Dives by day" = "dive_daily", "Each dive" = "dives", "Water column" = "thermal"),
+          choices = c("Depth statistics" = "depth", "Wavelet statistics" = "wave", "Dives by day" = "dive_daily", "Each dive" = "dives", "Water column" = "thermal", "Dawn and dusk" = "twilight"),
           inline = TRUE
         )
       ),
@@ -272,6 +317,12 @@ mod_stats_ui <- function(id) {
         ns = ns,
         shiny::plotOutput(ns("thermal_plot"), height = "380px"),
         shiny::div(class = "mb-2", shiny::actionButton(ns("save_thermal"), "Save PNG to tag folder"))
+      ),
+      shiny::conditionalPanel(
+        "input.view_stats == 'twilight'",
+        ns = ns,
+        shiny::plotOutput(ns("twilight_plot"), height = "360px"),
+        shiny::div(class = "mb-2", shiny::actionButton(ns("save_twilight"), "Save PNG to tag folder"))
       ),
       DT::DTOutput(ns("stats_table"), fill = FALSE)
     )
@@ -286,7 +337,8 @@ stats_files <- function(project_folder, tag_ID) {
     depth = file.path(project_folder, tag_ID, "3_Stats", paste0(tag_ID, "_depthStats.csv")),
     dive_daily = file.path(project_folder, tag_ID, "3_Stats", "dive_stats.csv"),
     dives = file.path(project_folder, tag_ID, "3_Stats", "dives.csv"),
-    thermal = file.path(project_folder, tag_ID, "3_Stats", "thermal_stats.csv")
+    thermal = file.path(project_folder, tag_ID, "3_Stats", "thermal_stats.csv"),
+    twilight = file.path(project_folder, tag_ID, "3_Stats", "twilight_stats.csv")
   )
 }
 
@@ -333,6 +385,22 @@ mod_stats_server <- function(id, state) {
       list(bin_width = bin, min_records = min_records, reference_depth = ref, delta_t = delta, min_gradient = gradient, max_gap = gap)
     }
 
+    # The twilight_stats() settings: NULL when off, NA if not valid. The
+    # fixed times are checked for the tags that need them.
+    twilight_settings <- function() {
+      if (!isTRUE(input$find_twilight)) return(NULL)
+      number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+      minutes <- input$twilight_minutes
+      span <- input$twilight_span
+      change <- input$twilight_change
+      if (!number(minutes) || minutes <= 0 || !number(span) || span <= 0 || !number(change) || change < 0) return(NA)
+      list(
+        twilight = if (is.null(input$twilight_type)) "civil" else input$twilight_type,
+        sunrise_time = input$twilight_sunrise, sunset_time = input$twilight_sunset,
+        twilight_minutes = minutes, span_hours = span, min_change = change
+      )
+    }
+
     # The surface threshold, the create_depth_stats() default until set
     surface_threshold <- function() {
       x <- input$surface_threshold
@@ -360,6 +428,7 @@ mod_stats_server <- function(id, state) {
         depth_days = vapply(files, function(f) stats_days(f$depth), integer(1)),
         dives = vapply(files, function(f) stats_days(f$dives), integer(1)),
         thermal_days = vapply(files, function(f) stats_days(f$thermal), integer(1)),
+        twilight_days = vapply(files, function(f) stats_days(f$twilight), integer(1)),
         stringsAsFactors = FALSE
       )
     })
@@ -408,6 +477,7 @@ mod_stats_server <- function(id, state) {
         `Day/night from` = diel_source(info),
         Dives = ifelse(is.na(info$dives), "", format(info$dives, big.mark = ",")),
         `Water column` = ifelse(is.na(info$thermal_days), "", paste(info$thermal_days, unit)),
+        `Dawn/dusk` = ifelse(is.na(info$twilight_days), "", paste(info$twilight_days, unit)),
         check.names = FALSE
       )
       selection <- list(mode = "multiple", selected = shiny::isolate(input$tag_table_rows_selected))
@@ -468,6 +538,19 @@ mod_stats_server <- function(id, state) {
           "change, a thermocline (0 or more) and a largest gap no smaller than the depth bins."
         ))
       }
+      twilight_args <- twilight_settings()
+      if (identical(twilight_args, NA)) {
+        problems <- c(problems, "Enter dawn and dusk settings: a fixed twilight and a time to compare over above 0, and a change of 0 m or more.")
+      } else if (!is.null(twilight_args)) {
+        rows <- info[info$tag_ID %in% tag_IDs & !info$windowed, , drop = FALSE]
+        if (any(!rows$has_gps) && !(is_time(twilight_args$sunrise_time) && is_time(twilight_args$sunset_time) &&
+          clock_seconds(twilight_args$sunrise_time) < clock_seconds(twilight_args$sunset_time))) {
+          problems <- c(problems, paste0(
+            "Enter fixed sunrise and sunset times for dawn and dusk as hh:mm:ss, sunrise first: ",
+            paste(rows$tag_ID[!rows$has_gps], collapse = ", "), " ha", if (sum(!rows$has_gps) == 1) "s" else "ve", " no GPS file."
+          ))
+        }
+      }
       if (length(problems) > 0) {
         shiny::showNotification(paste(problems, collapse = " "), type = "error", duration = 10)
         return(FALSE)
@@ -479,7 +562,7 @@ mod_stats_server <- function(id, state) {
         use_gps <- isTRUE(input$diel) && diel_source(row) == "GPS file"
         job_unit(
           tag,
-          function(tag, project, wavelet, kept, mask_ends, depth_args, dive_args, thermal_args) {
+          function(tag, project, wavelet, kept, mask_ends, depth_args, dive_args, thermal_args, twilight_args) {
             wave_res <- if (wavelet && !kept) {
               # Made with the wavelet in step 3, which wasn't kept
               stats_settings <- file.path(project, tag, "3_Stats", "wavelet_stats_settings.rds")
@@ -546,7 +629,25 @@ mod_stats_server <- function(id, state) {
               unlink(thermal_files)
               list(ok = TRUE, log = "Removed the water column made before, as Describe the water column is off.")
             }
-            list(wave = wave_res, depth = depth_res, dives = dive_res, thermal = thermal_res)
+            # Dawn and dusk, or else none left from earlier settings
+            twilight_files <- file.path(project, tag, "3_Stats", c("twilight_stats.csv", "twilight_around.csv", "twilight_settings.rds"))
+            twilight_res <- if (!is.null(twilight_args)) {
+              job_detail("Dawn and dusk")
+              archive <- readRDS(file.path(project, tag, "archive_days.rds"))
+              if ("window" %in% names(archive)) {
+                unlink(twilight_files)
+                list(ok = TRUE, log = "Skipped dawn and dusk: the tag's days are split into windows.")
+              } else {
+                run_logged({
+                  do.call(twilight_stats, c(list(archive = archive, tag_ID = tag, output = TRUE, output_folder = project, verbose = TRUE), twilight_args))
+                  invisible(NULL)
+                })
+              }
+            } else if (any(file.exists(twilight_files))) {
+              unlink(twilight_files)
+              list(ok = TRUE, log = "Removed dawn and dusk made before, as Describe dawn and dusk is off.")
+            }
+            list(wave = wave_res, depth = depth_res, dives = dive_res, thermal = thermal_res, twilight = twilight_res)
           },
           args = list(
             tag = tag,
@@ -556,6 +657,13 @@ mod_stats_server <- function(id, state) {
             mask_ends = isTRUE(input$mask_ends),
             dive_args = dive_args,
             thermal_args = thermal_args,
+            twilight_args = if (!is.null(twilight_args)) {
+              if (isTRUE(row$has_gps)) {
+                list(GPS = row$gps, twilight = twilight_args$twilight, span_hours = twilight_args$span_hours, min_change = twilight_args$min_change)
+              } else {
+                twilight_args[c("sunrise_time", "sunset_time", "twilight_minutes", "span_hours", "min_change")]
+              }
+            },
             depth_args = list(
               diel = isTRUE(input$diel),
               sunrise_time = if (isTRUE(input$diel) && !use_gps) input$sunrise_time else NULL,
@@ -587,7 +695,9 @@ mod_stats_server <- function(id, state) {
             if (!is.null(dive_res) && !dive_res$ok && status == "done") status <- "dives FAILED"
             thermal_res <- res$value$thermal
             if (!is.null(thermal_res) && !thermal_res$ok && status == "done") status <- "water column FAILED"
-            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, dive_res$log, thermal_res$log, "")
+            twilight_res <- res$value$twilight
+            if (!is.null(twilight_res) && !twilight_res$ok && status == "done") status <- "dawn and dusk FAILED"
+            c(paste0("== ", res$label, ": ", status, " (", format_duration(res$seconds), ")"), wave_res$log, depth_res$log, dive_res$log, thermal_res$log, twilight_res$log, "")
           }
           stats_log(c(stats_log(), lines))
           state$refresh <- state$refresh + 1
@@ -668,6 +778,31 @@ mod_stats_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = thermal_plot(), width = 10, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    # Dawn and dusk of the tag shown
+    twilight_plot <- shiny::reactive({
+      state$refresh
+      shiny::req(input$view_tag, identical(input$view_stats, "twilight"))
+      twilight <- read_twilight(state$project, input$view_tag)
+      shiny::validate(shiny::need(!is.null(twilight), "No dawn and dusk for this tag yet: tick 'Describe dawn and dusk' and run its statistics."))
+      shiny::validate(shiny::need(nrow(twilight$around) > 0, "No records around dawn or dusk."))
+      plot_twilight(twilight)
+    })
+    output$twilight_plot <- shiny::renderPlot(twilight_plot(), res = 96)
+    shiny::observeEvent(input$save_twilight, {
+      file <- file.path(state$project, input$view_tag, "3_Stats", "dawn_dusk.png")
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = twilight_plot(), width = 10, height = 4.5, dpi = 300)
           TRUE
         },
         error = function(e) {

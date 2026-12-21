@@ -11,7 +11,8 @@
 #' @param data_folder Optional. The folder of the tags' outputs, to add each
 #'   day's coverage (the percentage of its records that were real, not filled),
 #'   its dives, for tags whose dives were found by [find_dives()], its water
-#'   column, for tags with [thermal_structure()], and the moon.
+#'   column, for tags with [thermal_structure()], its dawn and dusk, for
+#'   tags with [twilight_stats()], and the moon.
 #' @param GPS Optional. The GPS csv file of each tag, as a character vector
 #'   named by tag ID, to add each day's position ('lat', 'lon', and
 #'   'gps_filled' for positions filled in a gap), and the percentage of the
@@ -29,7 +30,8 @@
 #'   optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
 #'   statistics and principal component scores, and optionally the daily dive
 #'   summary of [find_dives()] (its columns starting 'dive_'), the water
-#'   column of [thermal_structure()] (its columns starting 'thermal_') and the moon
+#'   column of [thermal_structure()] (its columns starting 'thermal_'), dawn and
+#'   dusk of [twilight_stats()] (its columns starting 'twilight_') and the moon
 #'   ('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
 #'   files, 'moon_up_night_pct'; see [moon_by_day()]).
 #'
@@ -123,6 +125,13 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
     at <- match(out_key, thermal_key)
     for (col in thermal_cols) out[[col]] <- as.numeric(thermal_stats[[col]][at])
   }
+  # Each day's dawn and dusk, for tags with twilight_stats() (days, not windows)
+  twilight_days <- if (!is.null(data_folder) && !windowed) read_twilight_stats(data_folder, unique(out$tag_ID))
+  if (!is.null(twilight_days)) {
+    twilight_cols <- grep("^twilight_", names(twilight_days), value = TRUE)
+    at <- match(paste(out$tag_ID, format(out$date_only)), paste(twilight_days$tag_ID, format(twilight_days$date_only)))
+    for (col in twilight_cols) out[[col]] <- as.numeric(twilight_days[[col]][at])
+  }
   # The moon on each day, for tags with an archive
   if (length(moon_days) > 0) {
     moon_cols <- c("moon_illumination", "moon_phase", "moon_phase_name")
@@ -196,6 +205,7 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
   depth <- per_tag("3_Stats", "depth_stats_settings.rds")
   dive_settings <- per_tag("3_Stats", "dive_settings.rds")
   thermal_settings <- per_tag("3_Stats", "thermal_settings.rds")
+  twilight_settings <- per_tag("3_Stats", "twilight_settings.rds")
   fates <- read_fates(data_folder, tag_vector)
   # Days classified with a saved model (see classify_days()) have the
   # model's PCA and clusters
@@ -384,6 +394,10 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     ))
     used <- c(used, "deboyer")
   }
+
+  # Dawn and dusk
+  twilight_text <- if (!windowed) twilight_methods(twilight_settings) else ""
+  if (nzchar(twilight_text)) text <- c(text, twilight_text)
 
   # PCA
   if (!is.null(pca)) {

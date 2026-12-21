@@ -84,6 +84,7 @@ results_report <- function(data_folder,
     report_profiles(days, k, colours),
     report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
     report_thermal(days, data_folder, k, colours, palette),
+    report_twilight(days, data_folder, k, colours, palette),
     report_moon(days, k, colours, palette),
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
@@ -252,7 +253,7 @@ report_counts <- function(days, k, colours) {
 #' @noRd
 report_profiles <- function(days, k, colours) {
   skip <- c("tag_ID", "date_only", "cluster", "distance", "coverage", "lat", "lon", "gps_filled", "unusual", "percentile")
-  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^(dive|moon|thermal)_", names(days))]
+  vars <- names(days)[vapply(days, is.numeric, logical(1)) & !names(days) %in% skip & !grepl("^(dive|moon|thermal|twilight)_", names(days))]
   if (length(vars) == 0) return(NULL)
   cluster <- factor(days$cluster, levels = seq_len(k))
   means <- vapply(vars, function(v) {
@@ -349,6 +350,51 @@ report_thermal <- function(days, data_folder, k, colours, palette) {
     ),
     html_table(df, header = c("Water column", cluster_headers(k, colours))),
     unlist(figures)
+  )
+}
+
+#' Dawn and dusk in each cluster, with the depth around them
+#' @noRd
+report_twilight <- function(days, data_folder, k, colours, palette) {
+  summary <- cluster_twilight_summary(days, k)
+  if (is.null(summary) || sum(summary$with_twilight) == 0) return(NULL)
+  fmt <- function(x) ifelse(is.finite(x), formatC(signif(x, 3), format = "fg", digits = 3), "")
+  rows <- list(
+    "Days with dawn and dusk" = format(summary$with_twilight),
+    "Depth at night (m)" = fmt(summary$night_depth),
+    "Depth at dawn (m)" = fmt(summary$dawn_depth),
+    "Depth in the day (m)" = fmt(summary$day_depth),
+    "Depth at dusk (m)" = fmt(summary$dusk_depth),
+    "Change across dawn (m)" = fmt(summary$dawn_change),
+    "Change across dusk (m)" = fmt(summary$dusk_change),
+    "Dawns timed" = format(summary$dawn_timed),
+    "Timing at dawn (min from sunrise)" = fmt(summary$dawn_time),
+    "Dusks timed" = format(summary$dusk_timed),
+    "Timing at dusk (min from sunset)" = fmt(summary$dusk_time)
+  )
+  df <- data.frame("Dawn and dusk" = names(rows), do.call(rbind, rows), check.names = FALSE)
+  twilight <- lapply(unique(days$tag_ID), function(tag) if (!is.null(data_folder)) read_twilight(data_folder, tag))
+  twilight <- twilight[!vapply(twilight, is.null, logical(1))]
+  figure <- if (length(twilight) > 0) {
+    tryCatch(
+      report_plot(
+        plot_twilight(twilight, results = days, palette = palette),
+        "The median depth around sunrise and sunset of the days in each cluster, with the median length of dawn and dusk shaded.",
+        9, 4
+      ),
+      error = function(e) NULL
+    )
+  }
+  c(
+    "<h2>Dawn and dusk in each cluster</h2>",
+    paste(
+      "<p>The median over the days in each cluster (see <code>twilight_stats()</code>) of the mean depth at night, at dawn, in",
+      "the day and at dusk, of the change in depth across dawn and dusk (positive deeper), and of its timing, where the",
+      "change was large enough to time (negative before sunrise or sunset). Dawn and dusk were not clustered: they",
+      "describe the clusters.</p>"
+    ),
+    html_table(df, header = c("Dawn and dusk", cluster_headers(k, colours))),
+    figure
   )
 }
 

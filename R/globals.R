@@ -76,5 +76,12 @@ utils::globalVariables(c(
   "temp_median",
   "depth_min",
   "depth_max",
-  "type"
+  "type",
+  "vv",
+  "n",
+  "period",
+  "minutes",
+  "event",
+  "records",
+  "bin"
 ))

@@ -77,6 +77,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       depth = read_if(data_folder, tag, "3_Stats", "depth_stats_settings.rds"),
       dives = read_if(data_folder, tag, "3_Stats", "dive_settings.rds"),
       thermal = read_if(data_folder, tag, "3_Stats", "thermal_settings.rds"),
+      twilight = read_if(data_folder, tag, "3_Stats", "twilight_settings.rds"),
       fate = read_if(data_folder, tag, "tag_fate.rds")
     )
   })
@@ -230,6 +231,9 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     },
     if (any(vapply(settings, function(s) !is.null(s$thermal), logical(1)))) {
       script_comment("- thermal_structure() makes each day's temperature profile and measures the mixed layer and thermocline (not clustered).", indent = 2)
+    },
+    if (any(vapply(settings, function(s) !is.null(s$twilight), logical(1)))) {
+      script_comment("- twilight_stats() describes each day's dawn and dusk: depth, vertical speed, and the size and timing of each move (not clustered).", indent = 2)
     },
     ""
   )
@@ -507,6 +511,37 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         ), "thermal"),
         "plot_thermal_structure(thermal)",
+        ""
+      )
+    }
+
+    twilight <- settings[[tag]]$twilight
+    if (!is.null(twilight)) {
+      differs <- function(name, default) if (!isTRUE(all.equal(twilight[[name]], default))) twilight[[name]]
+      gps_twilight <- identical(twilight$source, "GPS")
+      lines <- c(
+        lines,
+        script_comment(
+          "Dawn and dusk: ",
+          if (gps_twilight) paste0(twilight$twilight, " twilight, worked out from the tag's daily GPS positions") else
+            paste0("the ", twilight$twilight_minutes, " minutes before a fixed sunrise and after a fixed sunset"),
+          ". Each day's depth and vertical speed at night, dawn, day and dusk, and the change in depth across each dawn and dusk ",
+          "(the mean over ", twilight$span_hours, " h after minus ", twilight$span_hours, " h before), timed where at least ",
+          twilight$min_change, " m. Saved in the 3_Stats folder."
+        ),
+        script_call("twilight_stats", list(
+          archive = script_code("archive_days"), tag_ID = tag,
+          GPS = if (gps_twilight) { if (is.null(gps_of(tag))) script_code("\"CHECK: the tag's GPS file\"") else raw_path(gps_of(tag)) },
+          sunrise_time = if (!gps_twilight) twilight$sunrise_time,
+          sunset_time = if (!gps_twilight) twilight$sunset_time,
+          twilight = if (gps_twilight && !identical(twilight$twilight, "civil")) twilight$twilight,
+          twilight_minutes = if (!gps_twilight) differs("twilight_minutes", 30),
+          span_hours = differs("span_hours", 1),
+          min_change = differs("min_change", 10),
+          min_records = differs("min_records", 3),
+          output = TRUE, output_folder = script_code("project"), verbose = TRUE
+        ), "twilight"),
+        "plot_twilight(twilight)",
         ""
       )
     }

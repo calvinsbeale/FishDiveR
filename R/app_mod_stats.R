@@ -165,7 +165,8 @@ mod_stats_ui <- function(id) {
           "Find dives ",
           help_tip(paste(
             "Finds each dive, a period deeper than the depth set, and measures its duration, maximum depth, bottom phase,",
-            "descent and ascent rates and the surface interval after it, with a summary of each day's dives. Dives are",
+            "descent and ascent rates, the surface interval after it, its shape (V, U or square) and its wiggles, with a",
+            "summary of each day's dives. Dives are",
             "not clustered: they describe the clusters in the results table and report (step 7). Dives from the surface",
             "suit animals that return to it; for animals that stay deep, a deeper threshold finds excursions below it.",
             "See ?find_dives."
@@ -192,6 +193,26 @@ mod_stats_ui <- function(id) {
             ns("dive_min_s"),
             shiny::tagList("Shortest dive (s) ", help_tip("Shorter dives are left out. Leave it empty to keep dives of at least 2 records.")),
             value = NA, min = 0, step = 10
+          ),
+          shiny::numericInput(
+            ns("dive_v_max"),
+            shiny::tagList("V-shaped up to (%) ", help_tip("Dives with up to this percentage of their duration in the bottom phase are V-shaped. 20% is the cut-off in Wildlife Computers' Behavior Log.")),
+            value = 20, min = 1, max = 98, step = 5
+          ),
+          shiny::numericInput(
+            ns("dive_square_min"),
+            shiny::tagList("Square above (%) ", help_tip("Dives with more than this percentage of their duration in the bottom phase are square; those between the two cut-offs are U-shaped. 50% is the cut-off in Wildlife Computers' Behavior Log.")),
+            value = 50, min = 2, max = 99, step = 5
+          ),
+          shiny::numericInput(
+            ns("dive_wiggle"),
+            shiny::tagList("Wiggle size (m) ", help_tip("A wiggle is a rise and then a fall of at least this much in the bottom phase. It needs depths measured to well under this size.")),
+            value = 1, min = 0.1, step = 0.5
+          ),
+          shiny::numericInput(
+            ns("dive_shape_records"),
+            shiny::tagList("Records for a shape ", help_tip("Dives with fewer records are too coarse to have a shape, and are given none.")),
+            value = 10, min = 2, step = 1
           )
         )
       ),
@@ -313,6 +334,12 @@ mod_stats_ui <- function(id) {
       ),
       shiny::uiOutput(ns("view_note")),
       shiny::conditionalPanel(
+        "input.view_stats == 'dive_daily'",
+        ns = ns,
+        shiny::plotOutput(ns("dive_shape_plot"), height = "340px"),
+        shiny::div(class = "mb-2", shiny::actionButton(ns("save_dive_shapes"), "Save PNG to tag folder"))
+      ),
+      shiny::conditionalPanel(
         "input.view_stats == 'thermal'",
         ns = ns,
         shiny::plotOutput(ns("thermal_plot"), height = "380px"),
@@ -365,7 +392,18 @@ mod_stats_server <- function(id, state) {
       shortest <- input$dive_min_s
       if (!number(threshold) || threshold < 0 || !number(bottom) || bottom < 1 || bottom > 99) return(NA)
       if (!is.null(shortest) && !is.na(shortest) && (!is.numeric(shortest) || shortest < 0)) return(NA)
-      list(threshold = threshold, bottom = bottom / 100, min_duration_s = if (number(shortest)) shortest)
+      v_max <- input$dive_v_max
+      square_min <- input$dive_square_min
+      wiggle <- input$dive_wiggle
+      records <- input$dive_shape_records
+      if (!number(v_max) || !number(square_min) || v_max <= 0 || square_min >= 100 || v_max >= square_min ||
+        !number(wiggle) || wiggle <= 0 || !number(records) || records < 2 || records != floor(records)) {
+        return(NA)
+      }
+      list(
+        threshold = threshold, bottom = bottom / 100, min_duration_s = if (number(shortest)) shortest,
+        shape_cutoffs = c(v_max, square_min) / 100, wiggle_m = wiggle, min_shape_records = records
+      )
     }
 
     # The thermal_structure() settings: NULL when off, NA if not valid
@@ -761,6 +799,32 @@ mod_stats_server <- function(id, state) {
       first <- intersect("date_only", names(stats))
       stats <- stats[, c(first, setdiff(names(stats), first)), drop = FALSE]
       DT::datatable(stats, rownames = FALSE, selection = "none", class = "display nowrap", options = list(scrollX = TRUE, pageLength = 10, dom = "tp"))
+    })
+
+    # The dive shapes of the tag shown, by day
+    dive_shape_plot <- shiny::reactive({
+      state$refresh
+      shiny::req(input$view_tag, identical(input$view_stats, "dive_daily"))
+      dives <- read_dives(state$project, input$view_tag)
+      shiny::validate(shiny::need(!is.null(dives), "No dives for this tag yet: tick 'Find dives' and run its statistics."))
+      shiny::validate(shiny::need("shape" %in% names(dives), "These dives were found before dive shapes were added: run the statistics again to add them."))
+      shiny::validate(shiny::need(any(!is.na(dives$shape) & dives$complete & !dives$gap), "No complete dive has enough records for a shape."))
+      plot_dive_shapes(dives)
+    })
+    output$dive_shape_plot <- shiny::renderPlot(dive_shape_plot(), res = 96)
+    shiny::observeEvent(input$save_dive_shapes, {
+      file <- file.path(state$project, input$view_tag, "3_Stats", "dive_shapes.png")
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = dive_shape_plot(), width = 9, height = 4.5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
     })
 
     # The water column of the tag shown

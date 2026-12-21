@@ -6,6 +6,12 @@
 - Dawn and dusk are described, not clustered. `results_table()` adds each day's values (its columns starting `twilight_`), `results_report()` has a table of dawn and dusk in each cluster with the plot, and `methods_text()` and `r_script()` include them.
 - In the app, step 4 has **Describe dawn and dusk**, with its settings, a **Dawn/dusk** column in the tag table, and the values and plot in its viewer. Step 7 has a **Dawn and dusk by cluster** plot.
 
+## Dive shapes
+- `find_dives()` now gives each dive a shape from the fraction of its duration in the bottom phase, as in Wildlife Computers' Behavior Log: V-shaped up to 20%, U-shaped up to 50% and square above it (new `shape_cutoffs` argument). It also counts each dive's wiggles: the times its depth rises and then falls again by at least 1 m (new `wiggle_m`) in the bottom phase. Dives with fewer than 10 records (new `min_shape_records`) are too coarse for a shape and are given none. Each dive has new `records`, `shape` and `wiggles` columns, and the daily summary has the percentages of dives that are V-shaped, U-shaped and square and that have wiggles, and the mean number of wiggles.
+- New `plot_dive_shapes()` plots the percentage of dives of each shape, with the percentage with wiggles, for each day, or for each cluster given the results table.
+- `results_table()` adds the new daily columns, `results_report()` adds the shapes to its table of dives in each cluster with the plot, and `methods_text()` and `r_script()` include them.
+- In the app, step 4 has the shape and wiggle settings under **Find dives**, and a plot of dive shapes by day above the dives by day. Step 7 has a **Dive shapes by cluster** plot.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

@@ -227,7 +227,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     script_comment("- create_wavelet_stats() summarises the wavelet power, amplitude and phase at each period for each day.", indent = 2),
     script_comment("- create_depth_stats() calculates each day's depth statistics.", indent = 2),
     if (any(vapply(settings, function(s) !is.null(s$dives), logical(1)))) {
-      script_comment("- find_dives() finds and measures each dive, and summarises each day's dives (they are not clustered).", indent = 2)
+      script_comment("- find_dives() finds and measures each dive, with its shape and wiggles, and summarises each day's dives (they are not clustered).", indent = 2)
     },
     if (any(vapply(settings, function(s) !is.null(s$thermal), logical(1)))) {
       script_comment("- thermal_structure() makes each day's temperature profile and measures the mixed layer and thermocline (not clustered).", indent = 2)
@@ -476,15 +476,26 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         lines,
         script_comment(
           "Dives: periods deeper than ", dives$threshold, " m lasting at least ", format_seconds(dives$min_duration_s),
-          ", each with its bottom phase deeper than ", 100 * dives$bottom, "% of its maximum depth. Saved with a daily summary in the 3_Stats folder."
+          ", each with its bottom phase deeper than ", 100 * dives$bottom, "% of its maximum depth",
+          if (!is.null(dives$shape_cutoffs)) {
+            paste0(
+              ", and its shape (V-shaped up to ", 100 * dives$shape_cutoffs[1], "% of the dive in the bottom phase, square above ",
+              100 * dives$shape_cutoffs[2], "%) and wiggles of at least ", dives$wiggle_m, " m"
+            )
+          },
+          ". Saved with a daily summary in the 3_Stats folder."
         ),
         script_call("find_dives", list(
           archive = script_code("archive_days"), tag_ID = tag,
           threshold = dives$threshold,
           bottom = if (!isTRUE(all.equal(dives$bottom, 0.8))) dives$bottom,
           min_duration_s = if (!default_shortest) dives$min_duration_s,
+          shape_cutoffs = if (!is.null(dives$shape_cutoffs) && !isTRUE(all.equal(dives$shape_cutoffs, c(0.2, 0.5)))) script_code(paste0("c(", paste(dives$shape_cutoffs, collapse = ", "), ")")),
+          wiggle_m = if (!is.null(dives$wiggle_m) && !isTRUE(all.equal(dives$wiggle_m, 1))) dives$wiggle_m,
+          min_shape_records = if (!is.null(dives$min_shape_records) && !isTRUE(all.equal(dives$min_shape_records, 10))) dives$min_shape_records,
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         ), "dives"),
+        if (!is.null(dives$shape_cutoffs)) "plot_dive_shapes(dives)",
         ""
       )
     }

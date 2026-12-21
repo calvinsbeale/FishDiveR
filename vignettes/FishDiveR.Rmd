@@ -218,6 +218,15 @@ head(dives$dives[, c("start", "duration_s", "max_depth", "bottom_fraction", "sur
 dives$daily[, c("date_only", "dive_count", "dive_duration_median_min", "dive_depth_median")]
 ```
 
+Each dive with at least 10 records (`min_shape_records`) is also given a shape from the fraction of it spent in the bottom phase, as in Wildlife Computers' Behavior Log: V-shaped up to 20%, U-shaped up to 50% and square above it (`shape_cutoffs`). Its wiggles are counted too: the times its depth rises and then falls again by at least 1 m (`wiggle_m`) in the bottom phase. Papers on seals, seabirds and other divers often read V-shaped dives as travelling or searching, and U-shaped or square dives with wiggles as feeding, but a flat bottom can also be resting on the seabed, so shapes suggest behaviour rather than prove it. The daily summary gives the percentage of each shape and of dives with wiggles, and `plot_dive_shapes()` plots them by day, or by cluster given the results table.
+
+```{r dive-shapes, fig.width = 7, fig.height = 4}
+dives$daily[, c("date_only", "dive_v_pct", "dive_u_pct", "dive_square_pct", "dive_wiggle_pct")]
+plot_dive_shapes(dives)
+```
+
+With a record every minute, only 79 of the example's 673 complete dives have the 10 records needed for a shape: most of its dives below 10 m are short. Of those 79, 63% are square and 82% have wiggles. Many are long periods spent below 10 m rather than dives from the surface, which a deeper threshold would separate.
+
 ### The water column
 
 For tags with temperature (imported with `temp_col`), `thermal_structure()` makes a temperature profile of the water column for each day, from the median temperature at each depth, and measures the mixed layer depth (where the temperature first differs from that at 10 m by 0.5 &deg;C), the thermocline (the steepest change in temperature with depth) and the temperatures the animal experienced. The profile covers only the depths the animal visited, and depths it passed through too fast to record leave gaps: the mixed layer depth and thermocline aren't measured across gaps of more than 10 m. Like dives, the water column isn't clustered, but `results_table()` and `results_report()` add it to the clusters.

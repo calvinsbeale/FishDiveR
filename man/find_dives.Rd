@@ -10,6 +10,9 @@ find_dives(
   threshold = 5,
   bottom = 0.8,
   min_duration_s = NULL,
+  shape_cutoffs = c(0.2, 0.5),
+  wiggle_m = 1,
+  min_shape_records = 10,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -29,6 +32,16 @@ phase starts (default 0.8).}
 \item{min_duration_s}{The shortest dive kept, in seconds. NULL (the
 default) keeps dives of at least 2 records.}
 
+\item{shape_cutoffs}{Two fractions of a dive's duration in its bottom
+phase: dives up to the first are V-shaped, up to the second U-shaped and
+above it square (default 0.2 and 0.5).}
+
+\item{wiggle_m}{The smallest rise, and then fall, in metres in the bottom
+phase counted as a wiggle (default 1).}
+
+\item{min_shape_records}{The fewest records a dive needs to be given a
+shape and its wiggles counted (default 10).}
+
 \item{output}{Logical. If TRUE, the dives are saved as 'dives.csv', their
 daily summary as 'dive_stats.csv' and the settings as
 'dive_settings.rds', in the tag's '3_Stats' folder in
@@ -46,15 +59,21 @@ A list of:
 window) of the day it starts in, start and end (times), duration_s,
 max_depth, mean_depth, bottom_s (bottom time), bottom_fraction (of the
 duration), descent_s, ascent_s, descent_rate and ascent_rate (m/s),
-surface_s (the surface interval after the dive), and complete and gap
-(whether it is complete, and has records in a long gap).
+surface_s (the surface interval after the dive), records (its number
+of records), shape ("V", "U" or "Square", or NA with too few records),
+wiggles (in its bottom phase, NA with too few records), and complete
+and gap (whether it is complete, and has records in a long gap).
 \item daily: one row per day (or window) analysed: tag_ID, date_only (and
 window), dive_count (complete dives without long gaps), dive_time_pct
 (the percentage of time deeper than \code{threshold}), and the median
 dive duration (min), maximum depth (m), bottom fraction, descent and
 ascent rates (m/s) and surface interval (min), and the longest and
-deepest dive.
-\item settings: threshold, bottom, min_duration_s and interval_s.
+deepest dive; and of the dives with a shape, the percentage V-shaped
+(dive_v_pct), U-shaped (dive_u_pct) and square (dive_square_pct), the
+percentage with at least one wiggle (dive_wiggle_pct) and the mean
+number of wiggles a dive (dive_wiggles_mean).
+\item settings: threshold, bottom, min_duration_s, shape_cutoffs, wiggle_m,
+min_shape_records and interval_s.
 }
 }
 \description{
@@ -76,6 +95,19 @@ and those with records in gaps too long to fill (see
 \code{\link[=regularise_archive]{regularise_archive()}}) are marked as such; both are listed, but left out
 of the daily summaries, as is the surface interval before a dive that
 isn't complete. Each dive belongs to the day (or window) it starts in.
+
+Each dive's shape is set by the fraction of it spent in the bottom phase,
+as in Wildlife Computers' Behavior Log: V-shaped up to the first of
+\code{shape_cutoffs} (20\\%), U-shaped up to the second (50\\%) and square
+above it. Its wiggles are the times it rises and then sinks again, each by
+at least \code{wiggle_m}, in its bottom phase: small ups and downs at the
+bottom of a dive, which papers on seals, seabirds and other divers often
+read as chasing prey. Dives with fewer than \code{min_shape_records}
+records are too coarse to have a shape, and are given none. The cut-offs
+match the Behavior Log's with the default bottom phase (80\\% of the
+maximum depth); wiggles need depths measured to well under
+\code{wiggle_m}. Shapes suggest behaviour rather than prove it: a flat
+bottom can be resting on the seabed as well as feeding.
 
 Dives from the surface suit animals that return to it, such as
 air-breathers, and fish that bask or feed near the surface. For animals

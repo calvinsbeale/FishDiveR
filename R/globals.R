@@ -83,5 +83,7 @@ utils::globalVariables(c(
   "minutes",
   "event",
   "records",
-  "bin"
+  "bin",
+  "shape",
+  "text"
 ))

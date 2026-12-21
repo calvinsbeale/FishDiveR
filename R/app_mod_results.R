@@ -142,6 +142,17 @@ mod_results_ui <- function(id) {
       shiny::div(shiny::actionButton(ns("save_thermal"), "Save PNG"))
     ),
     bslib::card(
+      bslib::card_header("Dive shapes by cluster"),
+      shiny::p(
+        "The percentage of the dives of the days in each cluster that are V-shaped, U-shaped and square, with the",
+        "percentage with wiggles above each bar (see ?find_dives). Made in step 4 with Find dives. Shapes aren't clustered:",
+        "they describe the clusters."
+      ),
+      shiny::uiOutput(ns("dive_shape_note")),
+      shiny::plotOutput(ns("dive_shape_plot"), height = "360px", fill = FALSE),
+      shiny::div(shiny::actionButton(ns("save_dive_shapes"), "Save PNG"))
+    ),
+    bslib::card(
       bslib::card_header("Dawn and dusk by cluster"),
       shiny::p(
         "The median depth around sunrise and sunset of the days in each cluster, with dawn and dusk shaded, to see how",
@@ -433,6 +444,50 @@ mod_results_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = plot, width = 10, height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    ## Dive shapes by cluster
+    dives_all <- shiny::reactive({
+      state$refresh
+      if (length(sources()) == 0) return(NULL)
+      dives <- read_dives(state$project, unique(table_data()$tag_ID))
+      if (is.null(dives) || !"shape" %in% names(dives)) return(NULL)
+      dives
+    })
+
+    dive_shape_plot <- shiny::reactive({
+      shiny::req(length(sources()) > 0, !is.null(dives_all()))
+      plot_dive_shapes(dives_all(), results = table_data())
+    })
+
+    output$dive_shape_note <- shiny::renderUI({
+      if (length(sources()) == 0) {
+        shiny::p(class = "text-muted", "Run k-means in step 6 first.")
+      } else if (is.null(dives_all())) {
+        shiny::p(class = "text-muted", "Tick 'Find dives' in step 4 and run the statistics to see dive shapes here.")
+      }
+    })
+
+    output$dive_shape_plot <- shiny::renderPlot(dive_shape_plot(), res = 96)
+
+    shiny::observeEvent(input$save_dive_shapes, {
+      plot <- tryCatch(dive_shape_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Find dives with shapes in step 4 first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Dive_shapes_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 8, height = 4.5, dpi = 300)
           TRUE
         },
         error = function(e) {

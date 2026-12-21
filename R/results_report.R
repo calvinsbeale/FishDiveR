@@ -82,7 +82,7 @@ results_report <- function(data_folder,
   sections <- c(
     report_counts(days, k, colours),
     report_profiles(days, k, colours),
-    report_dives(cluster_dive_summary(days, data_folder, k), k, colours),
+    report_dives(cluster_dive_summary(days, data_folder, k), k, colours, days, data_folder),
     report_thermal(days, data_folder, k, colours, palette),
     report_twilight(days, data_folder, k, colours, palette),
     report_moon(days, k, colours, palette),
@@ -274,7 +274,7 @@ report_profiles <- function(days, k, colours) {
 
 #' Dives of each cluster
 #' @noRd
-report_dives <- function(summary, k, colours) {
+report_dives <- function(summary, k, colours, days = NULL, data_folder = NULL) {
   if (is.null(summary) || sum(summary$dives) == 0) return(NULL)
   fmt <- function(x) ifelse(is.finite(x), formatC(signif(x, 3), format = "fg", digits = 3), "")
   rows <- list(
@@ -288,15 +288,39 @@ report_dives <- function(summary, k, colours) {
     "Surface interval (min)" = fmt(summary$surface_min),
     "Time deeper than the dive threshold (%)" = fmt(summary$time_deep_pct)
   )
+  shaped <- !is.null(summary$shaped) && sum(summary$shaped) > 0
+  if (shaped) {
+    rows <- c(rows, list(
+      "Dives with a shape" = format(summary$shaped, big.mark = ","),
+      "V-shaped (%)" = fmt(summary$v_pct),
+      "U-shaped (%)" = fmt(summary$u_pct),
+      "Square (%)" = fmt(summary$square_pct),
+      "With wiggles (%)" = fmt(summary$wiggle_pct),
+      "Wiggles a dive (mean)" = fmt(summary$wiggles_mean)
+    ))
+  }
   df <- data.frame(Dives = names(rows), do.call(rbind, rows), check.names = FALSE)
+  figure <- if (shaped && !is.null(days) && !is.null(data_folder)) {
+    tryCatch(
+      report_plot(
+        plot_dive_shapes(read_dives(data_folder, unique(days$tag_ID)), results = days),
+        "The percentage of the complete dives with a shape in each cluster that are V-shaped, U-shaped and square, with the percentage with wiggles above each bar.",
+        7, 4
+      ),
+      error = function(e) NULL
+    )
+  }
   c(
     "<h2>Dives in each cluster</h2>",
     paste(
-      "<p>The complete dives (see <code>find_dives()</code>) of the days in each cluster: their number, the number a day,",
-      "the median of each measure, and the mean percentage of time deeper than the dive threshold. Dives were not",
-      "clustered: they describe the clusters found from the wavelet and depth statistics.</p>"
+      "<p>The complete dives (see <code>find_dives()</code>) of the days in each cluster: their number, the number a day, ",
+      "the median of each measure, and the mean percentage of time deeper than the dive threshold",
+      if (shaped) "; and of the dives with enough records for a shape, the percentages V-shaped, U-shaped, square and with wiggles, and the mean number of wiggles" else "",
+      ". Dives were not clustered: they describe the clusters found from the wavelet and depth statistics.</p>",
+      sep = ""
     ),
-    html_table(df, header = c("Dives", cluster_headers(k, colours)))
+    html_table(df, header = c("Dives", cluster_headers(k, colours))),
+    figure
   )
 }
 

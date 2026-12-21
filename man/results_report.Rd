@@ -14,6 +14,7 @@ results_report(
   GPS = NULL,
   moon = TRUE,
   sequences = TRUE,
+  consistency = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -47,6 +48,10 @@ of the days in each cluster (see \code{\link[=moon_by_day]{moon_by_day()}}).}
 
 \item{sequences}{Logical. If TRUE (the default), the report has how the
 clusters follow each other (see \code{\link[=cluster_sequences]{cluster_sequences()}}).}
+
+\item{consistency}{Logical. If TRUE (the default), the report has the
+consistency between individuals (see \code{\link[=individual_consistency]{individual_consistency()}}), for
+more than one tag.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

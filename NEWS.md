@@ -12,6 +12,12 @@
 - `results_table()` adds the new daily columns, `results_report()` adds the shapes to its table of dives in each cluster with the plot, and `methods_text()` and `r_script()` include them.
 - In the app, step 4 has the shape and wiggle settings under **Find dives**, and a plot of dive shapes by day above the dives by day. Step 7 has a **Dive shapes by cluster** plot.
 
+## Consistency between individuals
+- New `individual_consistency()` describes whether the tagged animals use the clusters alike. Each tag's proportional similarity index (PSi; Bolnick et al. 2002) compares its days in each cluster with all tags together: 1 if it uses the clusters as all tags do, lower the more it specialises. Their mean (IS) and Cramér's V summarise all tags. Each is compared with simulations in which each tag keeps its number of days and, by default, its days follow each other with the chances of each cluster after each other cluster, so behaviours last about as long as in the records (`null = "independent"` draws each day independently). It also measures the repeatability between tags of daily statistics (by default the mean, standard deviation and maximum depth, the mean absolute vertical speed and the proportion of time near the surface), from a one-way analysis of variance, with 95% confidence intervals from resampling the tags where there are at least 5. Tags with fewer than 5 days with a cluster are left out.
+- New `plot_individual_consistency()` plots each tag's days in each cluster, next to all tags together, with each tag's PSi.
+- With more than one tag, `results_report()` has a section on consistency between individuals with the plot, and `methods_text()` and `r_script()` include it (new `consistency` argument to leave it out).
+- In the app, step 7 has a **Consistency between individuals** card, with the plot, each tag's PSi and the repeatability of the daily statistics.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

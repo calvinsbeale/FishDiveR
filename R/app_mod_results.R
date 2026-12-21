@@ -120,6 +120,31 @@ mod_results_ui <- function(id) {
       )
     ),
     bslib::card(
+      bslib::card_header("Consistency between individuals"),
+      shiny::p(
+        "Whether the tagged animals use the clusters alike (see ?individual_consistency). Each tag's proportional",
+        "similarity index (PSi) is 1 if it uses the clusters as all tags together do, and lower the more it specialises;",
+        "IS is their mean. Each is compared with simulations in which each tag keeps its number of days and behaviours",
+        "last about as long as in the records, so a low p shows a difference that long runs alone don't explain. It needs",
+        "at least 2 tags with 5 days each, and describes the clusters: it doesn't change them."
+      ),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_consistency"), "Save PNG"),
+        shiny::downloadButton(ns("download_consistency"), "Tags (csv)")
+      ),
+      shiny::uiOutput(ns("consistency_note")),
+      shiny::plotOutput(ns("consistency_plot"), height = "400px", fill = FALSE),
+      shiny::tableOutput(ns("consistency_table")),
+      shiny::h6("Repeatability of the daily statistics", class = "mt-3"),
+      shiny::p(
+        class = "text-muted small",
+        "The share of each statistic's variance between tags rather than between days of the same tag: 0 when the tags",
+        "don't differ, 1 when each tag's days are all alike. Its 95% interval, from resampling the tags, needs at least 5 tags."
+      ),
+      shiny::tableOutput(ns("repeatability_table"))
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -189,7 +214,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -363,6 +388,88 @@ mod_results_server <- function(id, state) {
     output$download_transitions <- shiny::downloadHandler(
       filename = function() paste0("FishDiveR_transitions_k=", k(), ".csv"),
       content = function(file) utils::write.csv(transitions_long(sequences()), file, row.names = FALSE)
+    )
+
+    ## Consistency between individuals
+    consistency <- shiny::reactive({
+      shiny::req(length(sources()) > 0)
+      days <- table_data()
+      shiny::validate(shiny::need(length(unique(days$tag_ID)) > 1, "Consistency between individuals needs more than one tag."))
+      individual_consistency(days, data_folder = state$project, k = k(), seed = 1)
+    })
+
+    consistency_plot <- shiny::reactive({
+      plot_individual_consistency(consistency(), palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$consistency_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      if (length(unique(table_data()$tag_ID)) < 2) {
+        return(shiny::p(class = "text-muted", "These results have one tag: consistency between individuals needs more than one."))
+      }
+      ic <- tryCatch(consistency(), error = function(e) e)
+      if (inherits(ic, "error")) return(shiny::p(class = "text-danger", conditionMessage(ic)))
+      s <- ic$summary
+      shiny::p(class = "text-muted", paste0(
+        "IS ", sprintf("%.2f", s$is), " (", sprintf("%.2f", s$is_expected), " expected by chance, p = ", format_p(s$is_p),
+        "); Cram", intToUtf8(233), "r's V ", sprintf("%.2f", s$cramers_v), " (p = ", format_p(s$cramers_v_p), "), from ",
+        s$tags, " tags and ", s$days, if (ic$settings$windowed) " windows" else " days", ".",
+        if (length(ic$left_out) > 0) paste0(" Left out with fewer than ", ic$settings$min_days, " days: ", and_list(ic$left_out), ".") else ""
+      ))
+    })
+
+    output$consistency_plot <- shiny::renderPlot(consistency_plot(), res = 96)
+
+    output$consistency_table <- shiny::renderTable(
+      {
+        t <- consistency()$tags
+        out <- t[c("tag_ID", "days", paste0("cluster_", seq_len(k())), "psi", "psi_expected", "psi_p")]
+        names(out) <- c("Tag", "Days", paste("Cluster", seq_len(k()), "(%)"), "PSi", "Expected by chance", "p")
+        out$Days <- as.integer(out$Days)
+        pct <- paste("Cluster", seq_len(k()), "(%)")
+        out[pct] <- lapply(out[pct], function(x) sprintf("%.0f", x))
+        out$p <- vapply(out$p, format_p, character(1))
+        out
+      },
+      digits = 2, na = ""
+    )
+
+    output$repeatability_table <- shiny::renderTable(
+      {
+        r <- consistency()$repeatability
+        shiny::req(nrow(r) > 0)
+        data.frame(
+          Statistic = r$variable, Tags = as.integer(r$tags), Days = as.integer(r$days), Repeatability = r$r,
+          `95% interval` = ifelse(is.finite(r$r_lower), sprintf("%.2f to %.2f", r$r_lower, r$r_upper), ""),
+          check.names = FALSE
+        )
+      },
+      digits = 2, na = ""
+    )
+
+    shiny::observeEvent(input$save_consistency, {
+      plot <- tryCatch(consistency_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Consistency between individuals needs k-means results with more than one tag.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Individual_consistency_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = max(6, 1.5 + 0.7 * (nrow(consistency()$tags) + 1)), height = 5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_consistency <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_individuals_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(consistency()$tags, file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

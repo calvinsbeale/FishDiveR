@@ -128,7 +128,27 @@ test_that("windows are matched through PCA, clustering and the results table", {
   expect_match(methods_text(out, c("w1", "w2"), km), "Each day was split into 12-hour windows")
   expect_match(methods_text(out, c("w1", "w2"), km), "depth statistics of 42 windows")
   expect_match(paste(r_script(out, c("w1", "w2"), km), collapse = " "), "window = 12,", fixed = TRUE)
+  # Consistency between individuals, with the order of the windows from the
+  # archives
+  expect_error(individual_consistency(table), "For windows, give data_folder")
+  ic <- individual_consistency(table, data_folder = out, n_sim = 99, seed = 1)
+  expect_equal(ic$tags$tag_ID, c("w1", "w2"))
+  expect_true(ic$settings$windowed)
+  expect_true(ic$settings$from_archive)
+  methods <- methods_text(out, c("w1", "w2"), km)
+  expect_match(methods, "Consistency between individuals was described from each tag's windows", fixed = TRUE)
+  expect_match(methods, "Measuring individual-level resource specialization", fixed = TRUE)
+  expect_no_match(methods_text(out, c("w1", "w2"), km, consistency = FALSE), "Consistency between individuals", fixed = TRUE)
+  # The script's results need the PCA saved
+  pca_folder <- file.path(out, "Combined_tags", "4_PCA")
+  dir.create(pca_folder, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(pc, file.path(pca_folder, "pc_data.rds"))
+  saveRDS(pr, file.path(pca_folder, "pc_results.rds"))
+  script <- paste(r_script(out, c("w1", "w2"), km), collapse = " ")
+  expect_match(script, "consistency <- individual_consistency(", fixed = TRUE)
+  expect_match(script, "plot_individual_consistency(consistency)", fixed = TRUE)
   report <- results_report(out, c("w1", "w2"), km, kd, figures = "stability")
+  expect_match(report, "<h2>Consistency between individuals</h2>", fixed = TRUE)
   expect_match(report, "Window</th>", fixed = TRUE)
   expect_match(report, "each of the 42 windows", fixed = TRUE)
 

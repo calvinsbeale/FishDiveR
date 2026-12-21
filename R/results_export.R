@@ -179,6 +179,9 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #'   phase added by [results_table()] are described.
 #' @param sequences Logical. If TRUE (the default), the sequence of clusters
 #'   (see [cluster_sequences()]) is described.
+#' @param consistency Logical. If TRUE (the default), the consistency
+#'   between individuals (see [individual_consistency()]) is described, for
+#'   more than one tag.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -191,7 +194,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -464,6 +467,17 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
 
   # The sequence of clusters (see cluster_sequences())
   if (isTRUE(sequences) && !is.null(kmeans_result)) text <- c(text, sequence_methods(windowed))
+
+  # Consistency between individuals (see individual_consistency())
+  if (isTRUE(consistency) && !is.null(kmeans_result) && length(unique(tag_vector)) > 1) {
+    text <- c(text, consistency_methods(windowed))
+    refs <- c(
+      refs,
+      bolnick = "Bolnick, D. I., Yang, L. H., Fordyce, J. A., Davis, J. M., & Svanb\u00e4ck, R. (2002). Measuring individual-level resource specialization. Ecology, 83, 2936-2941.",
+      lessells = "Lessells, C. M., & Boag, P. T. (1987). Unrepeatable repeatabilities: a common mistake. The Auk, 104, 116-121."
+    )
+    used <- c(used, "bolnick", "lessells")
+  }
 
   # The moon on each day, added by results_table()
   has_archive <- file.exists(file.path(data_folder, tag_vector, "archive_days.rds"))

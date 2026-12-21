@@ -603,6 +603,25 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       ), "sequences"),
       "sequences",
       "",
+      if (length(unique(tag_vector)) > 1) {
+        c(
+          script_comment(
+            "individual_consistency() describes whether the animals use the clusters alike: each tag's proportional ",
+            "similarity index (1 = as all tags together), compared with simulations in which behaviours last as long as in ",
+            "the records, and the repeatability of the daily depth statistics between tags."
+          ),
+          script_call("individual_consistency", list(
+            results = script_code("results"),
+            data_folder = script_code("project"),
+            seed = 1,
+            output = TRUE, output_folder = script_code("project")
+          ), "consistency"),
+          "consistency$tags",
+          "consistency$summary",
+          "consistency$repeatability",
+          ""
+        )
+      },
       script_call("methods_text", list(
         data_folder = script_code("project"),
         tag_vector = script_code("tags"),
@@ -658,6 +677,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       "plot_cluster_sequences(sequences)",
       "plot_cluster_sequences(sequences, type = \"months\")",
       "",
+      if (length(unique(tag_vector)) > 1) c("# Each tag's days in each cluster, with its proportional similarity index", "plot_individual_consistency(consistency)", ""),
       if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(
         "results_report() writes one HTML file to share or keep, with the results, the figures above and the ",

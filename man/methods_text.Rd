@@ -13,6 +13,7 @@ methods_text(
   GPS = NULL,
   moon = TRUE,
   sequences = TRUE,
+  consistency = TRUE,
   output = FALSE
 )
 }
@@ -38,6 +39,10 @@ phase added by \code{\link[=results_table]{results_table()}} are described.}
 
 \item{sequences}{Logical. If TRUE (the default), the sequence of clusters
 (see \code{\link[=cluster_sequences]{cluster_sequences()}}) is described.}
+
+\item{consistency}{Logical. If TRUE (the default), the consistency
+between individuals (see \code{\link[=individual_consistency]{individual_consistency()}}) is described, for
+more than one tag.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

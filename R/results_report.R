@@ -20,6 +20,9 @@
 #'   of the days in each cluster (see [moon_by_day()]).
 #' @param sequences Logical. If TRUE (the default), the report has how the
 #'   clusters follow each other (see [cluster_sequences()]).
+#' @param consistency Logical. If TRUE (the default), the report has the
+#'   consistency between individuals (see [individual_consistency()]), for
+#'   more than one tag.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -53,6 +56,7 @@ results_report <- function(data_folder,
                            GPS = NULL,
                            moon = TRUE,
                            sequences = TRUE,
+                           consistency = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -76,7 +80,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -87,6 +91,7 @@ results_report <- function(data_folder,
     report_twilight(days, data_folder, k, colours, palette),
     report_moon(days, k, colours, palette),
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
+    if (isTRUE(consistency)) report_consistency(days, data_folder, k, colours, palette),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -493,6 +498,71 @@ report_sequences <- function(days, data_folder, k, colours, palette) {
     html_table(probs, header = c("From", cluster_headers(k, colours))),
     figure("transitions", paste0("The chance of each cluster on the next ", unit, ", with the number of times in brackets."), 5.5, 4.5),
     if (length(unique(s$months$month)) > 1) figure("months", paste0("The percentage of ", unit, "s in each cluster in each month."), 7, 4)
+  )
+}
+
+#' Consistency between individuals: each tag's days in each cluster and its
+#' PSi, IS and Cramer's V, and the repeatability of the daily statistics
+#' @noRd
+report_consistency <- function(days, data_folder, k, colours, palette) {
+  if (length(unique(days$tag_ID)) < 2) return(NULL)
+  ic <- tryCatch(individual_consistency(days, data_folder = data_folder, k = k, seed = 1), error = function(e) e)
+  heading <- "<h2>Consistency between individuals</h2>"
+  if (inherits(ic, "error")) return(c(heading, paste0("<p>Not measured: ", html_escape(conditionMessage(ic)), "</p>")))
+  unit <- if (ic$settings$windowed) "windows" else "days"
+  fmt <- function(x, digits = 2) ifelse(is.finite(x), formatC(x, format = "f", digits = digits), "")
+  pval <- function(p) vapply(p, format_p, character(1))
+  t <- ic$tags
+  tag_df <- data.frame(Tag = t$tag_ID, Days = format(t$days), check.names = FALSE, stringsAsFactors = FALSE)
+  for (j in seq_len(k)) tag_df[[paste("Cluster", j)]] <- fmt(t[[paste0("cluster_", j)]], 0)
+  tag_df$PSi <- fmt(t$psi)
+  tag_df$`Expected by chance` <- fmt(t$psi_expected)
+  tag_df$p <- pval(t$psi_p)
+  names(tag_df)[2] <- if (ic$settings$windowed) "Windows" else "Days"
+  s <- ic$summary
+  summary_text <- paste0(
+    "<p>IS, the mean PSi, was ", fmt(s$is), " (", fmt(s$is_expected), " expected by chance, p = ", html_escape(format_p(s$is_p)),
+    "), and Cram&eacute;r's V ", fmt(s$cramers_v), " (", fmt(s$cramers_v_expected), " expected by chance, p = ",
+    html_escape(format_p(s$cramers_v_p)), "), from ", s$tags, " tags and ", s$days, " ", unit, ".",
+    if (length(ic$left_out) > 0) paste0(" Left out with fewer than ", ic$settings$min_days, " ", unit, ": ", html_escape(and_list(ic$left_out)), ".") else "",
+    "</p>"
+  )
+  r <- ic$repeatability
+  rep_table <- if (nrow(r) > 0) {
+    c(
+      paste0(
+        "<p>The repeatability of daily statistics: the share of their variance between tags rather than between ", unit,
+        " of the same tag (0 when the tags don't differ, 1 when each tag's ", unit, " are all alike), with its 95% confidence ",
+        "interval from resampling the tags where there are at least 5.</p>"
+      ),
+      html_table(data.frame(
+        Statistic = r$variable, Tags = format(r$tags), Days = format(r$days), Repeatability = fmt(r$r),
+        `95% interval` = ifelse(is.finite(r$r_lower), paste(fmt(r$r_lower), "to", fmt(r$r_upper)), ""),
+        check.names = FALSE
+      ))
+    )
+  }
+  figure <- tryCatch(
+    report_plot(
+      plot_individual_consistency(ic, palette),
+      paste0("The percentage of each tag's ", unit, " in each cluster, and of all tags together, with each tag's PSi above its bar."),
+      max(5, 1.2 + 0.6 * (nrow(t) + 1)), 4.5
+    ),
+    error = function(e) NULL
+  )
+  c(
+    heading,
+    paste0(
+      "<p>Whether the animals use the clusters alike (see <code>individual_consistency()</code>). Each tag's proportional ",
+      "similarity index (PSi; Bolnick et al. 2002) is 1 if it uses the clusters as all tags together do, and lower the more it ",
+      "specialises. Each is compared with simulations in which each tag keeps its number of ", unit, " and ",
+      if (ic$settings$null == "markov") paste0("behaviours last about as long as in the records, so a low p shows a difference that long runs of ", unit, " alone don't explain.") else paste0("each of its ", unit, " is drawn independently."),
+      "</p>"
+    ),
+    html_table(tag_df, header = c("Tag", names(tag_df)[2], cluster_headers(k, colours), "PSi", "Expected by chance", "p")),
+    summary_text,
+    figure,
+    rep_table
   )
 }
 

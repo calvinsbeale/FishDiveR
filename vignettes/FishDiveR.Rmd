@@ -376,6 +376,23 @@ sequences$persistence
 plot_cluster_sequences(sequences)
 ```
 
+### Consistency between individuals
+
+With several tags, `individual_consistency()` describes whether the animals use the clusters alike. Each tag's proportional similarity index (PSi; Bolnick et al. 2002, *Ecology* 83:2936-2941) compares its days in each cluster with all tags together: 1 if it uses the clusters as all tags do, and lower the more it specialises. Their mean, IS, and Cram&eacute;r's V summarise all the tags. Tags with few days have a low PSi by chance, so each is compared with simulations in which each tag keeps its number of days and its days follow each other with the chances of each cluster after each other cluster of all tags together, so behaviours last about as long as in the records. Animals often keep a behaviour for days, so what can be shown depends on how often they change behaviour: two animals that each change cluster once in a month can't be told apart from chance, however different their months look. It also gives the repeatability between tags of daily statistics, the share of their variance between tags rather than between days of the same tag.
+
+The example has one tag, so here its first and last five days stand in for two animals, to show the output.
+
+```{r consistency, fig.width = 5, fig.height = 4.5}
+two_tags <- results
+two_tags$tag_ID[6:10] <- "data_2"
+consistency <- individual_consistency(two_tags, seed = 1)
+consistency$tags
+consistency$summary
+plot_individual_consistency(consistency)
+```
+
+With five days each and few changes of behaviour, the two halves' difference could be chance (`is_p`), as expected.
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`, `results_table()` adds the moon's illumination (the fraction of its disc lit) and phase at the middle of each day, and with each tag's GPS file the percentage of the night when the moon was above the horizon (see `moon_by_day()`). The moon isn't clustered: it describes the clusters, and `plot_cluster_moon()` shows the percentage of days of each phase in each cluster. `moon = FALSE` leaves it out.

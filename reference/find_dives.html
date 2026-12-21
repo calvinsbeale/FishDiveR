@@ -9,7 +9,7 @@ summarises the dives of each day."><meta property="og:image" content="https://ca
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,6 +54,9 @@ summarises the dives of each day.</p>
 <span>  threshold <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  bottom <span class="op">=</span> <span class="fl">0.8</span>,</span>
 <span>  min_duration_s <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  shape_cutoffs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
+<span>  wiggle_m <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  min_shape_records <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  output_folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
@@ -87,6 +90,22 @@ phase starts (default 0.8).</p></dd>
 default) keeps dives of at least 2 records.</p></dd>
 
 
+<dt id="arg-shape-cutoffs">shape_cutoffs<a class="anchor" aria-label="anchor" href="#arg-shape-cutoffs"></a></dt>
+<dd><p>Two fractions of a dive's duration in its bottom
+phase: dives up to the first are V-shaped, up to the second U-shaped and
+above it square (default 0.2 and 0.5).</p></dd>
+
+
+<dt id="arg-wiggle-m">wiggle_m<a class="anchor" aria-label="anchor" href="#arg-wiggle-m"></a></dt>
+<dd><p>The smallest rise, and then fall, in metres in the bottom
+phase counted as a wiggle (default 1).</p></dd>
+
+
+<dt id="arg-min-shape-records">min_shape_records<a class="anchor" aria-label="anchor" href="#arg-min-shape-records"></a></dt>
+<dd><p>The fewest records a dive needs to be given a
+shape and its wiggles counted (default 10).</p></dd>
+
+
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
 <dd><p>Logical. If TRUE, the dives are saved as 'dives.csv', their
 daily summary as 'dive_stats.csv' and the settings as
@@ -109,15 +128,21 @@ daily summary as 'dive_stats.csv' and the settings as
 window) of the day it starts in, start and end (times), duration_s,
 max_depth, mean_depth, bottom_s (bottom time), bottom_fraction (of the
 duration), descent_s, ascent_s, descent_rate and ascent_rate (m/s),
-surface_s (the surface interval after the dive), and complete and gap
-(whether it is complete, and has records in a long gap).</p></li>
+surface_s (the surface interval after the dive), records (its number
+of records), shape ("V", "U" or "Square", or NA with too few records),
+wiggles (in its bottom phase, NA with too few records), and complete
+and gap (whether it is complete, and has records in a long gap).</p></li>
 <li><p>daily: one row per day (or window) analysed: tag_ID, date_only (and
 window), dive_count (complete dives without long gaps), dive_time_pct
 (the percentage of time deeper than <code>threshold</code>), and the median
 dive duration (min), maximum depth (m), bottom fraction, descent and
 ascent rates (m/s) and surface interval (min), and the longest and
-deepest dive.</p></li>
-<li><p>settings: threshold, bottom, min_duration_s and interval_s.</p></li>
+deepest dive; and of the dives with a shape, the percentage V-shaped
+(dive_v_pct), U-shaped (dive_u_pct) and square (dive_square_pct), the
+percentage with at least one wiggle (dive_wiggle_pct) and the mean
+number of wiggles a dive (dive_wiggles_mean).</p></li>
+<li><p>settings: threshold, bottom, min_duration_s, shape_cutoffs, wiggle_m,
+min_shape_records and interval_s.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -134,6 +159,18 @@ and those with records in gaps too long to fill (see
 <code><a href="regularise_archive.html">regularise_archive()</a></code>) are marked as such; both are listed, but left out
 of the daily summaries, as is the surface interval before a dive that
 isn't complete. Each dive belongs to the day (or window) it starts in.</p>
+<p>Each dive's shape is set by the fraction of it spent in the bottom phase,
+as in Wildlife Computers' Behavior Log: V-shaped up to the first of
+<code>shape_cutoffs</code> (20\<!-- %), U-shaped up to the second (50\\%) and square -->
+above it. Its wiggles are the times it rises and then sinks again, each by
+at least <code>wiggle_m</code>, in its bottom phase: small ups and downs at the
+bottom of a dive, which papers on seals, seabirds and other divers often
+read as chasing prey. Dives with fewer than <code>min_shape_records</code>
+records are too coarse to have a shape, and are given none. The cut-offs
+match the Behavior Log's with the default bottom phase (80\<!-- % of the -->
+maximum depth); wiggles need depths measured to well under
+<code>wiggle_m</code>. Shapes suggest behaviour rather than prove it: a flat
+bottom can be resting on the seabed as well as feeding.</p>
 <p>Dives from the surface suit animals that return to it, such as
 air-breathers, and fish that bask or feed near the surface. For animals
 that stay deep, a deeper <code>threshold</code> finds excursions below that
@@ -163,13 +200,13 @@ summaries to the clusters found from the wavelet and depth statistics.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 4      14.9   12.86667      360       1.0000000         0        0           NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 5      18.5   16.06667      120       0.6666667         0       60           NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 6      18.1   13.46667       60       0.3333333        60       60   0.11333333</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   ascent_rate surface_s complete   gap</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1          NA        60    FALSE FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2          NA        60     TRUE FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  0.03233333       180     TRUE FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4          NA       180     TRUE FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  0.09333333        60     TRUE FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  0.11833333        60     TRUE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ascent_rate surface_s records shape wiggles complete   gap</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1          NA        60       4  &lt;NA&gt;      NA    FALSE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2          NA        60       2  &lt;NA&gt;      NA     TRUE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  0.03233333       180      10     V       0     TRUE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4          NA       180       6  &lt;NA&gt;      NA     TRUE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  0.09333333        60       3  &lt;NA&gt;      NA     TRUE FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  0.11833333        60       3  &lt;NA&gt;      NA     TRUE FALSE</span>
 <span class="r-in"><span><span class="va">dives</span><span class="op">$</span><span class="va">daily</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    tag_ID  date_only dive_count dive_time_pct dive_duration_median_min</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1    data 2000-01-01        106      85.55556                        4</span>
@@ -204,17 +241,28 @@ summaries to the clusters found from the wavelet and depth statistics.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 8                    0.4666667               0.17458333              0.12777778</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 9                    0.5405405               0.09083333              0.14750000</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 10                   0.9230769               0.39333333              0.67527778</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    dive_surface_median_min</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1                        2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2                       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3                       NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4                        1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5                        2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6                        2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7                        2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8                        1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9                        1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10                       1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    dive_surface_median_min dive_v_pct dive_u_pct dive_square_pct</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1                        2   40.00000    0.00000        60.00000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2                       NA         NA         NA              NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3                       NA         NA         NA              NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4                        1    0.00000   25.00000        75.00000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5                        2   14.28571   14.28571        71.42857</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6                        2   25.00000    0.00000        75.00000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7                        2   11.11111   22.22222        66.66667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8                        1   27.27273   36.36364        36.36364</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9                        1   15.00000   15.00000        70.00000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10                       1    0.00000    0.00000       100.00000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    dive_wiggle_pct dive_wiggles_mean</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1         60.00000          45.80000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2               NA                NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3               NA                NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4        100.00000          57.75000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5         85.71429          31.71429</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6         75.00000          58.75000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7         88.88889          39.33333</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8         72.72727          11.13636</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9         85.00000           9.75000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10       100.00000          36.25000</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

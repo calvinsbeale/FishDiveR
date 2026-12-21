@@ -55,12 +55,16 @@
 - [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
   : Plot the time-series depth records of the days closest to the centre
   of each cluster
+- [`plot_dive_shapes()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dive_shapes.md)
+  : Plot the shapes of dives
 - [`plot_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_tag_fate.md)
   : Plot a tag's depth record with the periods found by check_tag_fate()
 - [`plot_thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_thermal_structure.md)
   : Plot the water column of a tag by day
 - [`plot_time_at()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_time_at.md)
   : Plot time at depth or time at temperature
+- [`plot_twilight()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_twilight.md)
+  : Plot the depth around dawn and dusk
 - [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
   : Write an R script of the analysis
 - [`read_gps()`](https://calvinsbeale.github.io/FishDiveR/reference/read_gps.md)
@@ -86,3 +90,5 @@
   : Describe the water column from a tag's temperature records
 - [`thin_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/thin_archive.md)
   : Thin a depth record to a longer sampling interval
+- [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
+  : Depth and movement at dawn and dusk

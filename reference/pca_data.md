@@ -103,5 +103,5 @@ pc_data <- pca_data(
   output_folder = tempdir(),
   verbose = TRUE
 )
-#> Output file: /tmp/Rtmpk9wrEz/data/4_PCA/pc_data.rds
+#> Output file: /tmp/RtmpVjzlyX/data/4_PCA/pc_data.rds
 ```

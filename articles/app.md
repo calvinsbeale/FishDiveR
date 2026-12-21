@@ -300,17 +300,35 @@ and measure it (see
 [`?find_dives`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)):
 the table’s **Dives** column counts them, and the results table and
 report in step 7 add each day’s dives and the dives of each cluster.
-Dives are not clustered. For tags with temperature, tick **Describe the
-water column** to make each day’s temperature profile and measure the
-mixed layer depth, the thermocline and the temperature the animal
-experienced (see
+Each dive is also given a shape from the percentage of it spent in the
+bottom phase: V-shaped up to **V-shaped up to (%)**, square above
+**Square above (%)**, and U-shaped between (20% and 50% by default, as
+in Wildlife Computers’ Behavior Log). Its wiggles are counted too: the
+times its depth rises and then falls again by at least **Wiggle size
+(m)** in the bottom phase. Dives with fewer records than **Records for a
+shape** are given none. Dives are not clustered. For tags with
+temperature, tick **Describe the water column** to make each day’s
+temperature profile and measure the mixed layer depth, the thermocline
+and the temperature the animal experienced (see
 [`?thermal_structure`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)),
 with the depth bins, the records a bin needs, the reference depth, the
 change that ends the mixed layer, the least change that counts as a
 thermocline, and the largest gap in a profile to measure across. The
-water column isn’t clustered either. Select a tag to view its
-statistics, its dives by day, each dive, or its water column, plotted by
-day.
+water column isn’t clustered either. Tick **Describe dawn and dusk** to
+describe each day’s dawn and dusk (see
+[`?twilight_stats`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)):
+the mean depth and vertical speed at night, at dawn, in the day and at
+dusk, how far the depth changes across each dawn and dusk, and when, in
+minutes from sunrise or sunset. Dawn and dusk come from each tag’s GPS
+file, with the twilight chosen (civil, nautical or astronomical), or
+from the fixed sunrise and sunset times set there and the fixed
+twilight’s length for tags without one. **Compare over (h)** sets how
+long before and after each dawn and dusk the mean depths are compared
+over, and **Smallest change to time (m)** the smallest change in depth
+that is timed. Tags imported with windows are skipped, and dawn and dusk
+aren’t clustered. Select a tag to view its statistics, its dives by day,
+with a plot of their shapes, each dive, its water column, plotted by
+day, or its dawn and dusk, with the depth around sunrise and sunset.
 
 ### 5. PCA
 
@@ -371,13 +389,19 @@ shows the percentage of days of each phase of the moon in each cluster,
 to see whether a behaviour follows the moon. **Water column by cluster**
 plots a tag’s daily temperature profiles, with the mixed layer depth,
 the thermocline and each day’s cluster, for tags whose water column was
-described in step 4.
+described in step 4. **Dive shapes by cluster** plots the percentage of
+the dives in each cluster that are V-shaped, U-shaped and square, with
+the percentage with wiggles, for tags whose dives were found in step 4.
+**Dawn and dusk by cluster** plots the median depth around sunrise and
+sunset of the days in each cluster, with dawn and dusk shaded, for tags
+whose dawn and dusk were described in step 4.
 
 **Results table, methods and report** downloads one table with a row per
 day (tag, date, cluster, position, statistics, principal component
-scores, dives, the water column and the moon), a methods paragraph
-describing the settings used, with references, and an R script of the
-FishDiveR code that repeats the analysis with those settings (from
+scores, dives, the water column, dawn and dusk and the moon), a methods
+paragraph describing the settings used, with references, and an R script
+of the FishDiveR code that repeats the analysis with those settings
+(from
 [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)).
 The script is commented for readers who don’t know FishDiveR,
 e.g. reviewers of a paper: it says what each step does and what its

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,25 @@
       <small>Source: <a href="https://github.com/calvinsbeale/FishDiveR/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="fishdiver-development-version">FishDiveR (development version)<a class="anchor" aria-label="anchor" href="#fishdiver-development-version"></a></h2>
+<div class="section level3">
+<h3 id="dawn-and-dusk-development-version">Dawn and dusk<a class="anchor" aria-label="anchor" href="#dawn-and-dusk-development-version"></a></h3>
+<ul><li>New <code><a href="../reference/twilight_stats.html">twilight_stats()</a></code> describes each day’s dawn and dusk: the mean depth and mean absolute vertical speed of the real records at night, at dawn, in the day and at dusk, how far the depth changes across each dawn and dusk (the mean depth in the hour after minus the hour before, by default; positive deeper), and, where it changes by at least 10 m, when: the time the depth first passes halfway, in minutes from sunrise or sunset. Dawn runs from the start of twilight to sunrise and dusk from sunset to the end of twilight, from each day’s GPS position (civil, nautical or astronomical twilight) or from fixed sunrise and sunset times with a set length of twilight. A dawn or dusk belongs to the day whose records include its sunrise or sunset, so it works with days from noon to noon or in solar time, but not with windows.</li>
+<li>New <code><a href="../reference/plot_twilight.html">plot_twilight()</a></code> plots the median depth around sunrise and sunset, with dawn and dusk shaded, for one tag or several, and for the days of each cluster given the results table.</li>
+<li>Dawn and dusk are described, not clustered. <code><a href="../reference/results_table.html">results_table()</a></code> adds each day’s values (its columns starting <code>twilight_</code>), <code><a href="../reference/results_report.html">results_report()</a></code> has a table of dawn and dusk in each cluster with the plot, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include them.</li>
+<li>In the app, step 4 has <strong>Describe dawn and dusk</strong>, with its settings, a <strong>Dawn/dusk</strong> column in the tag table, and the values and plot in its viewer. Step 7 has a <strong>Dawn and dusk by cluster</strong> plot.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="dive-shapes-development-version">Dive shapes<a class="anchor" aria-label="anchor" href="#dive-shapes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/find_dives.html">find_dives()</a></code> now gives each dive a shape from the fraction of its duration in the bottom phase, as in Wildlife Computers’ Behavior Log: V-shaped up to 20%, U-shaped up to 50% and square above it (new <code>shape_cutoffs</code> argument). It also counts each dive’s wiggles: the times its depth rises and then falls again by at least 1 m (new <code>wiggle_m</code>) in the bottom phase. Dives with fewer than 10 records (new <code>min_shape_records</code>) are too coarse for a shape and are given none. Each dive has new <code>records</code>, <code>shape</code> and <code>wiggles</code> columns, and the daily summary has the percentages of dives that are V-shaped, U-shaped and square and that have wiggles, and the mean number of wiggles.</li>
+<li>New <code><a href="../reference/plot_dive_shapes.html">plot_dive_shapes()</a></code> plots the percentage of dives of each shape, with the percentage with wiggles, for each day, or for each cluster given the results table.</li>
+<li>
+<code><a href="../reference/results_table.html">results_table()</a></code> adds the new daily columns, <code><a href="../reference/results_report.html">results_report()</a></code> adds the shapes to its table of dives in each cluster with the plot, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include them.</li>
+<li>In the app, step 4 has the shape and wiggle settings under <strong>Find dives</strong>, and a plot of dive shapes by day above the dives by day. Step 7 has a <strong>Dive shapes by cluster</strong> plot.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.6.0" id="fishdiver-160">FishDiveR 1.6.0<a class="anchor" aria-label="anchor" href="#fishdiver-160"></a></h2>
 <div class="section level3">

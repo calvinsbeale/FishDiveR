@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -125,7 +125,7 @@ folder.</p>
 <code class="sourceCode R"><span><span class="co"># Use rgl's off-screen device, as k_clustering() can draw a 3D plot</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>rgl.useNULL <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://calvinsbeale.github.io/FishDiveR/">FishDiveR</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; FishDiveR version 1.6.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
+<span><span class="co">#&gt; FishDiveR version 1.6.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
 <span><span class="co">#&gt;  Type 'citation("FishDiveR")' for citing this R package in publications.</span></span>
 <span></span>
 <span><span class="co"># Example data shipped with the package</span></span>
@@ -452,6 +452,39 @@ excursions below it.</p>
 <span><span class="co">#&gt; 8  2000-01-08         67                        6             50.70</span></span>
 <span><span class="co">#&gt; 9  2000-01-09         57                        7             49.40</span></span>
 <span><span class="co">#&gt; 10 2000-01-10          9                       61            141.80</span></span></code></pre></div>
+<p>Each dive with at least 10 records (<code>min_shape_records</code>)
+is also given a shape from the fraction of it spent in the bottom phase,
+as in Wildlife Computers’ Behavior Log: V-shaped up to 20%, U-shaped up
+to 50% and square above it (<code>shape_cutoffs</code>). Its wiggles are
+counted too: the times its depth rises and then falls again by at least
+1 m (<code>wiggle_m</code>) in the bottom phase. Papers on seals,
+seabirds and other divers often read V-shaped dives as travelling or
+searching, and U-shaped or square dives with wiggles as feeding, but a
+flat bottom can also be resting on the seabed, so shapes suggest
+behaviour rather than prove it. The daily summary gives the percentage
+of each shape and of dives with wiggles, and
+<code><a href="../reference/plot_dive_shapes.html">plot_dive_shapes()</a></code> plots them by day, or by cluster given
+the results table.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dives</span><span class="op">$</span><span class="va">daily</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"date_only"</span>, <span class="st">"dive_v_pct"</span>, <span class="st">"dive_u_pct"</span>, <span class="st">"dive_square_pct"</span>, <span class="st">"dive_wiggle_pct"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;     date_only dive_v_pct dive_u_pct dive_square_pct dive_wiggle_pct</span></span>
+<span><span class="co">#&gt; 1  2000-01-01   40.00000    0.00000        60.00000        60.00000</span></span>
+<span><span class="co">#&gt; 2  2000-01-02         NA         NA              NA              NA</span></span>
+<span><span class="co">#&gt; 3  2000-01-03         NA         NA              NA              NA</span></span>
+<span><span class="co">#&gt; 4  2000-01-04    0.00000   25.00000        75.00000       100.00000</span></span>
+<span><span class="co">#&gt; 5  2000-01-05   14.28571   14.28571        71.42857        85.71429</span></span>
+<span><span class="co">#&gt; 6  2000-01-06   25.00000    0.00000        75.00000        75.00000</span></span>
+<span><span class="co">#&gt; 7  2000-01-07   11.11111   22.22222        66.66667        88.88889</span></span>
+<span><span class="co">#&gt; 8  2000-01-08   27.27273   36.36364        36.36364        72.72727</span></span>
+<span><span class="co">#&gt; 9  2000-01-09   15.00000   15.00000        70.00000        85.00000</span></span>
+<span><span class="co">#&gt; 10 2000-01-10    0.00000    0.00000       100.00000       100.00000</span></span>
+<span><span class="fu"><a href="../reference/plot_dive_shapes.html">plot_dive_shapes</a></span><span class="op">(</span><span class="va">dives</span><span class="op">)</span></span></code></pre></div>
+<p><img src="FishDiveR_files/figure-html/dive-shapes-1.png" class="r-plt" alt="" width="100%"></p>
+<p>With a record every minute, only 79 of the example’s 673 complete
+dives have the 10 records needed for a shape: most of its dives below 10
+m are short. Of those 79, 63% are square and 82% have wiggles. Many are
+long periods spent below 10 m rather than dives from the surface, which
+a deeper threshold would separate.</p>
 </div>
 <div class="section level3">
 <h3 id="the-water-column">The water column<a class="anchor" aria-label="anchor" href="#the-water-column"></a>
@@ -472,7 +505,7 @@ water column, 25 °C above a thermocline at 40 m and 18 °C below it. Its
 deep dives pass through the thermocline too fast to record on most days,
 so only those days with enough records there have a mixed layer
 depth.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">with_temp</span> <span class="op">&lt;-</span> <span class="va">archive_days</span></span>
 <span><span class="va">with_temp</span><span class="op">$</span><span class="va">temp</span> <span class="op">&lt;-</span> <span class="fl">18</span> <span class="op">+</span> <span class="fl">3.5</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Hyperbolic.html" class="external-link">tanh</a></span><span class="op">(</span><span class="op">(</span><span class="va">with_temp</span><span class="op">$</span><span class="va">depth</span> <span class="op">-</span> <span class="fl">40</span><span class="op">)</span> <span class="op">/</span> <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">thermal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/thermal_structure.html">thermal_structure</a></span><span class="op">(</span><span class="va">with_temp</span>, tag_ID <span class="op">=</span> <span class="st">"data"</span><span class="op">)</span></span>
@@ -502,6 +535,68 @@ depth.</p>
 <span><span class="fu"><a href="../reference/plot_thermal_structure.html">plot_thermal_structure</a></span><span class="op">(</span><span class="va">thermal</span><span class="op">)</span></span></code></pre></div>
 <p><img src="FishDiveR_files/figure-html/thermal-1.png" class="r-plt" alt="" width="100%"></p>
 </div>
+<div class="section level3">
+<h3 id="dawn-and-dusk">Dawn and dusk<a class="anchor" aria-label="anchor" href="#dawn-and-dusk"></a>
+</h3>
+<p>Many animals change depth at dawn and dusk.
+<code><a href="../reference/twilight_stats.html">twilight_stats()</a></code> describes each day’s dawn (from the start
+of twilight to sunrise) and dusk (from sunset to the end of twilight):
+the mean depth and vertical speed at night, at dawn, in the day and at
+dusk, how far the depth changes across each dawn and dusk (the mean
+depth in the hour after minus that in the hour before, positive deeper),
+and, where it changes by at least 10 m, when: the time the depth first
+passes halfway, in minutes from sunrise or sunset (negative before).
+Dawn and dusk come from a GPS file, with civil twilight (the sun 6
+degrees below the horizon) by default, or <code>"nautical"</code> or
+<code>"astronomical"</code>, or from fixed <code>sunrise_time</code> and
+<code>sunset_time</code> with <code>twilight_minutes</code> of twilight.
+Twilight is short, about 20 to 70 minutes, so records every few minutes
+give only a few records in it, and the timing is no more precise than
+the sampling interval. Days must be whole days, not windows. Like dives
+and the water column, dawn and dusk aren’t clustered, but
+<code><a href="../reference/results_table.html">results_table()</a></code> and <code><a href="../reference/results_report.html">results_report()</a></code> add them
+to the clusters, and <code><a href="../reference/plot_twilight.html">plot_twilight()</a></code> plots the depth around
+sunrise and sunset, for the days of each cluster given the results
+table.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">twilight</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/twilight_stats.html">twilight_stats</a></span><span class="op">(</span></span>
+<span>  <span class="va">archive_days</span>,</span>
+<span>  tag_ID <span class="op">=</span> <span class="st">"data"</span>,</span>
+<span>  GPS <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">example_folder</span>, <span class="st">"data"</span>, <span class="st">"GPS.csv"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">twilight</span><span class="op">$</span><span class="va">daily</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"date_only"</span>, <span class="st">"twilight_night_depth"</span>, <span class="st">"twilight_day_depth"</span>, <span class="st">"twilight_dawn_change"</span>, <span class="st">"twilight_dawn_time"</span>, <span class="st">"twilight_dusk_change"</span>, <span class="st">"twilight_dusk_time"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;     date_only twilight_night_depth twilight_day_depth twilight_dawn_change</span></span>
+<span><span class="co">#&gt; 1  2000-01-01             12.18530         234.919210          207.0933333</span></span>
+<span><span class="co">#&gt; 2  2000-01-02              1.38593           1.327248           -0.2366667</span></span>
+<span><span class="co">#&gt; 3  2000-01-03              1.36823           1.386376           -0.3300000</span></span>
+<span><span class="co">#&gt; 4  2000-01-04             11.95688         203.922480          206.8633333</span></span>
+<span><span class="co">#&gt; 5  2000-01-05             11.95250         225.470981          206.5116667</span></span>
+<span><span class="co">#&gt; 6  2000-01-06             12.37700         190.390463          182.1700000</span></span>
+<span><span class="co">#&gt; 7  2000-01-07             12.09259         193.172480          183.7450000</span></span>
+<span><span class="co">#&gt; 8  2000-01-08            101.27145          31.345504          -60.4950000</span></span>
+<span><span class="co">#&gt; 9  2000-01-09            100.47700          30.375716          -79.2083333</span></span>
+<span><span class="co">#&gt; 10 2000-01-10            117.70529         116.972752            3.7633333</span></span>
+<span><span class="co">#&gt;    twilight_dawn_time twilight_dusk_change twilight_dusk_time</span></span>
+<span><span class="co">#&gt; 1           2.1746465         -187.7650000          -11.64940</span></span>
+<span><span class="co">#&gt; 2                  NA            0.0150000                 NA</span></span>
+<span><span class="co">#&gt; 3                  NA           -0.2116667                 NA</span></span>
+<span><span class="co">#&gt; 4           0.8025294         -143.3483333          -13.14176</span></span>
+<span><span class="co">#&gt; 5           0.2883485         -164.8650000          -13.41003</span></span>
+<span><span class="co">#&gt; 6          -0.2327680         -133.6900000          -14.04452</span></span>
+<span><span class="co">#&gt; 7          -0.6797634         -137.7933333          -14.45254</span></span>
+<span><span class="co">#&gt; 8          -5.7827905           57.4516667          -15.07997</span></span>
+<span><span class="co">#&gt; 9          -1.6901042           48.6266667          -15.54891</span></span>
+<span><span class="co">#&gt; 10                 NA            7.8150000                 NA</span></span>
+<span><span class="fu"><a href="../reference/plot_twilight.html">plot_twilight</a></span><span class="op">(</span><span class="va">twilight</span><span class="op">)</span></span></code></pre></div>
+<p><img src="FishDiveR_files/figure-html/twilight-1.png" class="r-plt" alt="" width="100%"></p>
+<p>On most days the example tag descends by about 180 to 210 m at dawn
+and comes back up at dusk. On 8 and 9 January it does the reverse,
+rising by 60 to 80 m at dawn, and on 2, 3 and 10 January its changes are
+too small to time. It moves within 6 minutes of sunrise, and 12 to 16
+minutes before sunset. Over all its days the plot mixes these
+behaviours; given the results table, it plots the days of each cluster
+separately.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="principal-component-analysis">4. Principal component analysis<a class="anchor" aria-label="anchor" href="#principal-component-analysis"></a>
@@ -510,7 +605,7 @@ depth.</p>
 the tags to analyse. Mean power, power variance and mean amplitude are
 the defaults: they capture the most variance in the fewest principal
 components.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pc_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_data.html">pca_data</a></span><span class="op">(</span></span>
 <span>  tag_vector <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -521,7 +616,7 @@ components.</p>
 <p>Before choosing how many components to keep, look at the eigenvalues
 and the cumulative variance they explain. Asking for up to 50 components
 returns all of their eigenvalues.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">all_pcs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_results.html">pca_results</a></span><span class="op">(</span><span class="va">pc_data</span>, No_pcs <span class="op">=</span> <span class="fl">50</span>, plot_eigenvalues <span class="op">=</span> <span class="cn">FALSE</span>, interactive_mode <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">all_pcs</span><span class="op">$</span><span class="va">eig</span>, <span class="fl">8</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        eigenvalue percentage of variance cumulative percentage of variance</span></span>
@@ -536,12 +631,12 @@ returns all of their eigenvalues.</p>
 <p>Common choices are the components with eigenvalues of 1 or more, or
 enough components to explain at least 70% of the variance. Here three
 components explain over 90%.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pc_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_results.html">pca_results</a></span><span class="op">(</span><span class="va">pc_data</span>, No_pcs <span class="op">=</span> <span class="fl">3</span>, plot_eigenvalues <span class="op">=</span> <span class="cn">FALSE</span>, interactive_mode <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">pc_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_scores.html">pca_scores</a></span><span class="op">(</span><span class="va">pc_results</span>, plot_loadings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/combine_data.html">combine_data()</a></code> joins each day’s principal component
 scores with its depth statistics, ready for clustering.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">kmeans_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/combine_data.html">combine_data</a></span><span class="op">(</span>tag_vector <span class="op">=</span> <span class="st">"data"</span>, data_folder <span class="op">=</span> <span class="va">project</span>, pc_scores <span class="op">=</span> <span class="va">pc_scores</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">kmeans_data</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 10 22</span></span></code></pre></div>
@@ -555,7 +650,7 @@ the “elbow” plot) and the mean silhouette width (B). Look for a number
 near the elbow, where more clusters stop reducing the sum of squares by
 much, and where the silhouette width is high. K-means starts from random
 cluster centres, so set a seed for reproducible results.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">123</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/select_k.html">select_k</a></span><span class="op">(</span><span class="va">kmeans_data</span>, Max.k <span class="op">=</span> <span class="fl">8</span>, v_line <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
 <p><img src="FishDiveR_files/figure-html/select-k-1.png" class="r-plt" alt="Elbow plot of within-cluster sum of squares and plot of silhouette width against the number of clusters, with a dashed line at four clusters." width="100%"></p>
@@ -563,7 +658,7 @@ cluster centres, so set a seed for reproducible results.</p>
 clusters. With <code>output = TRUE</code> it also saves a 3D plot of the
 first three principal components and figures of each cluster’s mean
 variable values.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">123</span><span class="op">)</span></span>
 <span><span class="va">kmeans_result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/k_clustering.html">k_clustering</a></span><span class="op">(</span><span class="va">kmeans_data</span>, k <span class="op">=</span> <span class="fl">4</span>, nstart <span class="op">=</span> <span class="fl">50</span>, output <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>Cluster <span class="op">=</span> <span class="va">kmeans_result</span><span class="op">$</span><span class="va">cluster</span><span class="op">)</span></span>
@@ -587,7 +682,7 @@ with <code><a href="../reference/thin_archive.html">thin_archive()</a></code> wi
 subsets of the days and see how often each cluster is found again: mean
 Jaccard similarities above 0.75 suggest a stable cluster, and below 0.5
 one that dissolves (Hennig 2007).</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_stability.html">cluster_stability</a></span><span class="op">(</span><span class="va">kmeans_data</span>, k <span class="op">=</span> <span class="fl">4</span>, kmeans_result <span class="op">=</span> <span class="va">kmeans_result</span>, n_resamples <span class="op">=</span> <span class="fl">20</span>, nstart <span class="op">=</span> <span class="fl">10</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">stability</span><span class="op">$</span><span class="va">clusters</span></span>
 <span><span class="co">#&gt;   cluster days   f1_mean    f1_sd jaccard_mean jaccard_sd     stability</span></span>
@@ -602,7 +697,7 @@ one that dissolves (Hennig 2007).</p>
 </h2>
 <p><code><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR()</a></code> plots a tag’s depth record with each
 day coloured by its cluster.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_cluster_TDR.html">plot_cluster_TDR</a></span><span class="op">(</span></span>
 <span>  tag_ID <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -617,7 +712,7 @@ cluster: those closest to the cluster’s centre. With
 <code>diel_shade = TRUE</code>, night is shaded grey. It saves one
 figure per cluster and combined figures in the tag’s
 <code>6_Cluster-plots</code> folder.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">plots</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/plot_clusters.html">plot_clusters</a></span><span class="op">(</span></span>
 <span>  tag_vector <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -644,7 +739,7 @@ repeats the analysis with those settings, e.g. for an analysis made in
 the app. The script is commented for readers who don’t know FishDiveR,
 so it can be shared with a paper for reviewers and readers to repeat the
 analysis.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/results_table.html">results_table</a></span><span class="op">(</span><span class="va">kmeans_result</span>, <span class="va">kmeans_data</span>, data_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">results</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   tag_ID  date_only cluster distance coverage depth.mean</span></span>
@@ -665,7 +760,7 @@ record or next to such a day are left out of the mean run length, as
 they may have been longer. A cluster that follows itself more often than
 expected if days were independent (<code>stay</code> against
 <code>stay_expected</code>) is a behaviour that persists over days.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sequences</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_sequences.html">cluster_sequences</a></span><span class="op">(</span><span class="va">results</span>, data_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="va">sequences</span><span class="op">$</span><span class="va">persistence</span></span>
 <span><span class="co">#&gt;   cluster days runs complete_runs mean_run median_run longest_run stay</span></span>
@@ -692,7 +787,7 @@ the moon was above the horizon (see <code><a href="../reference/moon_by_day.html
 moon isn’t clustered: it describes the clusters, and
 <code><a href="../reference/plot_cluster_moon.html">plot_cluster_moon()</a></code> shows the percentage of days of each
 phase in each cluster. <code>moon = FALSE</code> leaves it out.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/results_table.html">results_table</a></span><span class="op">(</span></span>
 <span>  <span class="va">kmeans_result</span>, <span class="va">kmeans_data</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -720,7 +815,7 @@ by cluster, the example days and wavelet spectra already saved, the
 methods text and each day’s cluster. The figures are inside the file, so
 it opens in any web browser without the project folder, e.g. sent by
 email.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/results_report.html">results_report</a></span><span class="op">(</span><span class="va">project</span>, <span class="st">"data"</span>, kmeans_result <span class="op">=</span> <span class="va">kmeans_result</span>, kmeans_data <span class="op">=</span> <span class="va">kmeans_data</span>, output <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -731,7 +826,7 @@ email.</p>
 individuals. Run steps 1 to 3 for each tag with the same project folder
 and wavelet settings, then pass all the tag IDs to
 <code><a href="../reference/pca_data.html">pca_data()</a></code> and <code><a href="../reference/combine_data.html">combine_data()</a></code>:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tags</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tag_A"</span>, <span class="st">"tag_B"</span>, <span class="st">"tag_C"</span><span class="op">)</span></span>
 <span><span class="va">pc_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_data.html">pca_data</a></span><span class="op">(</span>tag_vector <span class="op">=</span> <span class="va">tags</span>, data_folder <span class="op">=</span> <span class="va">project</span>, output <span class="op">=</span> <span class="cn">TRUE</span>, output_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="co"># ... pca_results() and pca_scores() as above ...</span></span>
@@ -754,12 +849,12 @@ model’s clusters, as k-means would: it projects the day’s wavelet
 statistics onto the model’s principal components and finds the nearest
 cluster centre. New tags get the same behaviour classes, and a model can
 be shared, e.g. with a paper, for others to classify their tags.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_model.html">cluster_model</a></span><span class="op">(</span><span class="va">pc_results</span>, <span class="va">kmeans_data</span>, <span class="va">kmeans_result</span>, data_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="va">model</span></span>
 <span><span class="co">#&gt; FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)</span></span>
 <span><span class="co">#&gt; 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics</span></span>
-<span><span class="co">#&gt; Made with FishDiveR 1.6.0 on 2026-12-16</span></span>
+<span><span class="co">#&gt; Made with FishDiveR 1.6.0.9000 on 2026-12-21</span></span>
 <span><span class="co">#&gt;  cluster days max_distance</span></span>
 <span><span class="co">#&gt;        1    2     1.135856</span></span>
 <span><span class="co">#&gt;        2    1     0.000000</span></span>

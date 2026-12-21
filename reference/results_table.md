@@ -41,6 +41,8 @@ results_table(
   [`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md),
   its water column, for tags with
   [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md),
+  its dawn and dusk, for tags with
+  [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md),
   and the moon.
 
 - GPS:
@@ -77,7 +79,9 @@ daily dive summary of
 [`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)
 (its columns starting 'dive\_'), the water column of
 [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
-(its columns starting 'thermal\_') and the moon ('moon_illumination',
+(its columns starting 'thermal\_'), dawn and dusk of
+[`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
+(its columns starting 'twilight\_') and the moon ('moon_illumination',
 'moon_phase', 'moon_phase_name' and, with GPS files,
 'moon_up_night_pct'; see
 [`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).

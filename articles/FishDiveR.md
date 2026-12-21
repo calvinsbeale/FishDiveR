@@ -50,7 +50,7 @@ a temporary folder; for your own data, use a permanent folder.
 # Use rgl's off-screen device, as k_clustering() can draw a 3D plot
 options(rgl.useNULL = TRUE)
 library(FishDiveR)
-#> FishDiveR version 1.6.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.6.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 
 # Example data shipped with the package
@@ -416,6 +416,45 @@ dives$daily[, c("date_only", "dive_count", "dive_duration_median_min", "dive_dep
 #> 10 2000-01-10          9                       61            141.80
 ```
 
+Each dive with at least 10 records (`min_shape_records`) is also given a
+shape from the fraction of it spent in the bottom phase, as in Wildlife
+Computers’ Behavior Log: V-shaped up to 20%, U-shaped up to 50% and
+square above it (`shape_cutoffs`). Its wiggles are counted too: the
+times its depth rises and then falls again by at least 1 m (`wiggle_m`)
+in the bottom phase. Papers on seals, seabirds and other divers often
+read V-shaped dives as travelling or searching, and U-shaped or square
+dives with wiggles as feeding, but a flat bottom can also be resting on
+the seabed, so shapes suggest behaviour rather than prove it. The daily
+summary gives the percentage of each shape and of dives with wiggles,
+and
+[`plot_dive_shapes()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dive_shapes.md)
+plots them by day, or by cluster given the results table.
+
+``` r
+
+dives$daily[, c("date_only", "dive_v_pct", "dive_u_pct", "dive_square_pct", "dive_wiggle_pct")]
+#>     date_only dive_v_pct dive_u_pct dive_square_pct dive_wiggle_pct
+#> 1  2000-01-01   40.00000    0.00000        60.00000        60.00000
+#> 2  2000-01-02         NA         NA              NA              NA
+#> 3  2000-01-03         NA         NA              NA              NA
+#> 4  2000-01-04    0.00000   25.00000        75.00000       100.00000
+#> 5  2000-01-05   14.28571   14.28571        71.42857        85.71429
+#> 6  2000-01-06   25.00000    0.00000        75.00000        75.00000
+#> 7  2000-01-07   11.11111   22.22222        66.66667        88.88889
+#> 8  2000-01-08   27.27273   36.36364        36.36364        72.72727
+#> 9  2000-01-09   15.00000   15.00000        70.00000        85.00000
+#> 10 2000-01-10    0.00000    0.00000       100.00000       100.00000
+plot_dive_shapes(dives)
+```
+
+![](FishDiveR_files/figure-html/dive-shapes-1.png)
+
+With a record every minute, only 79 of the example’s 673 complete dives
+have the 10 records needed for a shape: most of its dives below 10 m are
+short. Of those 79, 63% are square and 82% have wiggles. Many are long
+periods spent below 10 m rather than dives from the surface, which a
+deeper threshold would separate.
+
 ### The water column
 
 For tags with temperature (imported with `temp_col`),
@@ -471,6 +510,74 @@ plot_thermal_structure(thermal)
 ```
 
 ![](FishDiveR_files/figure-html/thermal-1.png)
+
+### Dawn and dusk
+
+Many animals change depth at dawn and dusk.
+[`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
+describes each day’s dawn (from the start of twilight to sunrise) and
+dusk (from sunset to the end of twilight): the mean depth and vertical
+speed at night, at dawn, in the day and at dusk, how far the depth
+changes across each dawn and dusk (the mean depth in the hour after
+minus that in the hour before, positive deeper), and, where it changes
+by at least 10 m, when: the time the depth first passes halfway, in
+minutes from sunrise or sunset (negative before). Dawn and dusk come
+from a GPS file, with civil twilight (the sun 6 degrees below the
+horizon) by default, or `"nautical"` or `"astronomical"`, or from fixed
+`sunrise_time` and `sunset_time` with `twilight_minutes` of twilight.
+Twilight is short, about 20 to 70 minutes, so records every few minutes
+give only a few records in it, and the timing is no more precise than
+the sampling interval. Days must be whole days, not windows. Like dives
+and the water column, dawn and dusk aren’t clustered, but
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+and
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+add them to the clusters, and
+[`plot_twilight()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_twilight.md)
+plots the depth around sunrise and sunset, for the days of each cluster
+given the results table.
+
+``` r
+
+twilight <- twilight_stats(
+  archive_days,
+  tag_ID = "data",
+  GPS = file.path(example_folder, "data", "GPS.csv")
+)
+twilight$daily[, c("date_only", "twilight_night_depth", "twilight_day_depth", "twilight_dawn_change", "twilight_dawn_time", "twilight_dusk_change", "twilight_dusk_time")]
+#>     date_only twilight_night_depth twilight_day_depth twilight_dawn_change
+#> 1  2000-01-01             12.18530         234.919210          207.0933333
+#> 2  2000-01-02              1.38593           1.327248           -0.2366667
+#> 3  2000-01-03              1.36823           1.386376           -0.3300000
+#> 4  2000-01-04             11.95688         203.922480          206.8633333
+#> 5  2000-01-05             11.95250         225.470981          206.5116667
+#> 6  2000-01-06             12.37700         190.390463          182.1700000
+#> 7  2000-01-07             12.09259         193.172480          183.7450000
+#> 8  2000-01-08            101.27145          31.345504          -60.4950000
+#> 9  2000-01-09            100.47700          30.375716          -79.2083333
+#> 10 2000-01-10            117.70529         116.972752            3.7633333
+#>    twilight_dawn_time twilight_dusk_change twilight_dusk_time
+#> 1           2.1746465         -187.7650000          -11.64940
+#> 2                  NA            0.0150000                 NA
+#> 3                  NA           -0.2116667                 NA
+#> 4           0.8025294         -143.3483333          -13.14176
+#> 5           0.2883485         -164.8650000          -13.41003
+#> 6          -0.2327680         -133.6900000          -14.04452
+#> 7          -0.6797634         -137.7933333          -14.45254
+#> 8          -5.7827905           57.4516667          -15.07997
+#> 9          -1.6901042           48.6266667          -15.54891
+#> 10                 NA            7.8150000                 NA
+plot_twilight(twilight)
+```
+
+![](FishDiveR_files/figure-html/twilight-1.png)
+
+On most days the example tag descends by about 180 to 210 m at dawn and
+comes back up at dusk. On 8 and 9 January it does the reverse, rising by
+60 to 80 m at dawn, and on 2, 3 and 10 January its changes are too small
+to time. It moves within 6 minutes of sunrise, and 12 to 16 minutes
+before sunset. Over all its days the plot mixes these behaviours; given
+the results table, it plots the days of each cluster separately.
 
 ## 4. Principal component analysis
 
@@ -797,7 +904,7 @@ model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = pro
 model
 #> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
 #> 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics
-#> Made with FishDiveR 1.6.0 on 2026-12-16
+#> Made with FishDiveR 1.6.0.9000 on 2026-12-21
 #>  cluster days max_distance
 #>        1    2     1.135856
 #>        2    1     0.000000

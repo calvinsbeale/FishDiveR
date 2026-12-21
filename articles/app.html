@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -397,16 +397,35 @@ about the first and last 1.4 days for a 24 hour upper period. Tick
 depth set, and measure it (see <code><a href="../reference/find_dives.html">?find_dives</a></code>): the table’s
 <strong>Dives</strong> column counts them, and the results table and
 report in step 7 add each day’s dives and the dives of each cluster.
-Dives are not clustered. For tags with temperature, tick
-<strong>Describe the water column</strong> to make each day’s
-temperature profile and measure the mixed layer depth, the thermocline
-and the temperature the animal experienced (see
-<code><a href="../reference/thermal_structure.html">?thermal_structure</a></code>), with the depth bins, the records a bin
-needs, the reference depth, the change that ends the mixed layer, the
-least change that counts as a thermocline, and the largest gap in a
-profile to measure across. The water column isn’t clustered either.
-Select a tag to view its statistics, its dives by day, each dive, or its
-water column, plotted by day.</p>
+Each dive is also given a shape from the percentage of it spent in the
+bottom phase: V-shaped up to <strong>V-shaped up to (%)</strong>, square
+above <strong>Square above (%)</strong>, and U-shaped between (20% and
+50% by default, as in Wildlife Computers’ Behavior Log). Its wiggles are
+counted too: the times its depth rises and then falls again by at least
+<strong>Wiggle size (m)</strong> in the bottom phase. Dives with fewer
+records than <strong>Records for a shape</strong> are given none. Dives
+are not clustered. For tags with temperature, tick <strong>Describe the
+water column</strong> to make each day’s temperature profile and measure
+the mixed layer depth, the thermocline and the temperature the animal
+experienced (see <code><a href="../reference/thermal_structure.html">?thermal_structure</a></code>), with the depth bins,
+the records a bin needs, the reference depth, the change that ends the
+mixed layer, the least change that counts as a thermocline, and the
+largest gap in a profile to measure across. The water column isn’t
+clustered either. Tick <strong>Describe dawn and dusk</strong> to
+describe each day’s dawn and dusk (see <code><a href="../reference/twilight_stats.html">?twilight_stats</a></code>):
+the mean depth and vertical speed at night, at dawn, in the day and at
+dusk, how far the depth changes across each dawn and dusk, and when, in
+minutes from sunrise or sunset. Dawn and dusk come from each tag’s GPS
+file, with the twilight chosen (civil, nautical or astronomical), or
+from the fixed sunrise and sunset times set there and the fixed
+twilight’s length for tags without one. <strong>Compare over
+(h)</strong> sets how long before and after each dawn and dusk the mean
+depths are compared over, and <strong>Smallest change to time
+(m)</strong> the smallest change in depth that is timed. Tags imported
+with windows are skipped, and dawn and dusk aren’t clustered. Select a
+tag to view its statistics, its dives by day, with a plot of their
+shapes, each dive, its water column, plotted by day, or its dawn and
+dusk, with the depth around sunrise and sunset.</p>
 </div>
 <div class="section level3">
 <h3 id="pca">5. PCA<a class="anchor" aria-label="anchor" href="#pca"></a>
@@ -470,21 +489,27 @@ of days of each phase of the moon in each cluster, to see whether a
 behaviour follows the moon. <strong>Water column by cluster</strong>
 plots a tag’s daily temperature profiles, with the mixed layer depth,
 the thermocline and each day’s cluster, for tags whose water column was
-described in step 4.</p>
+described in step 4. <strong>Dive shapes by cluster</strong> plots the
+percentage of the dives in each cluster that are V-shaped, U-shaped and
+square, with the percentage with wiggles, for tags whose dives were
+found in step 4. <strong>Dawn and dusk by cluster</strong> plots the
+median depth around sunrise and sunset of the days in each cluster, with
+dawn and dusk shaded, for tags whose dawn and dusk were described in
+step 4.</p>
 <p><strong>Results table, methods and report</strong> downloads one
 table with a row per day (tag, date, cluster, position, statistics,
-principal component scores, dives, the water column and the moon), a
-methods paragraph describing the settings used, with references, and an
-R script of the FishDiveR code that repeats the analysis with those
-settings (from <code><a href="../reference/r_script.html">r_script()</a></code>). The script is commented for
-readers who don’t know FishDiveR, e.g. reviewers of a paper: it says
-what each step does and what its settings mean, checks the FishDiveR
-version, makes the main figures, and runs on another computer by
-changing two folder paths at the top. Keep it with your results, share
-it with a paper, or use it to carry on in R. <strong>Add the
-moon</strong> (ticked by default) adds each day’s moon illumination and
-phase to the table, methods text, script and report and, for tags with a
-GPS file, the percentage of the night when the moon was up (see
+principal component scores, dives, the water column, dawn and dusk and
+the moon), a methods paragraph describing the settings used, with
+references, and an R script of the FishDiveR code that repeats the
+analysis with those settings (from <code><a href="../reference/r_script.html">r_script()</a></code>). The script
+is commented for readers who don’t know FishDiveR, e.g. reviewers of a
+paper: it says what each step does and what its settings mean, checks
+the FishDiveR version, makes the main figures, and runs on another
+computer by changing two folder paths at the top. Keep it with your
+results, share it with a paper, or use it to carry on in R. <strong>Add
+the moon</strong> (ticked by default) adds each day’s moon illumination
+and phase to the table, methods text, script and report and, for tags
+with a GPS file, the percentage of the night when the moon was up (see
 <code><a href="../reference/moon_by_day.html">?moon_by_day</a></code>); the moon isn’t clustered.</p>
 <p><strong>Download report (HTML)</strong> downloads the results as one
 HTML file to share or keep (from <code><a href="../reference/results_report.html">results_report()</a></code>): the

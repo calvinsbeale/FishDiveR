@@ -2,7 +2,7 @@
 % Please edit documentation in R/twilight.R
 \name{twilight_stats}
 \alias{twilight_stats}
-\title{Depth and movement at dawn and dusk}
+\title{Depth and movement at dawn and dusk, and diel vertical migration}
 \usage{
 twilight_stats(
   archive,
@@ -15,6 +15,10 @@ twilight_stats(
   span_hours = 1,
   min_change = 10,
   min_records = 3,
+  dvm_bin_minutes = 60,
+  dvm_min_difference = 10,
+  dvm_alpha = 0.05,
+  dvm_min_bins = 3,
   output = FALSE,
   output_folder = NULL,
   verbose = FALSE
@@ -47,7 +51,21 @@ mean depth over (default 1).}
 \item{min_change}{The smallest change in depth across a dawn or dusk, in
 metres, to time (default 10).}
 
-\item{min_records}{The fewest records a period or span needs (default 3).}
+\item{min_records}{The fewest records a period, span or bin needs (default
+3).}
+
+\item{dvm_bin_minutes}{The length of the bins of records compared between
+the day and the night, in minutes (default 60).}
+
+\item{dvm_min_difference}{The smallest difference in depth between the day
+and the night for a day to be a normal or reverse migration, in metres
+(default 10).}
+
+\item{dvm_alpha}{The p-value below which the day and the night differ
+(default 0.05).}
+
+\item{dvm_min_bins}{The fewest bins in the day and in the night for a day
+to have a type (default 3).}
 
 \item{output}{Logical. If TRUE, the daily values are saved as
 'twilight_stats.csv', the depth around each dawn and dusk as
@@ -69,7 +87,10 @@ vertical speed (m/s; twilight_night_vv and so on), the length of dawn
 and dusk (minutes; twilight_dawn_length and twilight_dusk_length), the
 change in depth across each (m, positive deeper; twilight_dawn_change
 and twilight_dusk_change) and its timing (minutes from sunrise or
-sunset; twilight_dawn_time and twilight_dusk_time).
+sunset; twilight_dawn_time and twilight_dusk_time), and the diel
+vertical migration: the difference in depth between the day and the
+night (m, positive deeper by day; dvm_difference), its p-value (dvm_p)
+and the type (dvm_type: "normal", "reverse" or "none").
 \item around: the mean depth in 10-minute bins (or bins of the sampling
 interval, if longer) around each dawn and dusk, for
 \code{\link[=plot_twilight]{plot_twilight()}}: tag_ID, date_only, event ("dawn" or "dusk"),
@@ -82,7 +103,9 @@ records.
 \code{twilight_stats} describes each day's dawn and dusk: the mean depth and
 vertical speed at night, at dawn, in the day and at dusk, how far the
 animal's depth changes across each dawn and dusk, and when that change
-happens, relative to sunrise and sunset.
+happens, relative to sunrise and sunset. It also gives each day's type of
+diel vertical migration: normal (deeper by day), reverse (deeper by night)
+or none.
 }
 \details{
 Dawn runs from the start of twilight to sunrise, and dusk from sunset to the
@@ -111,6 +134,23 @@ running median of 3 records) first passes halfway between the two means,
 in minutes from sunrise (for dawn) or sunset (for dusk): negative before
 it, positive after. The timing is NA if the depth was already past halfway
 at the start of the time looked at, or crossed it in a gap.
+
+\strong{Diel vertical migration.} Each day's real records in the day (sunrise
+to sunset) and at night (from the end of dusk to the start of dawn), leaving
+out dawn and dusk, are averaged in bins of \code{dvm_bin_minutes} (each
+with at least \code{min_records} records). Consecutive records are far from
+independent, so the bins, not the records, are compared: by a Wilcoxon
+rank-sum test of the day's bins against the night's. 'dvm_difference' is
+the median depth of the day's bins minus that of the night's, so it is
+positive when the animal is deeper by day. The day's type is "normal"
+where the day is deeper by at least \code{dvm_min_difference} metres and
+p is below \code{dvm_alpha}, "reverse" where the night is deeper by as
+much, and "none" otherwise; it is NA with fewer than \code{dvm_min_bins}
+bins in the day or the night. A day in which the animal moves between
+depths within the day and the night alike can have a large difference by
+chance, and one migrating only part of the way can be "none", so the
+difference is worth looking at as well as the type. Hourly bins are still
+not fully independent, so p is a guide rather than an exact test.
 
 A dawn or dusk belongs to the day whose records include its sunrise or
 sunset, so this works with days from noon to noon or in solar time, but not

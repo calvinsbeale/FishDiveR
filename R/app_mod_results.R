@@ -219,6 +219,17 @@ mod_results_ui <- function(id) {
       shiny::div(shiny::actionButton(ns("save_twilight"), "Save PNG"))
     ),
     bslib::card(
+      bslib::card_header("Diel vertical migration by cluster"),
+      shiny::p(
+        "The percentage of the days in each cluster with a normal (deeper by day), reverse (deeper by night) or no diel",
+        "vertical migration, from their mean depths in the day and at night, leaving out dawn and dusk (see ?twilight_stats).",
+        "Made in step 4. It isn't clustered: it describes the clusters."
+      ),
+      shiny::uiOutput(ns("dvm_note")),
+      shiny::plotOutput(ns("dvm_plot"), height = "380px", fill = FALSE),
+      shiny::div(shiny::actionButton(ns("save_dvm"), "Save PNG"))
+    ),
+    bslib::card(
       bslib::card_header("Results table, methods and report"),
       shiny::p(
         "One table with a row per day: tag, date, cluster, distance from the cluster centre, the percentage of real",
@@ -827,7 +838,7 @@ mod_results_server <- function(id, state) {
       if (length(sources()) == 0) {
         shiny::p(class = "text-muted", "Run k-means in step 6 first.")
       } else if (length(twilight_all()) == 0) {
-        shiny::p(class = "text-muted", "Tick 'Describe dawn and dusk' in step 4 and run the statistics to see it here.")
+        shiny::p(class = "text-muted", "Tick 'Describe dawn, dusk and migration' in step 4 and run the statistics to see it here.")
       }
     })
 
@@ -836,13 +847,53 @@ mod_results_server <- function(id, state) {
     shiny::observeEvent(input$save_twilight, {
       plot <- tryCatch(twilight_plot(), error = function(e) NULL)
       if (is.null(plot)) {
-        shiny::showNotification("Describe dawn and dusk in step 4 first.", type = "error")
+        shiny::showNotification("Describe dawn, dusk and migration in step 4 first.", type = "error")
         return()
       }
       file <- file.path(input$source, "5_k-means", paste0("Dawn_dusk_k=", k(), ".png"))
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = plot, width = 10, height = 4.5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    ## Diel vertical migration by cluster
+    dvm_twilight <- shiny::reactive({
+      Filter(function(x) "dvm_type" %in% names(x$daily) && any(!is.na(x$daily$dvm_type)), twilight_all())
+    })
+
+    dvm_plot <- shiny::reactive({
+      shiny::req(length(sources()) > 0, length(dvm_twilight()) > 0)
+      plot_dvm(dvm_twilight(), results = table_data())
+    })
+
+    output$dvm_note <- shiny::renderUI({
+      if (length(sources()) == 0) {
+        shiny::p(class = "text-muted", "Run k-means in step 6 first.")
+      } else if (length(dvm_twilight()) == 0) {
+        shiny::p(class = "text-muted", "Tick 'Describe dawn, dusk and migration' in step 4 and run the statistics to see it here.")
+      }
+    })
+
+    output$dvm_plot <- shiny::renderPlot(dvm_plot(), res = 96)
+
+    shiny::observeEvent(input$save_dvm, {
+      plot <- tryCatch(dvm_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Describe dawn, dusk and migration in step 4 first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Migration_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = max(6, 2 + 1.1 * k()), height = 5, dpi = 300)
           TRUE
         },
         error = function(e) {

@@ -236,7 +236,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
       script_comment("- thermal_structure() makes each day's temperature profile and measures the mixed layer and thermocline (not clustered).", indent = 2)
     },
     if (any(vapply(settings, function(s) !is.null(s$twilight), logical(1)))) {
-      script_comment("- twilight_stats() describes each day's dawn and dusk: depth, vertical speed, and the size and timing of each move (not clustered).", indent = 2)
+      script_comment("- twilight_stats() describes each day's dawn and dusk: depth, vertical speed, and the size and timing of each move, and its diel vertical migration (not clustered).", indent = 2)
     },
     ""
   )
@@ -541,7 +541,15 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
             paste0("the ", twilight$twilight_minutes, " minutes before a fixed sunrise and after a fixed sunset"),
           ". Each day's depth and vertical speed at night, dawn, day and dusk, and the change in depth across each dawn and dusk ",
           "(the mean over ", twilight$span_hours, " h after minus ", twilight$span_hours, " h before), timed where at least ",
-          twilight$min_change, " m. Saved in the 3_Stats folder."
+          twilight$min_change, " m.",
+          if (!is.null(twilight$dvm_min_difference)) {
+            paste0(
+              " Each day's diel vertical migration: normal (deeper by day) or reverse (deeper by night) where the ",
+              twilight$dvm_bin_minutes, "-minute mean depths of the day and the night differ by at least ", twilight$dvm_min_difference,
+              " m with p < ", twilight$dvm_alpha, ", otherwise none."
+            )
+          },
+          " Saved in the 3_Stats folder."
         ),
         script_call("twilight_stats", list(
           archive = script_code("archive_days"), tag_ID = tag,
@@ -553,9 +561,14 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           span_hours = differs("span_hours", 1),
           min_change = differs("min_change", 10),
           min_records = differs("min_records", 3),
+          dvm_bin_minutes = differs("dvm_bin_minutes", 60),
+          dvm_min_difference = differs("dvm_min_difference", 10),
+          dvm_alpha = differs("dvm_alpha", 0.05),
+          dvm_min_bins = differs("dvm_min_bins", 3),
           output = TRUE, output_folder = script_code("project"), verbose = TRUE
         ), "twilight"),
         "plot_twilight(twilight)",
+        if (!is.null(twilight$dvm_min_difference)) "plot_dvm(twilight)",
         ""
       )
     }

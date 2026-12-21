@@ -55,6 +55,8 @@ app_setting_inputs <- c(
   "stats-twilight_minutes" = "numeric",
   "stats-twilight_span" = "numeric",
   "stats-twilight_change" = "numeric",
+  "stats-twilight_dvm_bin" = "numeric",
+  "stats-twilight_dvm_diff" = "numeric",
   "stats-diel" = "logical",
   "stats-diel_source" = "character",
   "stats-sunset_type" = "character",

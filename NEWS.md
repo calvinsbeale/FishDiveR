@@ -24,6 +24,12 @@
 - The groups are kept in `tag_groups.csv` in the project folder: a `tag_ID` column and one column per grouping. `results_report()` has a section for each grouping with at least 2 groups, and `methods_text()` and `r_script()` include them (new `groups` argument to leave them out).
 - In the app, step 7 has a **Differences between groups** card, where you add groupings and type each tag's group, with the plots and tests.
 
+## Diel vertical migration
+- `twilight_stats()` gives each day's type of diel vertical migration: `"normal"` (deeper by day), `"reverse"` (deeper by night) or `"none"`. The day's real records in the day (sunrise to sunset) and at night (from the end of dusk to the start of dawn), leaving out dawn and dusk, are averaged in hourly bins (`dvm_bin_minutes`), and the bins, rather than the records, which aren't independent, are compared by a Wilcoxon rank-sum test. A day is a normal or reverse migration where the median depths of the day's and the night's bins differ by at least 10 m (`dvm_min_difference`) with p below 0.05 (`dvm_alpha`). New daily columns `dvm_difference` (day minus night, m), `dvm_p` and `dvm_type`.
+- New `plot_dvm()` plots each day's difference coloured by its type, or, given the results table, the percentage of the days in each cluster of each type.
+- `results_table()` adds the new columns, `results_report()` adds the types to its table of dawn and dusk in each cluster with the plot, and `methods_text()` and `r_script()` include them.
+- In the app, step 4's tick box is now **Describe dawn, dusk and migration**, with **Migration bins (min)** and **Smallest migration (m)**, and a plot of each day's migration for the tag shown. Step 7 has a **Diel vertical migration by cluster** plot.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

@@ -1,9 +1,11 @@
-#' Depth and movement at dawn and dusk
+#' Depth and movement at dawn and dusk, and diel vertical migration
 #'
 #' `twilight_stats` describes each day's dawn and dusk: the mean depth and
 #' vertical speed at night, at dawn, in the day and at dusk, how far the
 #' animal's depth changes across each dawn and dusk, and when that change
-#' happens, relative to sunrise and sunset.
+#' happens, relative to sunrise and sunset. It also gives each day's type of
+#' diel vertical migration: normal (deeper by day), reverse (deeper by night)
+#' or none.
 #'
 #' @details
 #' Dawn runs from the start of twilight to sunrise, and dusk from sunset to the
@@ -33,6 +35,23 @@
 #' it, positive after. The timing is NA if the depth was already past halfway
 #' at the start of the time looked at, or crossed it in a gap.
 #'
+#' **Diel vertical migration.** Each day's real records in the day (sunrise
+#' to sunset) and at night (from the end of dusk to the start of dawn), leaving
+#' out dawn and dusk, are averaged in bins of \code{dvm_bin_minutes} (each
+#' with at least \code{min_records} records). Consecutive records are far from
+#' independent, so the bins, not the records, are compared: by a Wilcoxon
+#' rank-sum test of the day's bins against the night's. 'dvm_difference' is
+#' the median depth of the day's bins minus that of the night's, so it is
+#' positive when the animal is deeper by day. The day's type is "normal"
+#' where the day is deeper by at least \code{dvm_min_difference} metres and
+#' p is below \code{dvm_alpha}, "reverse" where the night is deeper by as
+#' much, and "none" otherwise; it is NA with fewer than \code{dvm_min_bins}
+#' bins in the day or the night. A day in which the animal moves between
+#' depths within the day and the night alike can have a large difference by
+#' chance, and one migrating only part of the way can be "none", so the
+#' difference is worth looking at as well as the type. Hourly bins are still
+#' not fully independent, so p is a guide rather than an exact test.
+#'
 #' A dawn or dusk belongs to the day whose records include its sunrise or
 #' sunset, so this works with days from noon to noon or in solar time, but not
 #' with windows (see [import_tag_data()]'s \code{window}). Twilight lasts
@@ -60,7 +79,17 @@
 #'   mean depth over (default 1).
 #' @param min_change The smallest change in depth across a dawn or dusk, in
 #'   metres, to time (default 10).
-#' @param min_records The fewest records a period or span needs (default 3).
+#' @param min_records The fewest records a period, span or bin needs (default
+#'   3).
+#' @param dvm_bin_minutes The length of the bins of records compared between
+#'   the day and the night, in minutes (default 60).
+#' @param dvm_min_difference The smallest difference in depth between the day
+#'   and the night for a day to be a normal or reverse migration, in metres
+#'   (default 10).
+#' @param dvm_alpha The p-value below which the day and the night differ
+#'   (default 0.05).
+#' @param dvm_min_bins The fewest bins in the day and in the night for a day
+#'   to have a type (default 3).
 #' @param output Logical. If TRUE, the daily values are saved as
 #'   'twilight_stats.csv', the depth around each dawn and dusk as
 #'   'twilight_around.csv' and the settings as 'twilight_settings.rds', in the
@@ -74,7 +103,10 @@
 #'     and dusk (minutes; twilight_dawn_length and twilight_dusk_length), the
 #'     change in depth across each (m, positive deeper; twilight_dawn_change
 #'     and twilight_dusk_change) and its timing (minutes from sunrise or
-#'     sunset; twilight_dawn_time and twilight_dusk_time).
+#'     sunset; twilight_dawn_time and twilight_dusk_time), and the diel
+#'     vertical migration: the difference in depth between the day and the
+#'     night (m, positive deeper by day; dvm_difference), its p-value (dvm_p)
+#'     and the type (dvm_type: "normal", "reverse" or "none").
 #'   * around: the mean depth in 10-minute bins (or bins of the sampling
 #'     interval, if longer) around each dawn and dusk, for
 #'     [plot_twilight()]: tag_ID, date_only, event ("dawn" or "dusk"),
@@ -101,6 +133,10 @@ twilight_stats <- function(archive,
                            span_hours = 1,
                            min_change = 10,
                            min_records = 3,
+                           dvm_bin_minutes = 60,
+                           dvm_min_difference = 10,
+                           dvm_alpha = 0.05,
+                           dvm_min_bins = 3,
                            output = FALSE,
                            output_folder = NULL,
                            verbose = FALSE) {
@@ -121,6 +157,14 @@ twilight_stats <- function(archive,
     stop("min_change must be a depth in metres of 0 or more.")
   }
   if (!positive(min_records) || min_records != floor(min_records)) stop("min_records must be a whole number of 1 or more.")
+  if (!positive(dvm_bin_minutes)) stop("dvm_bin_minutes must be a number of minutes above 0.")
+  if (!is.numeric(dvm_min_difference) || length(dvm_min_difference) != 1 || is.na(dvm_min_difference) || dvm_min_difference < 0) {
+    stop("dvm_min_difference must be a depth in metres of 0 or more.")
+  }
+  if (!is.numeric(dvm_alpha) || length(dvm_alpha) != 1 || is.na(dvm_alpha) || dvm_alpha <= 0 || dvm_alpha >= 1) {
+    stop("dvm_alpha must be a p-value between 0 and 1, e.g. 0.05.")
+  }
+  if (!positive(dvm_min_bins) || dvm_min_bins < 2 || dvm_min_bins != floor(dvm_min_bins)) stop("dvm_min_bins must be a whole number of 2 or more.")
   if (isTRUE(output) && is.null(output_folder)) stop("When output = TRUE, output_folder must be provided.")
   use_gps <- !is.null(GPS) && !isFALSE(GPS)
   if (use_gps) {
@@ -221,7 +265,8 @@ twilight_stats <- function(archive,
       )
     )
   )
-  d <- data.table::data.table(day = rec_key[real], period = period[real], depth = depth[real], vv = vv[real])
+  bin_dvm <- dvm_bin_minutes * 60
+  d <- data.table::data.table(day = rec_key[real], period = period[real], depth = depth[real], vv = vv[real], bin = floor(t[real] / bin_dvm))
   d <- d[!is.na(d$period) & d$day %in% day_key]
   by_period <- d[, list(depth = mean(depth), vv = if (all(is.na(vv))) NA_real_ else mean(vv, na.rm = TRUE), n = .N), by = c("day", "period")]
   by_period[by_period$n < min_records, c("depth", "vv") := list(NA_real_, NA_real_)]
@@ -240,6 +285,14 @@ twilight_stats <- function(archive,
   for (col in c("dawn_length", "dusk_length", "dawn_change", "dusk_change", "dawn_time", "dusk_time")) {
     daily[[paste0("twilight_", col)]] <- NA_real_
   }
+
+  # Diel vertical migration: the day's bins of records against the night's
+  bins <- d[d$period %in% c("day", "night"), list(depth = mean(depth), n = .N), by = c("day", "period", "bin")]
+  bins <- bins[bins$n >= min_records]
+  dvm <- dvm_by_day(bins, day_key, dvm_min_bins, dvm_min_difference, dvm_alpha)
+  daily$dvm_difference <- dvm$difference
+  daily$dvm_p <- dvm$p
+  daily$dvm_type <- dvm$type
 
   # Each dawn and dusk: its day, change and timing, and the depth around it
   rt <- t[real]
@@ -316,6 +369,7 @@ twilight_stats <- function(archive,
     sunset_time = if (!use_gps) sunset_time,
     twilight_minutes = if (!use_gps) twilight_minutes,
     span_hours = span_hours, min_change = min_change, min_records = min_records,
+    dvm_bin_minutes = dvm_bin_minutes, dvm_min_difference = dvm_min_difference, dvm_alpha = dvm_alpha, dvm_min_bins = dvm_min_bins,
     interval_s = interval, time_zone = tz
   )
   counts <- list(
@@ -325,12 +379,20 @@ twilight_stats <- function(archive,
     dawn_moves = sum(abs(daily$twilight_dawn_change) >= min_change, na.rm = TRUE),
     dusk_moves = sum(abs(daily$twilight_dusk_change) >= min_change, na.rm = TRUE),
     dawn_times = sum(!is.na(daily$twilight_dawn_time)),
-    dusk_times = sum(!is.na(daily$twilight_dusk_time))
+    dusk_times = sum(!is.na(daily$twilight_dusk_time)),
+    dvm_typed = sum(!is.na(daily$dvm_type)),
+    dvm_normal = sum(daily$dvm_type %in% "normal"),
+    dvm_reverse = sum(daily$dvm_type %in% "reverse"),
+    dvm_none = sum(daily$dvm_type %in% "none")
   )
   if (verbose) {
     message(
       "Dawn and dusk on ", sum(!is.na(daily$twilight_dawn_length) | !is.na(daily$twilight_dusk_length)), " of ", nrow(daily), " days. ",
       "Depth changed by at least ", min_change, " m across ", counts$dawn_moves, " dawns and ", counts$dusk_moves, " dusks."
+    )
+    message(
+      "Diel vertical migration on ", counts$dvm_typed, " days: ", counts$dvm_normal, " normal (deeper by day), ",
+      counts$dvm_reverse, " reverse (deeper by night) and ", counts$dvm_none, " none."
     )
     if (counts$dawn_times > 0 || counts$dusk_times > 0) {
       med <- function(x) if (all(is.na(x))) "NA" else round(stats::median(x, na.rm = TRUE))
@@ -351,6 +413,37 @@ twilight_stats <- function(archive,
   }
 
   list(daily = daily, around = around, settings = settings)
+}
+
+#' The diel vertical migration of each day from bins of records (day, period,
+#' bin, depth): the median depth of the day's bins minus the night's, the
+#' Wilcoxon rank-sum p-value and the type
+#' @noRd
+dvm_by_day <- function(bins, day_key, min_bins, min_difference, alpha) {
+  n <- length(day_key)
+  out <- list(difference = rep(NA_real_, n), p = rep(NA_real_, n), type = rep(NA_character_, n))
+  if (nrow(bins) == 0) return(out)
+  by_day <- split(bins, bins$day)
+  for (i in seq_len(n)) {
+    b <- by_day[[day_key[i]]]
+    if (is.null(b)) next
+    day <- b$depth[b$period == "day"]
+    night <- b$depth[b$period == "night"]
+    if (length(day) < min_bins || length(night) < min_bins) next
+    difference <- stats::median(day) - stats::median(night)
+    p <- suppressWarnings(stats::wilcox.test(day, night, exact = FALSE)$p.value)
+    if (!is.finite(p)) p <- 1
+    out$difference[i] <- difference
+    out$p[i] <- p
+    out$type[i] <- if (p < alpha && difference >= min_difference) {
+      "normal"
+    } else if (p < alpha && difference <= -min_difference) {
+      "reverse"
+    } else {
+      "none"
+    }
+  }
+  out
 }
 
 #' Plot the depth around dawn and dusk
@@ -434,6 +527,91 @@ plot_twilight <- function(twilight, results = NULL, palette = "default") {
   }
 }
 
+#' Plot the diel vertical migration
+#'
+#' `plot_dvm` plots each day's diel vertical migration from
+#' [twilight_stats()]: the difference in depth between the day and the night,
+#' coloured by its type, or, with a results table, the percentage of the days
+#' in each cluster of each type.
+#'
+#' @param twilight The result of [twilight_stats()], or a list of them for
+#'   several tags.
+#' @param results Optional. The results table from [results_table()], to plot
+#'   the types of the days in each cluster.
+#'
+#' @returns A ggplot object.
+#'
+#' @export
+#'
+#' @examples
+#' filepath <- system.file("extdata", package = "FishDiveR")
+#' archive_days <- readRDS(file.path(filepath, "data/archive_days.rds"))
+#' gps <- file.path(filepath, "data/GPS.csv")
+#' twilight <- twilight_stats(archive_days, tag_ID = "data", GPS = gps)
+#' plot_dvm(twilight)
+#'
+plot_dvm <- function(twilight, results = NULL) {
+  is_one <- function(x) is.list(x) && all(c("daily", "around", "settings") %in% names(x))
+  if (is_one(twilight)) twilight <- list(twilight)
+  if (!is.list(twilight) || length(twilight) == 0 || !all(vapply(twilight, is_one, logical(1)))) {
+    stop("twilight must be the result of twilight_stats(), or a list of them.")
+  }
+  daily <- do.call(rbind, lapply(twilight, function(x) x$daily[intersect(c("tag_ID", "date_only", "dvm_difference", "dvm_type"), names(x$daily))]))
+  if (!"dvm_type" %in% names(daily)) stop("twilight has no diel vertical migration: run twilight_stats() again with this version of FishDiveR.")
+  daily$date_only <- as.Date(daily$date_only)
+  daily$dvm_type <- as.character(daily$dvm_type)
+  daily <- daily[!is.na(daily$dvm_type), , drop = FALSE]
+  if (nrow(daily) == 0) stop("No days with a diel vertical migration type to plot.")
+  types <- c(normal = "Normal (deeper by day)", reverse = "Reverse (deeper by night)", none = "None")
+  colours <- stats::setNames(c("#2c7bb6", "#d7191c", "grey70"), types)
+  daily$type <- factor(types[daily$dvm_type], levels = types)
+  min_difference <- unique(unlist(lapply(twilight, function(x) x$settings$dvm_min_difference)))
+  tags <- unique(daily$tag_ID)
+
+  if (is.null(results)) {
+    p <- ggplot2::ggplot(daily, ggplot2::aes(x = date_only, y = dvm_difference, fill = type)) +
+      ggplot2::geom_hline(yintercept = 0, colour = "grey40") +
+      ggplot2::geom_col(width = 0.8) +
+      # A point for each day, so days without migration show too
+      ggplot2::geom_point(ggplot2::aes(colour = type), size = 1.8, show.legend = FALSE) +
+      ggplot2::scale_fill_manual(values = colours, drop = FALSE, name = "Migration") +
+      ggplot2::scale_colour_manual(values = stats::setNames(c("#1f5a85", "#9e1114", "grey45"), types), drop = FALSE) +
+      ggplot2::labs(
+        x = NULL, y = "Day depth minus night depth (m)",
+        title = paste0("Diel vertical migration", if (length(tags) == 1) paste0(", tag ", tags) else ""),
+        subtitle = "Above 0: deeper by day; below 0: deeper by night"
+      ) +
+      ggplot2::theme_bw()
+    if (length(min_difference) == 1 && min_difference > 0) {
+      p <- p + ggplot2::geom_hline(yintercept = c(-1, 1) * min_difference, linetype = "22", colour = "grey50")
+    }
+    if (length(tags) > 1) p <- p + ggplot2::facet_wrap(~tag_ID, ncol = 1)
+    return(p)
+  }
+
+  if (!is.data.frame(results) || !all(c("tag_ID", "date_only", "cluster") %in% names(results))) {
+    stop("results must be a results table from results_table().")
+  }
+  at <- match(paste(daily$tag_ID, daily$date_only), paste(results$tag_ID, as.Date(results$date_only)))
+  daily$cluster <- results$cluster[at]
+  daily <- daily[!is.na(daily$cluster), , drop = FALSE]
+  if (nrow(daily) == 0) stop("None of the days with a migration type are in the results table.")
+  k <- max(results$cluster, na.rm = TRUE)
+  counts <- as.data.frame(table(cluster = factor(daily$cluster, levels = seq_len(k)), type = daily$type))
+  totals <- tapply(counts$Freq, counts$cluster, sum)
+  counts$total <- as.numeric(totals[as.character(counts$cluster)])
+  counts$pct <- ifelse(counts$total > 0, 100 * counts$Freq / counts$total, 0)
+  counts$label <- ifelse(counts$Freq > 0 & counts$pct >= 8, paste0(round(counts$pct), "% (", counts$Freq, ")"), "")
+  levels(counts$cluster) <- paste0("Cluster ", seq_len(k), "\n(", as.numeric(totals), ifelse(as.numeric(totals) == 1, " day)", " days)"))
+  ggplot2::ggplot(counts, ggplot2::aes(x = cluster, y = pct, fill = type)) +
+    ggplot2::geom_col(width = 0.7) +
+    ggplot2::geom_text(ggplot2::aes(label = label), position = ggplot2::position_stack(vjust = 0.5), size = 3) +
+    ggplot2::scale_fill_manual(values = colours, drop = FALSE, name = "Migration") +
+    ggplot2::scale_y_continuous(breaks = seq(0, 100, 25), limits = c(0, 100.5), expand = c(0, 0)) +
+    ggplot2::labs(x = NULL, y = "Days (%)", title = "Diel vertical migration by cluster") +
+    ggplot2::theme_bw()
+}
+
 #' A tag's twilight_stats() result from its saved files, or NULL if it has
 #' none
 #' @noRd
@@ -510,7 +688,29 @@ twilight_methods <- function(twilight) {
     " h before sunset. Where it was at least ", min_change, " m, its timing was when the depth (after a running median of ",
     "3 records) first passed halfway between the two, in minutes from sunrise or sunset. Of ", sum_of("days"), " days, ",
     sum_of("dawn_moves"), " had a change of at least ", min_change, " m across dawn and ", sum_of("dusk_moves"),
-    " across dusk. Dawn and dusk were described, not clustered."
+    " across dusk.",
+    dvm_methods(twilight),
+    " Dawn and dusk were described, not clustered."
+  )
+}
+
+#' The methods text on diel vertical migration, from the tags' twilight
+#' settings, or "" for settings saved before it was added
+#' @noRd
+dvm_methods <- function(twilight) {
+  twilight <- twilight[vapply(twilight, function(s) !is.null(s$dvm_min_difference), logical(1))]
+  if (length(twilight) == 0) return("")
+  values <- function(name) and_list(unique(vapply(twilight, function(s) format(s[[name]]), character(1))))
+  sum_of <- function(name) sum(unlist(lapply(twilight, `[[`, name)))
+  paste0(
+    " Each day's diel vertical migration was classified from the mean depths of its real records in ", values("dvm_bin_minutes"),
+    "-minute bins in the day (sunrise to sunset) and at night (the end of dusk to the start of dawn), leaving out dawn and dusk. ",
+    "The bins of the day and the night, rather than the records, which are not independent, were compared by a Wilcoxon rank-sum test, ",
+    "and a day was a normal migration where the median depth of its day bins was at least ", values("dvm_min_difference"),
+    " m deeper than that of its night bins with p < ", values("dvm_alpha"), ", a reverse migration where the night was as much deeper, ",
+    "and no migration otherwise (days with fewer than ", values("dvm_min_bins"), " bins in the day or the night were not classified). ",
+    "Of ", sum_of("dvm_typed"), " days classified, ", sum_of("dvm_normal"), " were normal, ", sum_of("dvm_reverse"),
+    " reverse and ", sum_of("dvm_none"), " without migration."
   )
 }
 
@@ -524,6 +724,11 @@ cluster_twilight_summary <- function(days, k) {
     as.numeric(tapply(x, cluster, function(y) if (all(is.na(y))) NA_real_ else stats::median(y, na.rm = TRUE)))
   }
   count <- function(x) as.numeric(tapply(!is.na(x), cluster, sum))
+  # The percentage of the days with a migration type that are of each type
+  type_pct <- function(x, type) {
+    if (is.null(x)) return(NA_real_)
+    as.numeric(tapply(x, cluster, function(y) if (all(is.na(y))) NA_real_ else 100 * mean(y[!is.na(y)] == type)))
+  }
   data.frame(
     cluster = seq_len(k),
     days = as.numeric(table(cluster)),
@@ -537,6 +742,11 @@ cluster_twilight_summary <- function(days, k) {
     dawn_timed = count(days$twilight_dawn_time),
     dawn_time = med(days$twilight_dawn_time),
     dusk_timed = count(days$twilight_dusk_time),
-    dusk_time = med(days$twilight_dusk_time)
+    dusk_time = med(days$twilight_dusk_time),
+    dvm_typed = if ("dvm_type" %in% names(days)) count(days$dvm_type) else 0,
+    dvm_normal = type_pct(days$dvm_type, "normal"),
+    dvm_reverse = type_pct(days$dvm_type, "reverse"),
+    dvm_none = type_pct(days$dvm_type, "none"),
+    dvm_difference = if ("dvm_difference" %in% names(days)) med(days$dvm_difference) else NA_real_
   )
 }

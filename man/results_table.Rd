@@ -48,7 +48,8 @@ optionally 'coverage', 'lat', 'lon' and 'gps_filled', then the depth
 statistics and principal component scores, and optionally the daily dive
 summary of \code{\link[=find_dives]{find_dives()}} (its columns starting 'dive_'), the water
 column of \code{\link[=thermal_structure]{thermal_structure()}} (its columns starting 'thermal_'), dawn and
-dusk of \code{\link[=twilight_stats]{twilight_stats()}} (its columns starting 'twilight_') and the moon
+dusk of \code{\link[=twilight_stats]{twilight_stats()}} (its columns starting 'twilight_', and the
+diel vertical migration, starting 'dvm_') and the moon
 ('moon_illumination', 'moon_phase', 'moon_phase_name' and, with GPS
 files, 'moon_up_night_pct'; see \code{\link[=moon_by_day]{moon_by_day()}}).
 }

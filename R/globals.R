@@ -85,6 +85,6 @@ utils::globalVariables(c(
   "records",
   "bin",
   "shape",
-  "tag", "value", "variable",
+  "tag", "value", "variable", "dvm_difference",
   "text"
 ))

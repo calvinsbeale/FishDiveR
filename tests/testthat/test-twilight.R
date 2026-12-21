@@ -85,6 +85,36 @@ test_that("dawn and dusk come from a GPS file", {
   expect_true(all(is.na(tw$daily$twilight_dawn_depth)))
 })
 
+test_that("each day's diel vertical migration is normal, reverse or none", {
+  fixed <- function(archive, ...) twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", ...)$daily
+  # 100 m by day and 20 m at night: normal, 80 m deeper by day
+  d <- fixed(migrator())
+  expect_equal(d$dvm_type, rep("normal", 3))
+  expect_equal(d$dvm_difference, rep(80, 3))
+  expect_true(all(d$dvm_p < 0.001))
+  # 20 m by day and 100 m at night: reverse
+  reverse <- migrator()
+  reverse$depth <- 120 - reverse$depth
+  d <- fixed(reverse)
+  expect_equal(d$dvm_type, rep("reverse", 3))
+  expect_equal(d$dvm_difference, rep(-80, 3))
+  # The same depths by day and night: none
+  set.seed(1)
+  flat <- migrator()
+  flat$depth <- 50 + stats::rnorm(nrow(flat), 0, 5)
+  expect_equal(fixed(flat)$dvm_type, rep("none", 3))
+  # Smaller than the smallest migration: none
+  expect_equal(fixed(migrator(), dvm_min_difference = 100)$dvm_type, rep("none", 3))
+  # Too few bins in the day or the night: no type
+  d <- fixed(migrator(), dvm_min_bins = 13)
+  expect_true(all(is.na(d$dvm_type)))
+  expect_true(all(is.na(d$dvm_difference)))
+  # Days without both are NA
+  day_only <- migrator(1)
+  day_only <- day_only[format(day_only$date, "%H") %in% sprintf("%02d", 7:16), ]
+  expect_true(is.na(fixed(day_only)$dvm_type))
+})
+
 test_that("twilight_stats() checks its arguments", {
   archive <- migrator(1)
   expect_error(twilight_stats(archive, "M1"), "GPS file, or both")
@@ -93,6 +123,10 @@ test_that("twilight_stats() checks its arguments", {
   expect_error(twilight_stats(archive, "M1", GPS = data.frame(date = Sys.Date(), lat = 0, lon = 0), sunrise_time = "06:00:00"), "not both")
   expect_error(twilight_stats(archive, "M1", GPS = data.frame(date = Sys.Date(), lat = 0, lon = 0), twilight = "dusk"), "civil")
   expect_error(twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", span_hours = 0), "span_hours")
+  expect_error(twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", dvm_bin_minutes = 0), "dvm_bin_minutes")
+  expect_error(twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", dvm_min_difference = -1), "dvm_min_difference")
+  expect_error(twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", dvm_alpha = 1), "dvm_alpha")
+  expect_error(twilight_stats(archive, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00", dvm_min_bins = 1), "dvm_min_bins")
   windowed <- archive
   windowed$window <- "day"
   expect_error(twilight_stats(windowed, "M1", sunrise_time = "06:00:00", sunset_time = "18:00:00"), "windows")
@@ -112,6 +146,20 @@ test_that("twilight_stats() saves its files, and plots", {
   results <- data.frame(tag_ID = "M1", date_only = tw$daily$date_only, cluster = c(1, 2, 1))
   expect_s3_class(plot_twilight(list(tw), results = results), "ggplot")
   expect_error(plot_twilight(list(1)), "twilight_stats")
+  expect_equal(saved$daily$dvm_type, rep("normal", 3))
+  expect_equal(readRDS(file.path(stats, "twilight_settings.rds"))$dvm_normal, 3)
+  p <- plot_dvm(saved)
+  expect_s3_class(p, "ggplot")
+  expect_no_error(ggplot2::ggplot_build(p))
+  p <- plot_dvm(tw, results = results)
+  expect_s3_class(p, "ggplot")
+  expect_equal(as.character(p$labels$title), "Diel vertical migration by cluster")
+  expect_no_error(ggplot2::ggplot_build(p))
+  expect_error(plot_dvm(list(1)), "twilight_stats")
+  old <- tw
+  old$daily$dvm_type <- NULL
+  expect_error(plot_dvm(old), "no diel vertical migration")
+  expect_error(plot_dvm(tw, results = results[0, ]), "None of the days")
   unlink(folder, recursive = TRUE)
 })
 
@@ -121,7 +169,7 @@ test_that("dawn and dusk are in the results table, methods text, report and R sc
   dir.create(project)
   file.copy(system.file("extdata", "data", package = "FishDiveR"), project, recursive = TRUE)
   archive <- readRDS(file.path(project, "data", "archive_days.rds"))
-  twilight_stats(archive, "data", sunrise_time = "06:00:00", sunset_time = "18:00:00", min_change = 20, output = TRUE, output_folder = project)
+  twilight_stats(archive, "data", sunrise_time = "06:00:00", sunset_time = "18:00:00", min_change = 20, dvm_min_difference = 20, output = TRUE, output_folder = project)
   stats <- file.path(project, "data", "3_Stats")
 
   kmeans_result <- readRDS(file.path(project, "data", "5_k-means", "kmeans_result.rds"))
@@ -130,16 +178,23 @@ test_that("dawn and dusk are in the results table, methods text, report and R sc
   expect_true(all(c("twilight_night_depth", "twilight_dawn_change", "twilight_dusk_time") %in% names(table)))
   daily <- utils::read.csv(file.path(stats, "twilight_stats.csv"))
   expect_equal(table$twilight_dawn_change, daily$twilight_dawn_change[match(format(table$date_only), daily$date_only)])
+  expect_type(table$dvm_type, "character")
+  expect_equal(table$dvm_type, daily$dvm_type[match(format(table$date_only), daily$date_only)])
+  expect_true(all(table$dvm_type %in% c("normal", "reverse", "none", NA)))
 
   text <- methods_text(project, "data")
   expect_match(text, "as the 30 minutes before a fixed sunrise (06:00:00)", fixed = TRUE)
   expect_match(text, "Where it was at least 20 m", fixed = TRUE)
   expect_match(text, "Dawn and dusk were described, not clustered.", fixed = TRUE)
+  expect_match(text, "diel vertical migration was classified from the mean depths of its real records in 60-minute bins", fixed = TRUE)
+  expect_match(text, "at least 20 m deeper than that of its night bins", fixed = TRUE)
 
   report <- results_report(project, "data", figures = "stability")
   expect_match(report, "Dawn and dusk in each cluster", fixed = TRUE)
   expect_match(report, "Timing at dawn (min from sunrise)", fixed = TRUE)
   expect_match(report, "The median depth around sunrise and sunset", fixed = TRUE)
+  expect_match(report, "Normal migration (% of days)", fixed = TRUE)
+  expect_match(report, "with a normal (deeper by day), reverse (deeper by night) or no diel vertical migration", fixed = TRUE)
   profiles <- regmatches(report, regexpr("<h2>Cluster profiles</h2>.*?</table>", report))
   expect_no_match(profiles, "twilight_", fixed = TRUE)
 
@@ -149,6 +204,9 @@ test_that("dawn and dusk are in the results table, methods text, report and R sc
   expect_match(script, "min_change = 20,", fixed = TRUE)
   expect_no_match(script, "span_hours = ", fixed = TRUE)
   expect_match(script, "plot_twilight(twilight)", fixed = TRUE)
+  expect_match(script, "dvm_min_difference = 20,", fixed = TRUE)
+  expect_no_match(script, "dvm_bin_minutes = ", fixed = TRUE)
+  expect_match(script, "plot_dvm(twilight)", fixed = TRUE)
 
   # Without it, nothing about dawn and dusk
   unlink(file.path(stats, c("twilight_stats.csv", "twilight_around.csv", "twilight_settings.rds")))

@@ -257,6 +257,15 @@ plot_twilight(twilight)
 
 On most days the example tag descends by about 180 to 210 m at dawn and comes back up at dusk. On 8 and 9 January it does the reverse, rising by 60 to 80 m at dawn, and on 2, 3 and 10 January its changes are too small to time. It moves within 6 minutes of sunrise, and 12 to 16 minutes before sunset. Over all its days the plot mixes these behaviours; given the results table, it plots the days of each cluster separately.
 
+`twilight_stats()` also gives each day's type of diel vertical migration. The day's real records in the day (sunrise to sunset) and at night (from the end of dusk to the start of dawn), leaving out dawn and dusk, are averaged in hourly bins, and the bins compared by a Wilcoxon rank-sum test: consecutive records are far from independent, so comparing the records themselves would find a difference on almost every day. `dvm_difference` is the median depth of the day's bins minus the night's, positive when deeper by day. A day is `"normal"` where the day is at least 10 m deeper (`dvm_min_difference`) with p below 0.05 (`dvm_alpha`), `"reverse"` where the night is as much deeper, and `"none"` otherwise. Hourly bins aren't fully independent either, so p is a guide rather than an exact test, and the difference is worth looking at as well as the type. `plot_dvm()` plots each day's difference, coloured by its type, or, given the results table, the types of the days in each cluster.
+
+```{r dvm, fig.width = 8, fig.height = 3.5}
+twilight$daily[, c("date_only", "dvm_difference", "dvm_p", "dvm_type")]
+plot_dvm(twilight)
+```
+
+The example tag is about 180 to 230 m deeper by day on five days, a normal migration, and about 70 m deeper by night on 8 and 9 January, a reverse one. On the other three days it is no deeper by day than by night.
+
 ## 4. Principal component analysis
 
 `pca_data()` collects the chosen wavelet statistics for the tags to analyse. Mean power, power variance and mean amplitude are the defaults: they capture the most variance in the fewest principal components.

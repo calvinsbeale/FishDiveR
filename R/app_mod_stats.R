@@ -269,10 +269,11 @@ mod_stats_ui <- function(id) {
       shiny::checkboxInput(
         ns("find_twilight"),
         shiny::tagList(
-          "Describe dawn and dusk ",
+          "Describe dawn, dusk and migration ",
           help_tip(paste(
             "Each day's mean depth and vertical speed at night, at dawn, in the day and at dusk, how far the depth changes",
-            "across each dawn and dusk, and when, in minutes from sunrise or sunset. Dawn and dusk come from each tag's GPS",
+            "across each dawn and dusk, and when, in minutes from sunrise or sunset, and each day's diel vertical migration:",
+            "normal (deeper by day), reverse (deeper by night) or none. Dawn and dusk come from each tag's GPS",
             "file, or from fixed times for tags without one. Not clustered: it describes the clusters in the results table and",
             "report (step 7). Tags imported with windows are skipped. See ?twilight_stats."
           ), wide = TRUE)
@@ -307,6 +308,16 @@ mod_stats_ui <- function(id) {
           shiny::numericInput(
             ns("twilight_change"),
             shiny::tagList("Smallest change to time (m) ", help_tip("Changes in depth across dawn or dusk this large or larger are timed: when the depth passes halfway.")),
+            value = 10, min = 0, step = 5
+          ),
+          shiny::numericInput(
+            ns("twilight_dvm_bin"),
+            shiny::tagList("Migration bins (min) ", help_tip("The day's and the night's records are averaged in bins this long, and the bins compared, as consecutive records aren't independent.")),
+            value = 60, min = 5, step = 15
+          ),
+          shiny::numericInput(
+            ns("twilight_dvm_diff"),
+            shiny::tagList("Smallest migration (m) ", help_tip("A day is a normal or reverse migration where the day and the night differ by at least this much in depth (and p < 0.05), otherwise none.")),
             value = 10, min = 0, step = 5
           )
         )
@@ -349,7 +360,9 @@ mod_stats_ui <- function(id) {
         "input.view_stats == 'twilight'",
         ns = ns,
         shiny::plotOutput(ns("twilight_plot"), height = "360px"),
-        shiny::div(class = "mb-2", shiny::actionButton(ns("save_twilight"), "Save PNG to tag folder"))
+        shiny::div(class = "mb-2", shiny::actionButton(ns("save_twilight"), "Save PNG to tag folder")),
+        shiny::plotOutput(ns("dvm_plot"), height = "320px"),
+        shiny::div(class = "mb-2", shiny::actionButton(ns("save_dvm"), "Save PNG to tag folder"))
       ),
       DT::DTOutput(ns("stats_table"), fill = FALSE)
     )
@@ -431,11 +444,15 @@ mod_stats_server <- function(id, state) {
       minutes <- input$twilight_minutes
       span <- input$twilight_span
       change <- input$twilight_change
+      dvm_bin <- if (is.null(input$twilight_dvm_bin)) 60 else input$twilight_dvm_bin
+      dvm_diff <- if (is.null(input$twilight_dvm_diff)) 10 else input$twilight_dvm_diff
       if (!number(minutes) || minutes <= 0 || !number(span) || span <= 0 || !number(change) || change < 0) return(NA)
+      if (!number(dvm_bin) || dvm_bin <= 0 || !number(dvm_diff) || dvm_diff < 0) return(NA)
       list(
         twilight = if (is.null(input$twilight_type)) "civil" else input$twilight_type,
         sunrise_time = input$twilight_sunrise, sunset_time = input$twilight_sunset,
-        twilight_minutes = minutes, span_hours = span, min_change = change
+        twilight_minutes = minutes, span_hours = span, min_change = change,
+        dvm_bin_minutes = dvm_bin, dvm_min_difference = dvm_diff
       )
     }
 
@@ -578,7 +595,7 @@ mod_stats_server <- function(id, state) {
       }
       twilight_args <- twilight_settings()
       if (identical(twilight_args, NA)) {
-        problems <- c(problems, "Enter dawn and dusk settings: a fixed twilight and a time to compare over above 0, and a change of 0 m or more.")
+        problems <- c(problems, "Enter dawn, dusk and migration settings: a fixed twilight, a time to compare over and migration bins above 0, and changes of 0 m or more.")
       } else if (!is.null(twilight_args)) {
         rows <- info[info$tag_ID %in% tag_IDs & !info$windowed, , drop = FALSE]
         if (any(!rows$has_gps) && !(is_time(twilight_args$sunrise_time) && is_time(twilight_args$sunset_time) &&
@@ -683,7 +700,7 @@ mod_stats_server <- function(id, state) {
               }
             } else if (any(file.exists(twilight_files))) {
               unlink(twilight_files)
-              list(ok = TRUE, log = "Removed dawn and dusk made before, as Describe dawn and dusk is off.")
+              list(ok = TRUE, log = "Removed dawn and dusk made before, as Describe dawn, dusk and migration is off.")
             }
             list(wave = wave_res, depth = depth_res, dives = dive_res, thermal = thermal_res, twilight = twilight_res)
           },
@@ -697,9 +714,9 @@ mod_stats_server <- function(id, state) {
             thermal_args = thermal_args,
             twilight_args = if (!is.null(twilight_args)) {
               if (isTRUE(row$has_gps)) {
-                list(GPS = row$gps, twilight = twilight_args$twilight, span_hours = twilight_args$span_hours, min_change = twilight_args$min_change)
+                c(list(GPS = row$gps), twilight_args[c("twilight", "span_hours", "min_change", "dvm_bin_minutes", "dvm_min_difference")])
               } else {
-                twilight_args[c("sunrise_time", "sunset_time", "twilight_minutes", "span_hours", "min_change")]
+                twilight_args[c("sunrise_time", "sunset_time", "twilight_minutes", "span_hours", "min_change", "dvm_bin_minutes", "dvm_min_difference")]
               }
             },
             depth_args = list(
@@ -857,7 +874,7 @@ mod_stats_server <- function(id, state) {
       state$refresh
       shiny::req(input$view_tag, identical(input$view_stats, "twilight"))
       twilight <- read_twilight(state$project, input$view_tag)
-      shiny::validate(shiny::need(!is.null(twilight), "No dawn and dusk for this tag yet: tick 'Describe dawn and dusk' and run its statistics."))
+      shiny::validate(shiny::need(!is.null(twilight), "No dawn and dusk for this tag yet: tick 'Describe dawn, dusk and migration' and run its statistics."))
       shiny::validate(shiny::need(nrow(twilight$around) > 0, "No records around dawn or dusk."))
       plot_twilight(twilight)
     })
@@ -867,6 +884,32 @@ mod_stats_server <- function(id, state) {
       saved <- tryCatch(
         {
           ggplot2::ggsave(file, plot = twilight_plot(), width = 10, height = 4.5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    # Diel vertical migration of the tag shown
+    dvm_plot <- shiny::reactive({
+      state$refresh
+      shiny::req(input$view_tag, identical(input$view_stats, "twilight"))
+      twilight <- read_twilight(state$project, input$view_tag)
+      shiny::req(!is.null(twilight))
+      shiny::validate(shiny::need("dvm_type" %in% names(twilight$daily), "No migration types for this tag: run its statistics again to add them."))
+      shiny::validate(shiny::need(any(!is.na(twilight$daily$dvm_type)), "No days with enough records in the day and the night for a migration type."))
+      plot_dvm(twilight)
+    })
+    output$dvm_plot <- shiny::renderPlot(dvm_plot(), res = 96)
+    shiny::observeEvent(input$save_dvm, {
+      file <- file.path(state$project, input$view_tag, "3_Stats", "migration.png")
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = dvm_plot(), width = 9, height = 4, dpi = 300)
           TRUE
         },
         error = function(e) {

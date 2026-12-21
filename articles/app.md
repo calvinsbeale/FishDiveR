@@ -384,11 +384,19 @@ on the day after each cluster, or the clusters in each month, with each
 cluster’s runs of consecutive days and how often it follows itself
 compared with chance (see
 [`?cluster_sequences`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md));
-the runs and transitions can be downloaded. **Clusters by moon phase**
-shows the percentage of days of each phase of the moon in each cluster,
-to see whether a behaviour follows the moon. **Water column by cluster**
-plots a tag’s daily temperature profiles, with the mixed layer depth,
-the thermocline and each day’s cluster, for tags whose water column was
+the runs and transitions can be downloaded. **Consistency between
+individuals**, for results with more than one tag, plots each tag’s days
+in each cluster next to all tags together, with each tag’s proportional
+similarity index (PSi: 1 if it uses the clusters as all tags together
+do, lower the more it specialises), compared with simulations in which
+behaviours last about as long as in the records, and the repeatability
+between tags of the daily depth statistics (see
+[`?individual_consistency`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md));
+each tag’s values can be downloaded. **Clusters by moon phase** shows
+the percentage of days of each phase of the moon in each cluster, to see
+whether a behaviour follows the moon. **Water column by cluster** plots
+a tag’s daily temperature profiles, with the mixed layer depth, the
+thermocline and each day’s cluster, for tags whose water column was
 described in step 4. **Dive shapes by cluster** plots the percentage of
 the dives in each cluster that are V-shaped, U-shaped and square, with
 the percentage with wiggles, for tags whose dives were found in step 4.

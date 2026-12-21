@@ -808,6 +808,52 @@ plot_cluster_sequences(sequences)
 
 ![](FishDiveR_files/figure-html/sequences-1.png)
 
+### Consistency between individuals
+
+With several tags,
+[`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md)
+describes whether the animals use the clusters alike. Each tag’s
+proportional similarity index (PSi; Bolnick et al. 2002, *Ecology*
+83:2936-2941) compares its days in each cluster with all tags together:
+1 if it uses the clusters as all tags do, and lower the more it
+specialises. Their mean, IS, and Cramér’s V summarise all the tags. Tags
+with few days have a low PSi by chance, so each is compared with
+simulations in which each tag keeps its number of days and its days
+follow each other with the chances of each cluster after each other
+cluster of all tags together, so behaviours last about as long as in the
+records. Animals often keep a behaviour for days, so what can be shown
+depends on how often they change behaviour: two animals that each change
+cluster once in a month can’t be told apart from chance, however
+different their months look. It also gives the repeatability between
+tags of daily statistics, the share of their variance between tags
+rather than between days of the same tag.
+
+The example has one tag, so here its first and last five days stand in
+for two animals, to show the output.
+
+``` r
+
+two_tags <- results
+two_tags$tag_ID[6:10] <- "data_2"
+consistency <- individual_consistency(two_tags, seed = 1)
+consistency$tags
+#>   tag_ID days cluster_1 cluster_2 cluster_3 cluster_4 clusters_used psi
+#> 1   data    5         0         0        40        60             2 0.7
+#> 2 data_2    5        40        20         0        40             3 0.7
+#>   psi_expected psi_p
+#> 1    0.7616617 0.431
+#> 2    0.7616617 0.431
+consistency$summary
+#>   tags days  is is_expected  is_p cramers_v cramers_v_expected cramers_v_p
+#> 1    2   10 0.7   0.7616617 0.431 0.7211103          0.5538375       0.266
+plot_individual_consistency(consistency)
+```
+
+![](FishDiveR_files/figure-html/consistency-1.png)
+
+With five days each and few changes of behaviour, the two halves’
+difference could be chance (`is_p`), as expected.
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`,

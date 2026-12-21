@@ -777,6 +777,46 @@ expected if days were independent (<code>stay</code> against
 <p><img src="FishDiveR_files/figure-html/sequences-1.png" class="r-plt" alt="" width="100%"></p>
 </div>
 <div class="section level3">
+<h3 id="consistency-between-individuals">Consistency between individuals<a class="anchor" aria-label="anchor" href="#consistency-between-individuals"></a>
+</h3>
+<p>With several tags, <code><a href="../reference/individual_consistency.html">individual_consistency()</a></code> describes
+whether the animals use the clusters alike. Each tag’s proportional
+similarity index (PSi; Bolnick et al. 2002, <em>Ecology</em>
+83:2936-2941) compares its days in each cluster with all tags together:
+1 if it uses the clusters as all tags do, and lower the more it
+specialises. Their mean, IS, and Cramér’s V summarise all the tags. Tags
+with few days have a low PSi by chance, so each is compared with
+simulations in which each tag keeps its number of days and its days
+follow each other with the chances of each cluster after each other
+cluster of all tags together, so behaviours last about as long as in the
+records. Animals often keep a behaviour for days, so what can be shown
+depends on how often they change behaviour: two animals that each change
+cluster once in a month can’t be told apart from chance, however
+different their months look. It also gives the repeatability between
+tags of daily statistics, the share of their variance between tags
+rather than between days of the same tag.</p>
+<p>The example has one tag, so here its first and last five days stand
+in for two animals, to show the output.</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">two_tags</span> <span class="op">&lt;-</span> <span class="va">results</span></span>
+<span><span class="va">two_tags</span><span class="op">$</span><span class="va">tag_ID</span><span class="op">[</span><span class="fl">6</span><span class="op">:</span><span class="fl">10</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">"data_2"</span></span>
+<span><span class="va">consistency</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/individual_consistency.html">individual_consistency</a></span><span class="op">(</span><span class="va">two_tags</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">consistency</span><span class="op">$</span><span class="va">tags</span></span>
+<span><span class="co">#&gt;   tag_ID days cluster_1 cluster_2 cluster_3 cluster_4 clusters_used psi</span></span>
+<span><span class="co">#&gt; 1   data    5         0         0        40        60             2 0.7</span></span>
+<span><span class="co">#&gt; 2 data_2    5        40        20         0        40             3 0.7</span></span>
+<span><span class="co">#&gt;   psi_expected psi_p</span></span>
+<span><span class="co">#&gt; 1    0.7616617 0.431</span></span>
+<span><span class="co">#&gt; 2    0.7616617 0.431</span></span>
+<span><span class="va">consistency</span><span class="op">$</span><span class="va">summary</span></span>
+<span><span class="co">#&gt;   tags days  is is_expected  is_p cramers_v cramers_v_expected cramers_v_p</span></span>
+<span><span class="co">#&gt; 1    2   10 0.7   0.7616617 0.431 0.7211103          0.5538375       0.266</span></span>
+<span><span class="fu"><a href="../reference/plot_individual_consistency.html">plot_individual_consistency</a></span><span class="op">(</span><span class="va">consistency</span><span class="op">)</span></span></code></pre></div>
+<p><img src="FishDiveR_files/figure-html/consistency-1.png" class="r-plt" alt="" width="100%"></p>
+<p>With five days each and few changes of behaviour, the two halves’
+difference could be chance (<code>is_p</code>), as expected.</p>
+</div>
+<div class="section level3">
 <h3 id="the-moon">The moon<a class="anchor" aria-label="anchor" href="#the-moon"></a>
 </h3>
 <p>Many species dive differently with the moon. With
@@ -787,7 +827,7 @@ the moon was above the horizon (see <code><a href="../reference/moon_by_day.html
 moon isn’t clustered: it describes the clusters, and
 <code><a href="../reference/plot_cluster_moon.html">plot_cluster_moon()</a></code> shows the percentage of days of each
 phase in each cluster. <code>moon = FALSE</code> leaves it out.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/results_table.html">results_table</a></span><span class="op">(</span></span>
 <span>  <span class="va">kmeans_result</span>, <span class="va">kmeans_data</span>,</span>
 <span>  data_folder <span class="op">=</span> <span class="va">project</span>,</span>
@@ -815,7 +855,7 @@ by cluster, the example days and wavelet spectra already saved, the
 methods text and each day’s cluster. The figures are inside the file, so
 it opens in any web browser without the project folder, e.g. sent by
 email.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/results_report.html">results_report</a></span><span class="op">(</span><span class="va">project</span>, <span class="st">"data"</span>, kmeans_result <span class="op">=</span> <span class="va">kmeans_result</span>, kmeans_data <span class="op">=</span> <span class="va">kmeans_data</span>, output <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -826,7 +866,7 @@ email.</p>
 individuals. Run steps 1 to 3 for each tag with the same project folder
 and wavelet settings, then pass all the tag IDs to
 <code><a href="../reference/pca_data.html">pca_data()</a></code> and <code><a href="../reference/combine_data.html">combine_data()</a></code>:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tags</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tag_A"</span>, <span class="st">"tag_B"</span>, <span class="st">"tag_C"</span><span class="op">)</span></span>
 <span><span class="va">pc_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pca_data.html">pca_data</a></span><span class="op">(</span>tag_vector <span class="op">=</span> <span class="va">tags</span>, data_folder <span class="op">=</span> <span class="va">project</span>, output <span class="op">=</span> <span class="cn">TRUE</span>, output_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="co"># ... pca_results() and pca_scores() as above ...</span></span>
@@ -849,7 +889,7 @@ model’s clusters, as k-means would: it projects the day’s wavelet
 statistics onto the model’s principal components and finds the nearest
 cluster centre. New tags get the same behaviour classes, and a model can
 be shared, e.g. with a paper, for others to classify their tags.</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_model.html">cluster_model</a></span><span class="op">(</span><span class="va">pc_results</span>, <span class="va">kmeans_data</span>, <span class="va">kmeans_result</span>, data_folder <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span>
 <span><span class="va">model</span></span>
 <span><span class="co">#&gt; FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)</span></span>

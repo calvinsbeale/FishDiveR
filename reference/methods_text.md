@@ -17,6 +17,7 @@ methods_text(
   GPS = NULL,
   moon = TRUE,
   sequences = TRUE,
+  consistency = TRUE,
   output = FALSE
 )
 ```
@@ -65,6 +66,13 @@ methods_text(
   Logical. If TRUE (the default), the sequence of clusters (see
   [`cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md))
   is described.
+
+- consistency:
+
+  Logical. If TRUE (the default), the consistency between individuals
+  (see
+  [`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md))
+  is described, for more than one tag.
 
 - output:
 

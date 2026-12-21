@@ -605,6 +605,8 @@ plots_list <- plot_clusters(
   : Find the dives of a depth record
 - [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
   : Load time-depth series data from csv file
+- [`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md)
+  : Consistency between individuals
 - [`k_clustering()`](https://calvinsbeale.github.io/FishDiveR/reference/k_clustering.md)
   : Perform k-means
 - [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
@@ -634,6 +636,8 @@ plots_list <- plot_clusters(
   of each cluster
 - [`plot_dive_shapes()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dive_shapes.md)
   : Plot the shapes of dives
+- [`plot_individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_individual_consistency.md)
+  : Plot the consistency between individuals
 - [`plot_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_tag_fate.md)
   : Plot a tag's depth record with the periods found by check_tag_fate()
 - [`plot_thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_thermal_structure.md)

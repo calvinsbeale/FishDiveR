@@ -73,6 +73,7 @@ be opened anywhere, e.g. sent by email, without the project folder.</p>
 <span>  GPS <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  moon <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  sequences <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  consistency <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  palette <span class="op">=</span> <span class="st">"default"</span>,</span>
 <span>  figures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tdr"</span>, <span class="st">"days"</span>, <span class="st">"stability"</span>, <span class="st">"wavelets"</span><span class="op">)</span>,</span>
 <span>  title <span class="op">=</span> <span class="st">"FishDiveR results"</span>,</span>
@@ -127,6 +128,12 @@ of the days in each cluster (see <code><a href="moon_by_day.html">moon_by_day()<
 <dt id="arg-sequences">sequences<a class="anchor" aria-label="anchor" href="#arg-sequences"></a></dt>
 <dd><p>Logical. If TRUE (the default), the report has how the
 clusters follow each other (see <code><a href="cluster_sequences.html">cluster_sequences()</a></code>).</p></dd>
+
+
+<dt id="arg-consistency">consistency<a class="anchor" aria-label="anchor" href="#arg-consistency"></a></dt>
+<dd><p>Logical. If TRUE (the default), the report has the
+consistency between individuals (see <code><a href="individual_consistency.html">individual_consistency()</a></code>), for
+more than one tag.</p></dd>
 
 
 <dt id="arg-palette">palette<a class="anchor" aria-label="anchor" href="#arg-palette"></a></dt>

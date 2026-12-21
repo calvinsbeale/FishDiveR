@@ -23,6 +23,7 @@ results_report(
   GPS = NULL,
   moon = TRUE,
   sequences = TRUE,
+  consistency = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -82,6 +83,13 @@ results_report(
   Logical. If TRUE (the default), the report has how the clusters follow
   each other (see
   [`cluster_sequences()`](https://calvinsbeale.github.io/FishDiveR/reference/cluster_sequences.md)).
+
+- consistency:
+
+  Logical. If TRUE (the default), the report has the consistency between
+  individuals (see
+  [`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md)),
+  for more than one tag.
 
 - palette:
 

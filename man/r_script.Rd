@@ -13,6 +13,7 @@ r_script(
   moon = TRUE,
   changes = TRUE,
   preference = TRUE,
+  hmm = TRUE,
   output = FALSE
 )
 }
@@ -43,6 +44,10 @@ windows; or a list of its \code{penalty} and \code{min_days}, e.g.
 temperature preference (see \code{\link[=temperature_preference]{temperature_preference()}}) of tags with a
 water column; or a list of its \code{class_width}, e.g.
 \code{list(class_width = 2)}; or FALSE to leave it out.}
+
+\item{hmm}{Logical. If TRUE (the default), the script checks the clusters
+with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}), for k-means results of
+days.}
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for

@@ -196,6 +196,9 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #'   [temperature_preference()]) is described, for tags with a water column,
 #'   with its default class width; or a list of its `class_width`, e.g.
 #'   `list(class_width = 2)`; or FALSE to leave it out.
+#' @param hmm Logical. If TRUE (the default), the check of the clusters
+#'   with a hidden Markov model (see [hmm_check()]) is described, with its
+#'   results, for k-means results of days.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -208,7 +211,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, preference = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -483,6 +486,19 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       refs <- c(refs, hennig = "Hennig, C. (2007). Cluster-wise assessment of cluster stability. Computational Statistics & Data Analysis, 52, 258-271.")
       used <- c(used, "hennig")
     }
+  }
+
+  # A check of the clusters with a hidden Markov model (see hmm_check())
+  if (isTRUE(hmm) && !is.null(kmeans_result) && !classified && !windowed) {
+    kmeans_data <- read_if(data_folder, group, "5_k-means", "combined_stats.rds")
+    check <- if (!is.null(kmeans_data)) tryCatch(hmm_check(kmeans_result, kmeans_data), error = function(e) NULL)
+    text <- c(text, hmm_methods(check))
+    refs <- c(
+      refs,
+      langrock = "Langrock, R., King, R., Matthiopoulos, J., Thomas, L., Fortin, D., & Morales, J. M. (2012). Flexible and practical modeling of animal telemetry data: hidden Markov models and extensions. Ecology, 93, 2336-2342.",
+      hubert = "Hubert, L., & Arabie, P. (1985). Comparing partitions. Journal of Classification, 2, 193-218."
+    )
+    used <- c(used, "langrock", "hubert")
   }
 
   # The sequence of clusters (see cluster_sequences())

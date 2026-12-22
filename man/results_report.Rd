@@ -18,6 +18,7 @@ results_report(
   groups = TRUE,
   changes = TRUE,
   preference = TRUE,
+  hmm = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -69,6 +70,10 @@ windows, with its default settings; or a list of its \code{penalty} and
 preference (see \code{\link[=temperature_preference]{temperature_preference()}}) of tags with a water column,
 by tag and by cluster, with its default class width; or a list of its
 \code{class_width}, e.g. \code{list(class_width = 2)}; or FALSE to leave it out.}
+
+\item{hmm}{Logical. If TRUE (the default), the report has a check of the
+clusters with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}), for k-means
+results of days.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

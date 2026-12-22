@@ -43,6 +43,12 @@
 - `results_report()` has a section on temperature preference, by tag and by cluster, and `methods_text()` and `r_script()` include it; their new `preference` argument takes the class width, or FALSE to leave it out.
 - In the app, step 7 has a **Temperature preference** card, for each tag or each cluster, with the class width, which the report, methods text and R script also use.
 
+## A check with a hidden Markov model
+- New `hmm_check()` fits a hidden Markov model (Langrock et al. 2012), which allows for each day's behaviour depending on the day before, with as many states as clusters, and compares its states with the k-means clusters: a check that the clusters don't depend on treating days as independent. It is fitted by the EM algorithm to the principal components of the standardised data k-means clustered that explain 90% of their variance (`variance`), starting from the clusters, with each tag's days a sequence broken where days are missing, and each day's state found by the Viterbi algorithm. It gives the agreement (the percentage of days in their cluster's state, and the adjusted Rand index), each state's chance of lasting another day and mean duration, and the BIC of the model against the same states without dependence between days.
+- New `plot_hmm_check()` plots each day's cluster and state, or each cluster's days in each state.
+- `results_report()` has a section on the check, and `methods_text()` and `r_script()` include it; their new `hmm` argument leaves it out. The check needs days, not windows, and k-means results rather than classified days.
+- In the app, step 7 has a **Check with a hidden Markov model** card.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

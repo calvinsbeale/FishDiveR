@@ -200,6 +200,24 @@ mod_results_ui <- function(id) {
       shiny::tableOutput(ns("cp_table"))
     ),
     bslib::card(
+      bslib::card_header("Check with a hidden Markov model"),
+      shiny::p(
+        "K-means treats each day on its own. A hidden Markov model (see ?hmm_check) allows for each day's behaviour",
+        "depending on the day before. It is fitted with as many states as clusters, starting from them, and its states",
+        "compared with the clusters: if they are mostly the same days, the clusters don't depend on treating days as",
+        "independent. Where the two differ, neither is necessarily right. It needs days, not windows."
+      ),
+      shiny::radioButtons(ns("hmm_type"), NULL, choices = c("Each day" = "timeline", "Agreement" = "agreement"), inline = TRUE),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_hmm"), "Save PNG"),
+        shiny::downloadButton(ns("download_hmm"), "Days (csv)")
+      ),
+      shiny::uiOutput(ns("hmm_note")),
+      shiny::plotOutput(ns("hmm_plot"), height = "auto", fill = FALSE),
+      shiny::tableOutput(ns("hmm_table"))
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -307,7 +325,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and temperature preference, and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and temperature preference, and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, a check with a hidden Markov model, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -831,6 +849,85 @@ mod_results_server <- function(id, state) {
     output$download_segments <- shiny::downloadHandler(
       filename = function() paste0("FishDiveR_segments_k=", k(), ".csv"),
       content = function(file) utils::write.csv(changes()$segments, file, row.names = FALSE)
+    )
+
+    ## Check with a hidden Markov model
+    hmm <- shiny::reactive({
+      shiny::req(length(sources()) > 0)
+      shiny::validate(
+        shiny::need(!inherits(kmeans_result(), "FishDiveR_classified"), "The HMM check is for k-means results, not days classified with a saved model."),
+        shiny::need(!cp_windowed(), "The HMM follows days from one to the next, so it needs results with days, not windows.")
+      )
+      kmeans_data <- readRDS(file.path(input$source, "5_k-means", "combined_stats.rds"))
+      hmm_check(kmeans_result(), kmeans_data)
+    })
+
+    hmm_plot <- shiny::reactive({
+      plot_hmm_check(hmm(), type = if (identical(input$hmm_type, "agreement")) "agreement" else "timeline", palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$hmm_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      h <- tryCatch(hmm(), error = function(e) e)
+      if (inherits(h, "error")) return(shiny::p(class = "text-danger", conditionMessage(h)))
+      s <- h$summary
+      shiny::p(class = "text-muted", paste0(
+        "The HMM's states agree with the clusters on ", round(s$agree), "% of ", s$days, " days (adjusted Rand index ",
+        sprintf("%.2f", s$adjusted_rand), "; 1 = the same groups of days). The BIC ",
+        if (s$bic_hmm < s$bic_mixture) "favours" else "doesn't favour", " dependence between days (", sprintf("%.1f", s$bic_hmm),
+        " against ", sprintf("%.1f", s$bic_mixture), " without; lower is better)",
+        if (s$bic_hmm < s$bic_mixture) ": the behaviours persist from day to day more than chance." else ".",
+        " From ", s$components, " principal components explaining ", round(100 * s$variance), "% of the variance.",
+        if (!isTRUE(s$converged)) " The model hadn't converged." else ""
+      ))
+    })
+
+    output$hmm_plot <- shiny::renderPlot(hmm_plot(), res = 96, height = function() {
+      tags <- tryCatch(hmm()$summary$tags, error = function(e) 1)
+      if (identical(input$hmm_type, "agreement")) 450 else max(250, 110 + 95 * tags)
+    })
+
+    output$hmm_table <- shiny::renderTable(
+      {
+        cl <- hmm()$clusters
+        data.frame(
+          Cluster = cl$cluster, Days = as.integer(cl$days), `Days in its state (%)` = sprintf("%.0f", cl$agree),
+          `Days in the state` = as.integer(cl$state_days), `Chance the next day is the same (clusters)` = cl$stay_kmeans,
+          `Chance the next day is the same (HMM)` = cl$stay_hmm, `Mean days in the state (HMM)` = cl$duration_hmm,
+          check.names = FALSE
+        )
+      },
+      digits = 2, na = ""
+    )
+
+    shiny::observeEvent(input$save_hmm, {
+      plot <- tryCatch(hmm_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("The HMM check needs k-means results with days.", type = "error")
+        return()
+      }
+      type <- if (identical(input$hmm_type, "agreement")) "agreement" else "timeline"
+      file <- file.path(input$source, "5_k-means", paste0("HMM_", type, "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          if (type == "agreement") {
+            ggplot2::ggsave(file, plot = plot, width = 6, height = 5.5, dpi = 300)
+          } else {
+            ggplot2::ggsave(file, plot = plot, width = 9, height = 1.6 + 1.2 * hmm()$summary$tags, dpi = 300)
+          }
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_hmm <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_HMM_states_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(hmm()$days, file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

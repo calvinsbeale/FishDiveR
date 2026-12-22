@@ -341,6 +341,19 @@ stability <- cluster_stability(kmeans_data, k = 4, kmeans_result = kmeans_result
 stability$clusters
 ```
 
+### A check with a hidden Markov model
+
+K-means treats each day on its own, but an animal tends to stay in a behaviour for several days. `hmm_check()` fits a hidden Markov model (Langrock et al. 2012, *Ecology* 93:2336-2342), which allows for each day's behaviour depending on the day before, with as many states as clusters, and compares its states with the clusters. It is fitted to the principal components of the standardised data k-means clustered that explain 90% of their variance, starting from the clusters, so state 1 starts as cluster 1, and each tag's days are a sequence, broken where days are missing. The agreement is the percentage of days in their cluster's state, and the adjusted Rand index (1 for the same groups of days, about 0 for chance). The same states are also fitted without the dependence between days, and a lower Bayesian information criterion (BIC) for the HMM shows the behaviours persist from day to day more than chance. Where the two differ, neither is necessarily right: the HMM uses the days either side, which helps where behaviours last several days.
+
+```{r hmm-check, fig.width = 8, fig.height = 2.8}
+hmm <- hmm_check(kmeans_result, kmeans_data)
+hmm$summary[, c("days", "components", "agree", "adjusted_rand", "bic_hmm", "bic_mixture")]
+hmm$clusters
+plot_hmm_check(hmm)
+```
+
+The HMM's states are the same days as the clusters on all ten days. Ten days are too few for the BIC to favour the dependence between days: the HMM has 12 more values to estimate, the chances of moving between the four states. With records of weeks or months, the check is more telling.
+
 ## 6. Plot the results
 
 `plot_cluster_TDR()` plots a tag's depth record with each day coloured by its cluster.

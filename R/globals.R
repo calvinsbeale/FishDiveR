@@ -85,6 +85,6 @@ utils::globalVariables(c(
   "records",
   "bin",
   "shape",
-  "tag", "value", "variable", "dvm_difference", "date", "mean", "mid", "ratio", "lower", "upper", "preference",
+  "tag", "value", "variable", "dvm_difference", "date", "mean", "mid", "ratio", "lower", "upper", "preference", "row", "state",
   "text"
 ))

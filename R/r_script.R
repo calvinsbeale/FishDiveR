@@ -37,6 +37,9 @@
 #'   temperature preference (see [temperature_preference()]) of tags with a
 #'   water column; or a list of its `class_width`, e.g.
 #'   `list(class_width = 2)`; or FALSE to leave it out.
+#' @param hmm Logical. If TRUE (the default), the script checks the clusters
+#'   with a hidden Markov model (see [hmm_check()]), for k-means results of
+#'   days.
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
 #'   more than one tag, 'Classified' for days classified with a saved model).
@@ -49,7 +52,7 @@
 #' @examples
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(r_script(filepath, "data"))
-r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, preference = TRUE, output = FALSE) {
+r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, output = FALSE) {
   change_set <- change_settings(changes)
   preference_set <- preference_settings(preference)
   preference_arg <- if (is.null(preference_set)) {
@@ -696,6 +699,22 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (isTRUE(hmm) && !windowed && !classified) {
+        c(
+          script_comment(
+            "hmm_check() fits a hidden Markov model, which allows for each day depending on the day before, with as many ",
+            "states as clusters, and compares its states with the clusters."
+          ),
+          script_call("hmm_check", list(
+            kmeans_result = script_code("kmeans_result"),
+            kmeans_data = script_code("kmeans_data"),
+            output = TRUE, output_folder = script_code("project")
+          ), "hmm"),
+          "hmm$summary",
+          "hmm$clusters",
+          ""
+        )
+      },
       if (length(thermal_tags) > 0 && !is.null(preference_set)) {
         c(
           script_comment(
@@ -731,6 +750,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         moon = moon_arg,
         changes = changes_arg,
         preference = preference_arg,
+        hmm = if (!isTRUE(hmm) && !classified) FALSE,
         output = TRUE
       ), "methods"),
       "cat(methods)",
@@ -789,6 +809,14 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (isTRUE(hmm) && !windowed && !classified) {
+        c(
+          "# Each day's cluster and HMM state, and each cluster's days in each state",
+          "plot_hmm_check(hmm)",
+          "plot_hmm_check(hmm, type = \"agreement\")",
+          ""
+        )
+      },
       if (length(thermal_tags) > 0 && !is.null(preference_set)) {
         c(
           "# The selection ratio of each temperature class, by tag and by cluster",
@@ -814,6 +842,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         moon = moon_arg,
         changes = changes_arg,
         preference = preference_arg,
+        hmm = if (!isTRUE(hmm) && !classified) FALSE,
         output = TRUE
       )),
       ""

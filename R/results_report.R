@@ -34,6 +34,9 @@
 #'   preference (see [temperature_preference()]) of tags with a water column,
 #'   by tag and by cluster, with its default class width; or a list of its
 #'   `class_width`, e.g. `list(class_width = 2)`; or FALSE to leave it out.
+#' @param hmm Logical. If TRUE (the default), the report has a check of the
+#'   clusters with a hidden Markov model (see [hmm_check()]), for k-means
+#'   results of days.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -71,6 +74,7 @@ results_report <- function(data_folder,
                            groups = TRUE,
                            changes = TRUE,
                            preference = TRUE,
+                           hmm = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -94,7 +98,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes, preference = preference)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes, preference = preference, hmm = hmm)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -110,6 +114,7 @@ results_report <- function(data_folder,
     if (isTRUE(groups)) report_groups(days, data_folder, k, colours, palette),
     report_change_points(days, k, palette, change_settings(changes)),
     if (!is.null(stability)) report_stability(stability, colours),
+    if (isTRUE(hmm) && !classified) report_hmm(kmeans_result, kmeans_data, k, colours, palette),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
     report_days(days, kmeans_result)
@@ -396,6 +401,47 @@ report_thermal <- function(days, data_folder, k, colours, palette) {
     ),
     html_table(df, header = c("Water column", cluster_headers(k, colours))),
     unlist(figures)
+  )
+}
+
+#' A check of the clusters with a hidden Markov model
+#' @noRd
+report_hmm <- function(kmeans_result, kmeans_data, k, colours, palette) {
+  if ("window" %in% names(kmeans_data) && !all(is.na(kmeans_data$window))) return(NULL)
+  heading <- "<h2>Check with a hidden Markov model</h2>"
+  check <- tryCatch(hmm_check(kmeans_result, kmeans_data), error = function(e) e)
+  if (inherits(check, "error")) return(c(heading, paste0("<p>Not made: ", html_escape(conditionMessage(check)), "</p>")))
+  s <- check$summary
+  cl <- check$clusters
+  fmt <- function(x, d = 2) ifelse(is.finite(x), formatC(x, format = "f", digits = d), "")
+  rows <- list(
+    format(cl$days), fmt(cl$agree, 0), format(cl$state_days), fmt(cl$stay_kmeans), fmt(cl$stay_hmm), fmt(cl$duration_hmm, 1)
+  )
+  names(rows) <- c(
+    "Days", "Days in its state (%)", "Days in the state", "Chance the next day is the same (clusters)",
+    "Chance the next day is the same (HMM)", "Mean days in the state (HMM)"
+  )
+  df <- data.frame(" " = names(rows), do.call(rbind, rows), check.names = FALSE)
+  n_tags <- s$tags
+  figures <- c(
+    tryCatch(report_plot(plot_hmm_check(check, palette = palette), "Each day's k-means cluster and HMM state.", 9, 1.6 + 1.2 * n_tags), error = function(e) NULL),
+    tryCatch(report_plot(plot_hmm_check(check, "agreement", palette), "The percentage of each cluster's days in each HMM state.", 6, 5.5), error = function(e) NULL)
+  )
+  c(
+    heading,
+    paste0(
+      "<p>K-means treats each day on its own. A hidden Markov model (see <code>hmm_check()</code>; Langrock et al. 2012) with as many ",
+      "states as clusters allows for each day's behaviour depending on the day before. Fitted to the principal components of the ",
+      "data clustered that explain ", round(100 * s$variance), "% of their variance (", s$components, " components), from the clusters, its ",
+      "states agreed with the clusters on ", round(s$agree), "% of ", s$days, " days (adjusted Rand index ", fmt(s$adjusted_rand),
+      ", 1 for the same groups of days). The Bayesian information criterion ", if (s$bic_hmm < s$bic_mixture) "favoured" else "did not favour",
+      " the model with dependence between days over the same states without it (", fmt(s$bic_hmm, 1), " against ", fmt(s$bic_mixture, 1),
+      ", lower is better)", if (s$bic_hmm < s$bic_mixture) ": the behaviours persist from day to day more than chance." else ".",
+      if (!isTRUE(s$converged)) " The model hadn't converged." else "",
+      " Where the two differ, neither is necessarily right: the HMM uses the days either side.</p>"
+    ),
+    html_table(df, header = c(" ", cluster_headers(k, colours))),
+    figures
   )
 }
 

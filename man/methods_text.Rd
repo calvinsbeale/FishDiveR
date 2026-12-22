@@ -17,6 +17,7 @@ methods_text(
   groups = TRUE,
   changes = TRUE,
   preference = TRUE,
+  hmm = TRUE,
   output = FALSE
 )
 }
@@ -60,6 +61,10 @@ windows, with its default settings; or a list of its \code{penalty} and
 \code{\link[=temperature_preference]{temperature_preference()}}) is described, for tags with a water column,
 with its default class width; or a list of its \code{class_width}, e.g.
 \code{list(class_width = 2)}; or FALSE to leave it out.}
+
+\item{hmm}{Logical. If TRUE (the default), the check of the clusters
+with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}) is described, with its
+results, for k-means results of days.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

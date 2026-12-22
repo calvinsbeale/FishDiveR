@@ -16,6 +16,7 @@ results_report(
   sequences = TRUE,
   consistency = TRUE,
   groups = TRUE,
+  changes = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -57,6 +58,11 @@ more than one tag.}
 \item{groups}{Logical. If TRUE (the default), the report has the
 differences between groups of tags (see \code{\link[=compare_groups]{compare_groups()}}) for each
 grouping in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
+
+\item{changes}{If TRUE (the default), the report has the change points in
+each tag's behaviour (see \code{\link[=change_points]{change_points()}}), for days rather than
+windows, with its default settings; or a list of its \code{penalty} and
+\code{min_days}, e.g. \code{list(penalty = 2)}; or FALSE to leave them out.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

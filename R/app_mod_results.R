@@ -176,6 +176,30 @@ mod_results_ui <- function(id) {
       shiny::plotOutput(ns("groups_stats_plot"), height = "500px", fill = FALSE)
     ),
     bslib::card(
+      bslib::card_header("Change points"),
+      shiny::p(
+        "The days on which each tag's daily statistics shift to a new level and stay there, such as the start of a migration",
+        "or a change of habitat (see ?change_points). A change is a shift in the average of the statistics, not of the cluster:",
+        "it shows when the mix of behaviours changed. Short runs of unusual days can also be found as changes, so look at the",
+        "plot. It needs days, not windows, and describes the clusters: it doesn't change them."
+      ),
+      shiny::div(
+        class = "d-flex flex-wrap align-items-end gap-3",
+        shiny::numericInput(ns("cp_penalty"), shiny::tagList("Penalty ", help_tip("A multiple of the penalty for each change (1 is the Bayesian information criterion's). Higher finds fewer changes.")), value = 1, min = 0.1, step = 0.5, width = "130px"),
+        shiny::numericInput(ns("cp_min_days"), shiny::tagList("Shortest segment (days) ", help_tip("No segment between changes is shorter than this.")), value = 5, min = 2, step = 1, width = "220px"),
+        shiny::selectInput(ns("cp_tag"), "Tag", choices = NULL, width = "180px")
+      ),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_cp"), "Save PNG"),
+        shiny::downloadButton(ns("download_cp"), "Changes (csv)"),
+        shiny::downloadButton(ns("download_segments"), "Segments (csv)")
+      ),
+      shiny::uiOutput(ns("cp_note")),
+      shiny::plotOutput(ns("cp_plot"), height = "640px", fill = FALSE),
+      shiny::tableOutput(ns("cp_table"))
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -256,7 +280,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -312,11 +336,18 @@ mod_results_server <- function(id, state) {
       if (isTRUE(seed >= 0)) round(seed) else NULL
     }
 
+    cp_settings <- shiny::reactive({
+      list(
+        penalty = if (is.numeric(input$cp_penalty) && isTRUE(input$cp_penalty > 0)) input$cp_penalty else 1,
+        min_days = if (is.numeric(input$cp_min_days) && isTRUE(input$cp_min_days >= 2)) round(input$cp_min_days) else 5
+      )
+    })
+
     methods <- shiny::reactive({
       state$refresh
       methods_text(
         state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-        GPS = gps_files(), moon = isTRUE(input$moon)
+        GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings()
       )
     })
 
@@ -335,7 +366,7 @@ mod_results_server <- function(id, state) {
       content = function(file) {
         script <- r_script(
           state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-          GPS = gps_files(), moon = isTRUE(input$moon)
+          GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings()
         )
         writeLines(script, file)
       }
@@ -347,7 +378,7 @@ mod_results_server <- function(id, state) {
         results_report(
           state$project, result_tags(), kmeans_result = kmeans_result(),
           kmeans_data = readRDS(file.path(input$source, "5_k-means", "combined_stats.rds")),
-          seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon),
+          seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(),
           palette = if (is.null(state$palette)) "default" else state$palette, file = file
         )
       }
@@ -685,6 +716,94 @@ mod_results_server <- function(id, state) {
     output$download_groups <- shiny::downloadHandler(
       filename = function() paste0("FishDiveR_groups_", gsub("[^A-Za-z0-9_.-]", "_", input$group_by), "_k=", k(), ".csv"),
       content = function(file) utils::write.csv(comparison()$tests, file, row.names = FALSE)
+    )
+
+    ## Change points
+    cp_windowed <- shiny::reactive({
+      days <- table_data()
+      "window" %in% names(days) && !all(is.na(days$window))
+    })
+
+    changes <- shiny::reactive({
+      shiny::req(length(sources()) > 0)
+      shiny::validate(shiny::need(!cp_windowed(), "Change points are found between days, so they need results with days, not windows."))
+      change_points(table_data(), penalty = cp_settings()$penalty, min_days = cp_settings()$min_days)
+    })
+
+    shiny::observe({
+      choices <- if (length(sources()) > 0) unique(table_data()$tag_ID) else character()
+      current <- shiny::isolate(input$cp_tag)
+      shiny::updateSelectInput(session, "cp_tag", choices = choices, selected = if (isTRUE(current %in% choices)) current else choices[1])
+    })
+
+    cp_plot <- shiny::reactive({
+      shiny::req(input$cp_tag)
+      cp <- changes()
+      shiny::req(input$cp_tag %in% cp$days$tag_ID)
+      plot_change_points(cp, tag = input$cp_tag, palette = if (is.null(state$palette)) "default" else state$palette)
+    })
+
+    output$cp_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      if (cp_windowed()) return(shiny::p(class = "text-muted", "These results are of windows: change points are found between days, so they need results with days."))
+      cp <- tryCatch(changes(), error = function(e) e)
+      if (inherits(cp, "error")) return(shiny::p(class = "text-danger", conditionMessage(cp)))
+      n <- table(factor(cp$changes$tag_ID, levels = unique(cp$days$tag_ID)))
+      shiny::p(class = "text-muted", paste0(
+        nrow(cp$changes), if (nrow(cp$changes) == 1) " change" else " changes", " in ", length(n), if (length(n) == 1) " tag" else " tags",
+        if (length(n) > 1) paste0(" (", paste0(names(n), ": ", n, collapse = ", "), ")") else "", ".",
+        if (length(cp$settings$short) > 0) paste0(" Too short for a change (fewer than ", 2 * cp$settings$min_days, " days): ", and_list(cp$settings$short), ".") else ""
+      ))
+    })
+
+    output$cp_plot <- shiny::renderPlot(cp_plot(), res = 96)
+
+    output$cp_table <- shiny::renderTable(
+      {
+        ch <- changes()$changes
+        shiny::req(nrow(ch) > 0)
+        out <- data.frame(
+          Tag = ch$tag_ID, `First day` = format(ch$date), `Days before` = as.integer(ch$days_before), `Days after` = as.integer(ch$days_after),
+          `Largest shift` = ch$variable, Before = signif(ch$before, 3), After = signif(ch$after, 3),
+          check.names = FALSE
+        )
+        if ("cluster_before" %in% names(ch)) {
+          out$`Main cluster before` <- as.integer(ch$cluster_before)
+          out$`Main cluster after` <- as.integer(ch$cluster_after)
+        }
+        out
+      },
+      digits = 3, na = ""
+    )
+
+    shiny::observeEvent(input$save_cp, {
+      plot <- tryCatch(cp_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Change points need k-means results with days.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Change_points_", input$cp_tag, "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 8, height = 1.3 + 1.1 * length(changes()$settings$variables), dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_cp <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_change_points_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(changes()$changes, file, row.names = FALSE)
+    )
+
+    output$download_segments <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_segments_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(changes()$segments, file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

@@ -188,6 +188,10 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' @param groups Logical. If TRUE (the default), the differences between
 #'   groups of tags (see [compare_groups()]) are described, for each grouping
 #'   in 'tag_groups.csv' in `data_folder` with at least 2 groups.
+#' @param changes If TRUE (the default), the change points in each tag's
+#'   behaviour (see [change_points()]) are described, for days rather than
+#'   windows, with its default settings; or a list of its `penalty` and
+#'   `min_days`, e.g. `list(penalty = 2)`; or FALSE to leave them out.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -200,7 +204,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -491,6 +495,14 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
     text <- c(text, group_methods(attr(tag_groups, "groupings"), windowed))
     refs <- c(refs, anderson = "Anderson, M. J. (2001). A new method for non-parametric multivariate analysis of variance. Austral Ecology, 26, 32-46.")
     used <- c(used, "anderson")
+  }
+
+  # Change points in each tag's behaviour (see change_points())
+  change_set <- change_settings(changes)
+  if (!is.null(change_set) && !is.null(kmeans_result) && !windowed) {
+    text <- c(text, change_methods(penalty = change_set$penalty, min_days = change_set$min_days))
+    refs <- c(refs, killick = "Killick, R., Fearnhead, P., & Eckley, I. A. (2012). Optimal detection of changepoints with a linear computational cost. Journal of the American Statistical Association, 107, 1590-1598.")
+    used <- c(used, "killick")
   }
 
   # The moon on each day, added by results_table()

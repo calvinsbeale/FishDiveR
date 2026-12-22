@@ -30,6 +30,12 @@
 - `results_table()` adds the new columns, `results_report()` adds the types to its table of dawn and dusk in each cluster with the plot, and `methods_text()` and `r_script()` include them.
 - In the app, step 4's tick box is now **Describe dawn, dusk and migration**, with **Migration bins (min)** and **Smallest migration (m)**, and a plot of each day's migration for the tag shown. Step 7 has a **Diel vertical migration by cluster** plot.
 
+## Change points
+- New `change_points()` finds the days on which each tag's daily statistics shift to a new level and stay there, such as the start of a migration, a change of habitat or the end of a season, and splits each record into segments between them. The statistics are scaled by their day-to-day noise and the changes in their mean found by PELT (Killick et al. 2012), with a penalty for each change (`penalty`, a multiple of the Bayesian information criterion's) and segments of at least `min_days` days. Each change gives the statistic that shifted most and the main cluster either side; each segment, its means and its days in each cluster.
+- New `plot_change_points()` plots a tag's daily statistics with each segment's mean and the changes.
+- `results_report()` has a section on change points, and `methods_text()` and `r_script()` include them; their new `changes` argument takes the settings, or FALSE to leave them out. Change points need days, not windows.
+- In the app, step 7 has a **Change points** card, with the penalty and shortest segment, which the report, methods text and R script also use.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

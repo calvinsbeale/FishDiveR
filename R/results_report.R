@@ -26,6 +26,10 @@
 #' @param groups Logical. If TRUE (the default), the report has the
 #'   differences between groups of tags (see [compare_groups()]) for each
 #'   grouping in 'tag_groups.csv' in `data_folder` with at least 2 groups.
+#' @param changes If TRUE (the default), the report has the change points in
+#'   each tag's behaviour (see [change_points()]), for days rather than
+#'   windows, with its default settings; or a list of its `penalty` and
+#'   `min_days`, e.g. `list(penalty = 2)`; or FALSE to leave them out.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -61,6 +65,7 @@ results_report <- function(data_folder,
                            sequences = TRUE,
                            consistency = TRUE,
                            groups = TRUE,
+                           changes = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -84,7 +89,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -97,6 +102,7 @@ results_report <- function(data_folder,
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
     if (isTRUE(consistency)) report_consistency(days, data_folder, k, colours, palette),
     if (isTRUE(groups)) report_groups(days, data_folder, k, colours, palette),
+    report_change_points(days, k, palette, change_settings(changes)),
     if (!is.null(stability)) report_stability(stability, colours),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
     report_methods(methods),
@@ -594,6 +600,50 @@ report_consistency <- function(days, data_folder, k, colours, palette) {
     figure,
     rep_table
   )
+}
+
+#' Change points in each tag's behaviour, for days
+#' @noRd
+report_change_points <- function(days, k, palette, settings) {
+  if (is.null(settings) || ("window" %in% names(days) && !all(is.na(days$window)))) return(NULL)
+  heading <- "<h2>Change points</h2>"
+  cp <- tryCatch(change_points(days, penalty = settings$penalty, min_days = settings$min_days), error = function(e) e)
+  if (inherits(cp, "error")) return(c(heading, paste0("<p>Not found: ", html_escape(conditionMessage(cp)), "</p>")))
+  ch <- cp$changes
+  tags <- unique(cp$days$tag_ID)
+  fmt <- function(x) formatC(signif(x, 3), format = "fg", digits = 3)
+  n_by_tag <- table(factor(ch$tag_ID, levels = tags))
+  intro <- paste0(
+    "<p>The days on which each tag's daily statistics shifted to a new level and stayed there, such as the start of a ",
+    "migration or a change of habitat (see <code>change_points()</code>): changes in the mean of ", html_escape(and_list(cp$settings$variables)),
+    ", each scaled by its day-to-day noise, found by PELT (Killick et al. 2012), with segments of at least ", cp$settings$min_days,
+    " days. ", nrow(ch), if (nrow(ch) == 1) " change" else " changes", " in ", length(tags), if (length(tags) == 1) " tag" else " tags",
+    if (length(cp$settings$short) > 0) paste0("; too short for a change (fewer than ", 2 * cp$settings$min_days, " days): ", html_escape(and_list(cp$settings$short))) else "",
+    ". A change is a shift in the average of the statistics, not of the cluster: it shows when the mix of behaviours changed.</p>"
+  )
+  table <- if (nrow(ch) > 0) {
+    df <- data.frame(
+      Tag = ch$tag_ID, `First day` = format(ch$date), `Days before` = format(ch$days_before), `Days after` = format(ch$days_after),
+      `Largest shift` = ch$variable, Before = fmt(ch$before), After = fmt(ch$after),
+      check.names = FALSE, stringsAsFactors = FALSE
+    )
+    if (k > 0 && "cluster_before" %in% names(ch)) {
+      df$`Main cluster before` <- ifelse(is.na(ch$cluster_before), "", ch$cluster_before)
+      df$`Main cluster after` <- ifelse(is.na(ch$cluster_after), "", ch$cluster_after)
+    }
+    html_table(df)
+  }
+  figures <- unlist(lapply(tags, function(tag) {
+    tryCatch(
+      report_plot(
+        plot_change_points(cp, tag = tag, palette = palette),
+        paste0("Tag ", html_escape(tag), ": the daily statistics, with each segment's mean and a dashed line at each change."),
+        8, 1.3 + 1.1 * length(cp$settings$variables)
+      ),
+      error = function(e) NULL
+    )
+  }))
+  c(heading, intro, table, figures)
 }
 
 #' Differences between groups of tags, for each grouping in tag_groups.csv

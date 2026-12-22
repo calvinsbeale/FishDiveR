@@ -29,6 +29,10 @@
 #'   'tag_metadata.csv', if any.
 #' @param moon Logical. If FALSE, the script leaves the moon out of the
 #'   results table, methods text and report (see [results_table()]).
+#' @param changes If TRUE (the default), the script finds the change points
+#'   in each tag's behaviour (see [change_points()]), for days rather than
+#'   windows; or a list of its `penalty` and `min_days`, e.g.
+#'   `list(penalty = 2)`; or FALSE to leave them out.
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
 #'   more than one tag, 'Classified' for days classified with a saved model).
@@ -41,7 +45,15 @@
 #' @examples
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(r_script(filepath, "data"))
-r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, output = FALSE) {
+r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, output = FALSE) {
+  change_set <- change_settings(changes)
+  # The settings for methods_text() and results_report(): those that aren't the defaults
+  changes_arg <- if (is.null(change_set)) {
+    FALSE
+  } else {
+    differ <- change_set[unlist(change_set) != unlist(change_settings(TRUE))]
+    if (length(differ) > 0) differ
+  }
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   # Groupings of the tags in tag_groups.csv to compare (see compare_groups())
@@ -575,6 +587,10 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
   }
 
   # The results table, methods text and figures
+  windowed <- any(vapply(tag_vector, function(tag) {
+    window <- settings[[tag]]$import$window
+    !is.null(window) && !identical(window, "day")
+  }, logical(1)))
   results_lines <- function(stability) {
     gps <- unlist(lapply(stats::setNames(tag_vector, tag_vector), gps_of))
     gps_arg <- if (length(gps) > 0) script_code("gps_files")
@@ -653,6 +669,22 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (!windowed && !is.null(change_set)) {
+        c(
+          script_comment(
+            "change_points() finds the days on which each tag's daily statistics shift to a new level and stay there, ",
+            "such as the start of a migration, and splits each record into segments between them. A higher penalty finds fewer."
+          ),
+          script_call("change_points", list(
+            results = script_code("results"),
+            penalty = if (change_set$penalty != 1) change_set$penalty,
+            min_days = if (change_set$min_days != 5) change_set$min_days,
+            output = TRUE, output_folder = script_code("project")
+          ), "changes"),
+          "changes$changes",
+          ""
+        )
+      },
       script_call("methods_text", list(
         data_folder = script_code("project"),
         tag_vector = script_code("tags"),
@@ -661,6 +693,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         stability = if (!is.null(stability)) script_code("stability"),
         GPS = gps_arg,
         moon = moon_arg,
+        changes = changes_arg,
         output = TRUE
       ), "methods"),
       "cat(methods)",
@@ -719,6 +752,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (!windowed && !is.null(change_set)) c("# Each tag's daily statistics, with the change points", "for (tag in tags) print(plot_change_points(changes, tag = tag))", ""),
       if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(
         "results_report() writes one HTML file to share or keep, with the results, the figures above and the ",
@@ -733,6 +767,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         stability = if (!is.null(stability)) script_code("stability"),
         GPS = gps_arg,
         moon = moon_arg,
+        changes = changes_arg,
         output = TRUE
       )),
       ""

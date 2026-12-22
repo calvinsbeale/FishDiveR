@@ -11,6 +11,7 @@ r_script(
   seed = NULL,
   GPS = NULL,
   moon = TRUE,
+  changes = TRUE,
   output = FALSE
 )
 }
@@ -31,6 +32,11 @@ and diel statistics. Defaults to those in the project's
 
 \item{moon}{Logical. If FALSE, the script leaves the moon out of the
 results table, methods text and report (see \code{\link[=results_table]{results_table()}}).}
+
+\item{changes}{If TRUE (the default), the script finds the change points
+in each tag's behaviour (see \code{\link[=change_points]{change_points()}}), for days rather than
+windows; or a list of its \code{penalty} and \code{min_days}, e.g.
+\code{list(penalty = 2)}; or FALSE to leave them out.}
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for

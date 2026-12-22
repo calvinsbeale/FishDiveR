@@ -15,6 +15,7 @@ methods_text(
   sequences = TRUE,
   consistency = TRUE,
   groups = TRUE,
+  changes = TRUE,
   output = FALSE
 )
 }
@@ -48,6 +49,11 @@ more than one tag.}
 \item{groups}{Logical. If TRUE (the default), the differences between
 groups of tags (see \code{\link[=compare_groups]{compare_groups()}}) are described, for each grouping
 in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
+
+\item{changes}{If TRUE (the default), the change points in each tag's
+behaviour (see \code{\link[=change_points]{change_points()}}) are described, for days rather than
+windows, with its default settings; or a list of its \code{penalty} and
+\code{min_days}, e.g. \code{list(penalty = 2)}; or FALSE to leave them out.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

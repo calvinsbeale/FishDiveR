@@ -419,6 +419,18 @@ plot_compare_groups(comparison)
 
 There are only 10 ways to divide 5 tags into groups of 3 and 2, so no p-value can be below 0.1.
 
+### Change points
+
+Clusters say what each day looks like; `change_points()` says when a lasting change began, such as the start of a migration, a change of habitat or the end of a season. Each tag's daily statistics are scaled by their day-to-day noise (the median absolute difference between consecutive days, which, unlike the standard deviation, isn't inflated by the changes), and the days on which their mean shifts are found by PELT (pruned exact linear time; Killick et al. 2012, *Journal of the American Statistical Association* 107:1590-1598). PELT finds the segments that fit best, with a penalty for each change: `penalty` multiplies the Bayesian information criterion's, so a higher one finds fewer changes, and no segment is shorter than `min_days` (5 by default). A change is a shift in the average of the statistics, not of the cluster: a record that switches between two clusters every few days has none, while one that moves from mostly one cluster to mostly another has one. An animal often keeps a behaviour for a few days, so short runs of unusual days can also be found as changes: look at the plot. `results_report()` and `methods_text()` include them, for days rather than windows.
+
+```{r change-points, fig.width = 7, fig.height = 6.8}
+changes <- change_points(results, min_days = 3)
+changes$changes
+plot_change_points(changes)
+```
+
+The example tag's ten days have two changes: from 4 January it spends 7% of its time near the surface, against 69% over the first three days, moving mostly from cluster 3 to 4, and from 8 January its mean vertical speed nearly triples, moving mostly to cluster 1.
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`, `results_table()` adds the moon's illumination (the fraction of its disc lit) and phase at the middle of each day, and with each tag's GPS file the percentage of the night when the moon was above the horizon (see `moon_by_day()`). The moon isn't clustered: it describes the clusters, and `plot_cluster_moon()` shows the percentage of days of each phase in each cluster. `moon = FALSE` leaves it out.

@@ -222,6 +222,33 @@ mod_results_ui <- function(id) {
       shiny::div(shiny::actionButton(ns("save_thermal"), "Save PNG"))
     ),
     bslib::card(
+      bslib::card_header("Temperature preference"),
+      shiny::p(
+        "Whether the animal spent more or less time at each temperature than the water column it moved through offered",
+        "(see ?temperature_preference). Manly's selection ratio is each temperature class's share of the time divided by its",
+        "share of the water available: each day's depth bins from the shallowest to the deepest it reached. Above 1, more time",
+        "there than the water offered. The water available is only what it reached, and time at a temperature is also time",
+        "at a depth. Made from the water column of step 4; it describes the clusters."
+      ),
+      shiny::div(
+        class = "d-flex flex-wrap align-items-end gap-3",
+        shiny::radioButtons(ns("pref_by"), "For", choices = c("Each tag" = "tag", "Each cluster" = "cluster"), inline = TRUE),
+        shiny::numericInput(
+          ns("pref_width"),
+          shiny::tagList(paste0("Class width (", intToUtf8(176), "C) "), help_tip("The width of the temperature classes. Narrow classes give more detail but rarer, less certain ones.")),
+          value = 1, min = 0.1, step = 0.5, width = "170px"
+        )
+      ),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_pref"), "Save PNG"),
+        shiny::downloadButton(ns("download_pref"), "Selection ratios (csv)")
+      ),
+      shiny::uiOutput(ns("pref_note")),
+      shiny::plotOutput(ns("pref_plot"), height = "460px", fill = FALSE),
+      shiny::tableOutput(ns("pref_table"))
+    ),
+    bslib::card(
       bslib::card_header("Dive shapes by cluster"),
       shiny::p(
         "The percentage of the dives of the days in each cluster that are V-shaped, U-shaped and square, with the",
@@ -280,7 +307,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and temperature preference, and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -347,7 +374,7 @@ mod_results_server <- function(id, state) {
       state$refresh
       methods_text(
         state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-        GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings()
+        GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings()
       )
     })
 
@@ -366,7 +393,7 @@ mod_results_server <- function(id, state) {
       content = function(file) {
         script <- r_script(
           state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-          GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings()
+          GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings()
         )
         writeLines(script, file)
       }
@@ -378,7 +405,7 @@ mod_results_server <- function(id, state) {
         results_report(
           state$project, result_tags(), kmeans_result = kmeans_result(),
           kmeans_data = readRDS(file.path(input$source, "5_k-means", "combined_stats.rds")),
-          seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(),
+          seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings(),
           palette = if (is.null(state$palette)) "default" else state$palette, file = file
         )
       }
@@ -894,6 +921,87 @@ mod_results_server <- function(id, state) {
       )
       if (saved) shiny::showNotification(paste("Saved", file))
     })
+
+    ## Temperature preference
+    pref_settings <- shiny::reactive({
+      list(class_width = if (is.numeric(input$pref_width) && isTRUE(input$pref_width > 0)) input$pref_width else 1)
+    })
+
+    preference <- shiny::reactive({
+      tags <- thermal_tags()
+      shiny::validate(shiny::need(length(tags) > 0, "Describe the water column in step 4 first."))
+      thermal <- lapply(tags, function(tag) read_thermal(state$project, tag))
+      by <- if (identical(input$pref_by, "cluster")) "cluster" else "tag"
+      temperature_preference(thermal, results = table_data(), by = by, class_width = pref_settings()$class_width, seed = 1)
+    })
+
+    pref_plot <- shiny::reactive(plot_temperature_preference(preference()))
+
+    output$pref_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      if (length(thermal_tags()) == 0) {
+        return(shiny::p(class = "text-muted", "Tick 'Describe the water column' in step 4 and run the statistics of tags with temperature to see it here."))
+      }
+      pr <- tryCatch(preference(), error = function(e) e)
+      if (inherits(pr, "error")) return(shiny::p(class = "text-danger", conditionMessage(pr)))
+      s <- pr$selection
+      sel <- s[s$preference %in% "selected", ]
+      avo <- s[s$preference %in% "avoided", ]
+      small <- pr$groups$group[pr$groups$days < pr$settings$min_days]
+      describe <- function(x) if (nrow(x) == 0) "none" else paste(unique(x$temperature), collapse = ", ")
+      shiny::p(class = "text-muted", paste0(
+        "Intervals cover ", round(100 * pr$settings$coverage, 1), "% (", pr$settings$classes, " classes), from resampling days. ",
+        if (pr$settings$by == "tag" && length(unique(s$group)) == 1) {
+          paste0("Selected: ", describe(sel), " ", intToUtf8(176), "C; avoided: ", describe(avo), ".")
+        } else {
+          ""
+        },
+        if (length(small) > 0) paste0(" Too few days for intervals: ", if (pr$settings$by == "cluster") "cluster " else "", and_list(small), ".") else ""
+      ))
+    })
+
+    output$pref_plot <- shiny::renderPlot(pref_plot(), res = 96)
+
+    output$pref_table <- shiny::renderTable(
+      {
+        s <- preference()$selection
+        data.frame(
+          check.names = FALSE,
+          stats::setNames(list(s$group), if (preference()$settings$by == "cluster") "Cluster" else "Tag"),
+          Temperature = s$temperature,
+          `Water available (%)` = s$available, `Time (%)` = s$used, `Selection ratio` = s$ratio,
+          Interval = ifelse(is.finite(s$lower), sprintf("%.2f to %.2f", s$lower, s$upper), ""),
+          Preference = ifelse(is.na(s$preference), "", ifelse(s$preference == "none", "no preference", s$preference))
+        )
+      },
+      digits = 2, na = ""
+    )
+
+    shiny::observeEvent(input$save_pref, {
+      plot <- tryCatch(pref_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Describe the water column in step 4 first.", type = "error")
+        return()
+      }
+      n <- nrow(preference()$groups)
+      file <- file.path(input$source, "5_k-means", paste0("Temperature_preference_by_", preference()$settings$by, "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = min(12, 3 + 3.5 * min(n, 3)), height = 3 + 2.6 * ceiling(n / 3), dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_pref <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_temperature_preference_by_", preference()$settings$by, ".csv"),
+      content = function(file) utils::write.csv(preference()$selection, file, row.names = FALSE)
+    )
 
     ## Dive shapes by cluster
     dives_all <- shiny::reactive({

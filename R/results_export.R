@@ -192,6 +192,10 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #'   behaviour (see [change_points()]) are described, for days rather than
 #'   windows, with its default settings; or a list of its `penalty` and
 #'   `min_days`, e.g. `list(penalty = 2)`; or FALSE to leave them out.
+#' @param preference If TRUE (the default), the temperature preference (see
+#'   [temperature_preference()]) is described, for tags with a water column,
+#'   with its default class width; or a list of its `class_width`, e.g.
+#'   `list(class_width = 2)`; or FALSE to leave it out.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -204,7 +208,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, preference = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -406,6 +410,12 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       "https://doi.org/10.1029/2004JC002378"
     ))
     used <- c(used, "deboyer")
+    preference_set <- preference_settings(preference)
+    if (!is.null(preference_set) && !is.null(kmeans_result)) {
+      text <- c(text, preference_methods(preference_set$class_width, windowed))
+      refs <- c(refs, manly = "Manly, B. F. J., McDonald, L. L., Thomas, D. L., McDonald, T. L., & Erickson, W. P. (2002). Resource selection by animals: statistical design and analysis for field studies (2nd ed.). Kluwer Academic Publishers.")
+      used <- c(used, "manly")
+    }
   }
 
   # Dawn and dusk

@@ -12,6 +12,7 @@ r_script(
   GPS = NULL,
   moon = TRUE,
   changes = TRUE,
+  preference = TRUE,
   output = FALSE
 )
 }
@@ -37,6 +38,11 @@ results table, methods text and report (see \code{\link[=results_table]{results_
 in each tag's behaviour (see \code{\link[=change_points]{change_points()}}), for days rather than
 windows; or a list of its \code{penalty} and \code{min_days}, e.g.
 \code{list(penalty = 2)}; or FALSE to leave them out.}
+
+\item{preference}{If TRUE (the default), the script measures the
+temperature preference (see \code{\link[=temperature_preference]{temperature_preference()}}) of tags with a
+water column; or a list of its \code{class_width}, e.g.
+\code{list(class_width = 2)}; or FALSE to leave it out.}
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for

@@ -30,6 +30,10 @@
 #'   each tag's behaviour (see [change_points()]), for days rather than
 #'   windows, with its default settings; or a list of its `penalty` and
 #'   `min_days`, e.g. `list(penalty = 2)`; or FALSE to leave them out.
+#' @param preference If TRUE (the default), the report has the temperature
+#'   preference (see [temperature_preference()]) of tags with a water column,
+#'   by tag and by cluster, with its default class width; or a list of its
+#'   `class_width`, e.g. `list(class_width = 2)`; or FALSE to leave it out.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -66,6 +70,7 @@ results_report <- function(data_folder,
                            consistency = TRUE,
                            groups = TRUE,
                            changes = TRUE,
+                           preference = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -89,7 +94,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes, preference = preference)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -97,6 +102,7 @@ results_report <- function(data_folder,
     report_profiles(days, k, colours),
     report_dives(cluster_dive_summary(days, data_folder, k), k, colours, days, data_folder),
     report_thermal(days, data_folder, k, colours, palette),
+    report_preference(days, data_folder, preference_settings(preference)),
     report_twilight(days, data_folder, k, colours, palette),
     report_moon(days, k, colours, palette),
     if (isTRUE(sequences)) report_sequences(days, data_folder, k, colours, palette),
@@ -390,6 +396,67 @@ report_thermal <- function(days, data_folder, k, colours, palette) {
     ),
     html_table(df, header = c("Water column", cluster_headers(k, colours))),
     unlist(figures)
+  )
+}
+
+#' Temperature preference of the tags with a water column, by tag and by
+#' cluster
+#' @noRd
+report_preference <- function(days, data_folder, settings) {
+  if (is.null(settings) || is.null(data_folder)) return(NULL)
+  thermal <- lapply(unique(days$tag_ID), function(tag) read_thermal(data_folder, tag))
+  thermal <- thermal[!vapply(thermal, function(x) is.null(x) || nrow(x$profiles) == 0, logical(1))]
+  if (length(thermal) == 0) return(NULL)
+  heading <- "<h2>Temperature preference</h2>"
+  by_tag <- tryCatch(temperature_preference(thermal, class_width = settings$class_width, seed = 1), error = function(e) e)
+  if (inherits(by_tag, "error")) return(c(heading, paste0("<p>Not measured: ", html_escape(conditionMessage(by_tag)), "</p>")))
+  by_cluster <- tryCatch(temperature_preference(thermal, results = days, by = "cluster", class_width = settings$class_width, seed = 1), error = function(e) NULL)
+  unit <- if (!is.null(days$window)) "window" else "day"
+  deg <- paste0(intToUtf8(176), "C")
+  fmt <- function(x, d = 2) ifelse(is.finite(x), formatC(x, format = "f", digits = d), "")
+  s <- by_tag$selection
+  overall <- if (length(thermal) > 1) "All tags" else s$group[1]
+  s <- s[s$group == overall, , drop = FALSE]
+  df <- data.frame(
+    Temperature = paste(s$temperature, deg), `Water available (%)` = fmt(s$available, 1), `Time (%)` = fmt(s$used, 1),
+    `Selection ratio` = fmt(s$ratio), `Interval` = ifelse(is.finite(s$lower), paste(fmt(s$lower), "to", fmt(s$upper)), ""),
+    Preference = ifelse(is.na(s$preference), "", ifelse(s$preference == "none", "no preference", s$preference)),
+    check.names = FALSE, stringsAsFactors = FALSE
+  )
+  n_groups <- nrow(by_tag$groups)
+  figure_tag <- tryCatch(
+    report_plot(
+      plot_temperature_preference(by_tag),
+      paste0("The selection ratio of each temperature class, ", if (n_groups > 1) "for each tag and all tags together" else "for the tag", ", with its interval."),
+      min(10, 3 + 3.5 * min(n_groups, 3)), 3 + 2.6 * ceiling(n_groups / 3)
+    ),
+    error = function(e) NULL
+  )
+  figure_cluster <- if (!is.null(by_cluster)) {
+    n <- nrow(by_cluster$groups)
+    tryCatch(
+      report_plot(
+        plot_temperature_preference(by_cluster),
+        paste0("The selection ratio of each temperature class for the ", unit, "s of each cluster, all tags together."),
+        min(10, 3 + 3.5 * min(n, 3)), 3 + 2.6 * ceiling(n / 3)
+      ),
+      error = function(e) NULL
+    )
+  }
+  c(
+    heading,
+    paste0(
+      "<p>Whether the ", if (length(thermal) == 1) "animal" else "animals", " spent more or less time at each temperature than the water ",
+      "column it moved through offered (see <code>temperature_preference()</code>): Manly's selection ratio (Manly et al. 2002) is each ",
+      format(settings$class_width), "-degree class's share of the time divided by its share of the water available, the depth bins from the ",
+      "shallowest to the deepest reached each ", unit, ". Above 1, more time at that temperature than it offered. A class is selected or ",
+      "avoided where its ", round(100 * by_tag$settings$coverage, 1), "% interval, from resampling ", unit, "s, is above or below 1. ",
+      "The water available is only what was reached, and time at a temperature is also time at a depth.</p>"
+    ),
+    if (length(thermal) > 1) paste0("<p>All tags together (", by_tag$groups$tags[by_tag$groups$group == "All tags"], " tags):</p>"),
+    html_table(df),
+    figure_tag,
+    figure_cluster
   )
 }
 

@@ -241,6 +241,16 @@ thermal$daily[, c("date_only", "thermal_mean_temp", "thermal_mld", "thermal_ther
 plot_thermal_structure(thermal)
 ```
 
+`temperature_preference()` asks whether the animal spent more or less time at each temperature than the water column it moved through offered. The water available each day is the profile's depth bins from the shallowest to the deepest it reached, each counted once, and its use the time it spent in each; both are put in temperature classes (1 &deg;C by default). Manly's selection ratio (Manly et al. 2002, *Resource selection by animals*) is a class's share of the time divided by its share of the water: above 1, the animal spent more time at that temperature than the water offered. Consecutive records aren't independent, so the intervals come from resampling days (and, with at least 5 tags, tags), with a Bonferroni correction for the number of classes, and a class is "selected" or "avoided" where its interval is above or below 1. `by = "cluster"`, with the results table, gives the ratios for the days of each cluster. The water available is only what the animal reached, and time at a temperature is also time at a depth, so a preference may be for the depth rather than the temperature.
+
+```{r temperature-preference, fig.width = 7, fig.height = 4.5}
+preference <- temperature_preference(thermal, seed = 1)
+preference$selection[, c("temperature", "available", "used", "ratio", "lower", "upper", "preference")]
+plot_temperature_preference(preference)
+```
+
+The made-up water column's temperature follows depth alone, so here the ratios only show where the animal spent its time: more in the 20 to 24 &deg;C classes of the thermocline than their thin share of the water column.
+
 ### Dawn and dusk
 
 Many animals change depth at dawn and dusk. `twilight_stats()` describes each day's dawn (from the start of twilight to sunrise) and dusk (from sunset to the end of twilight): the mean depth and vertical speed at night, at dawn, in the day and at dusk, how far the depth changes across each dawn and dusk (the mean depth in the hour after minus that in the hour before, positive deeper), and, where it changes by at least 10 m, when: the time the depth first passes halfway, in minutes from sunrise or sunset (negative before). Dawn and dusk come from a GPS file, with civil twilight (the sun 6 degrees below the horizon) by default, or `"nautical"` or `"astronomical"`, or from fixed `sunrise_time` and `sunset_time` with `twilight_minutes` of twilight. Twilight is short, about 20 to 70 minutes, so records every few minutes give only a few records in it, and the timing is no more precise than the sampling interval. Days must be whole days, not windows. Like dives and the water column, dawn and dusk aren't clustered, but `results_table()` and `results_report()` add them to the clusters, and `plot_twilight()` plots the depth around sunrise and sunset, for the days of each cluster given the results table.

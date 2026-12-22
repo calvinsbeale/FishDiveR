@@ -33,6 +33,10 @@
 #'   in each tag's behaviour (see [change_points()]), for days rather than
 #'   windows; or a list of its `penalty` and `min_days`, e.g.
 #'   `list(penalty = 2)`; or FALSE to leave them out.
+#' @param preference If TRUE (the default), the script measures the
+#'   temperature preference (see [temperature_preference()]) of tags with a
+#'   water column; or a list of its `class_width`, e.g.
+#'   `list(class_width = 2)`; or FALSE to leave it out.
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
 #'   more than one tag, 'Classified' for days classified with a saved model).
@@ -45,8 +49,14 @@
 #' @examples
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(r_script(filepath, "data"))
-r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, output = FALSE) {
+r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, preference = TRUE, output = FALSE) {
   change_set <- change_settings(changes)
+  preference_set <- preference_settings(preference)
+  preference_arg <- if (is.null(preference_set)) {
+    FALSE
+  } else if (preference_set$class_width != 1) {
+    preference_set
+  }
   # The settings for methods_text() and results_report(): those that aren't the defaults
   changes_arg <- if (is.null(change_set)) {
     FALSE
@@ -591,6 +601,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
     window <- settings[[tag]]$import$window
     !is.null(window) && !identical(window, "day")
   }, logical(1)))
+  thermal_tags <- tag_vector[vapply(settings, function(s) !is.null(s$thermal), logical(1))]
   results_lines <- function(stability) {
     gps <- unlist(lapply(stats::setNames(tag_vector, tag_vector), gps_of))
     gps_arg <- if (length(gps) > 0) script_code("gps_files")
@@ -685,6 +696,31 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (length(thermal_tags) > 0 && !is.null(preference_set)) {
+        c(
+          script_comment(
+            "temperature_preference() measures whether the animals spent more or less time at each temperature than the water ",
+            "column they moved through offered (Manly's selection ratios: above 1, more), for each tag and for the days of each cluster."
+          ),
+          paste0("thermal <- lapply(", script_value(thermal_tags), ", function(tag) read_thermal(project, tag))"),
+          script_call("temperature_preference", list(
+            thermal = script_code("thermal"),
+            class_width = if (preference_set$class_width != 1) preference_set$class_width,
+            seed = 1,
+            output = TRUE, output_folder = script_code("project")
+          ), "preference"),
+          "preference$selection",
+          script_call("temperature_preference", list(
+            thermal = script_code("thermal"),
+            results = script_code("results"),
+            by = "cluster",
+            class_width = if (preference_set$class_width != 1) preference_set$class_width,
+            seed = 1,
+            output = TRUE, output_folder = script_code("project")
+          ), "preference_clusters"),
+          ""
+        )
+      },
       script_call("methods_text", list(
         data_folder = script_code("project"),
         tag_vector = script_code("tags"),
@@ -694,6 +730,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         GPS = gps_arg,
         moon = moon_arg,
         changes = changes_arg,
+        preference = preference_arg,
         output = TRUE
       ), "methods"),
       "cat(methods)",
@@ -752,6 +789,14 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (length(thermal_tags) > 0 && !is.null(preference_set)) {
+        c(
+          "# The selection ratio of each temperature class, by tag and by cluster",
+          "plot_temperature_preference(preference)",
+          "plot_temperature_preference(preference_clusters)",
+          ""
+        )
+      },
       if (!windowed && !is.null(change_set)) c("# Each tag's daily statistics, with the change points", "for (tag in tags) print(plot_change_points(changes, tag = tag))", ""),
       if (isTRUE(moon)) c("# The percentage of days of each moon phase in each cluster", "plot_cluster_moon(results)", ""),
       script_comment(
@@ -768,6 +813,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         GPS = gps_arg,
         moon = moon_arg,
         changes = changes_arg,
+        preference = preference_arg,
         output = TRUE
       )),
       ""

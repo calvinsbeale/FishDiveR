@@ -36,6 +36,13 @@
 - `results_report()` has a section on change points, and `methods_text()` and `r_script()` include them; their new `changes` argument takes the settings, or FALSE to leave them out. Change points need days, not windows.
 - In the app, step 7 has a **Change points** card, with the penalty and shortest segment, which the report, methods text and R script also use.
 
+## Temperature preference
+- New `temperature_preference()` measures whether the animal spent more or less time at each temperature than the water column it moved through offered, by Manly's selection ratios (Manly et al. 2002), for each tag (and all tags together) or for the days of each cluster. The water available each day is the depth bins of its temperature profile from `thermal_structure()`, from the shallowest to the deepest reached, each counted once; its use is the time in each. Both are put in temperature classes (`class_width`, 1 &deg;C by default). The intervals come from resampling days (and, with at least 5 tags, tags), with a Bonferroni correction, and each class is selected, avoided or neither.
+- New `plot_temperature_preference()` plots each class's selection ratio with its interval, for each tag or cluster.
+- `read_thermal()` is exported, to read a tag's saved water column.
+- `results_report()` has a section on temperature preference, by tag and by cluster, and `methods_text()` and `r_script()` include it; their new `preference` argument takes the class width, or FALSE to leave it out.
+- In the app, step 7 has a **Temperature preference** card, for each tag or each cluster, with the class width, which the report, methods text and R script also use.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

@@ -361,9 +361,28 @@ plot_thermal_structure <- function(thermal, results = NULL, palette = "default")
   p
 }
 
-#' A tag's thermal_structure() result from its saved files, or NULL if it has
-#' none
-#' @noRd
+#' Read a tag's saved water column
+#'
+#' `read_thermal` reads the files [thermal_structure()] saved with
+#' `output = TRUE` in a tag's '3_Stats' folder.
+#'
+#' @param data_folder The folder with a sub-folder for each tag, as given to
+#'   [thermal_structure()] as `output_folder`.
+#' @param tag The tag ID.
+#'
+#' @returns The result of [thermal_structure()] (profiles, daily and
+#'   settings), or NULL if the tag has none.
+#' @export
+#'
+#' @examples
+#' filepath <- system.file("extdata", package = "FishDiveR")
+#' archive_days <- readRDS(file.path(filepath, "data/archive_days.rds"))
+#' archive_days$temp <- 18 + 3.5 * (1 - tanh((archive_days$depth - 40) / 8))
+#' folder <- file.path(tempdir(), "read_thermal_example")
+#' thermal_structure(archive_days, tag_ID = "data", output = TRUE, output_folder = folder)
+#' thermal <- read_thermal(folder, "data")
+#' head(thermal$profiles)
+#' unlink(folder, recursive = TRUE)
 read_thermal <- function(data_folder, tag) {
   folder <- file.path(data_folder, tag, "3_Stats")
   files <- file.path(folder, c("thermal_profiles.csv", "thermal_stats.csv", "thermal_settings.rds"))

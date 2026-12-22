@@ -17,6 +17,7 @@ results_report(
   consistency = TRUE,
   groups = TRUE,
   changes = TRUE,
+  preference = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -63,6 +64,11 @@ grouping in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
 each tag's behaviour (see \code{\link[=change_points]{change_points()}}), for days rather than
 windows, with its default settings; or a list of its \code{penalty} and
 \code{min_days}, e.g. \code{list(penalty = 2)}; or FALSE to leave them out.}
+
+\item{preference}{If TRUE (the default), the report has the temperature
+preference (see \code{\link[=temperature_preference]{temperature_preference()}}) of tags with a water column,
+by tag and by cluster, with its default class width; or a list of its
+\code{class_width}, e.g. \code{list(class_width = 2)}; or FALSE to leave it out.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

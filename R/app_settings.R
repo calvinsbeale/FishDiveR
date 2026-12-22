@@ -83,7 +83,9 @@ app_setting_inputs <- c(
   "results-moon" = "logical",
   "results-seq_type" = "character",
   "results-cp_penalty" = "numeric",
-  "results-cp_min_days" = "numeric"
+  "results-cp_min_days" = "numeric",
+  "results-pref_by" = "character",
+  "results-pref_width" = "numeric"
 )
 
 # Name of the settings file in the project folder

@@ -16,6 +16,7 @@ methods_text(
   consistency = TRUE,
   groups = TRUE,
   changes = TRUE,
+  preference = TRUE,
   output = FALSE
 )
 }
@@ -54,6 +55,11 @@ in 'tag_groups.csv' in \code{data_folder} with at least 2 groups.}
 behaviour (see \code{\link[=change_points]{change_points()}}) are described, for days rather than
 windows, with its default settings; or a list of its \code{penalty} and
 \code{min_days}, e.g. \code{list(penalty = 2)}; or FALSE to leave them out.}
+
+\item{preference}{If TRUE (the default), the temperature preference (see
+\code{\link[=temperature_preference]{temperature_preference()}}) is described, for tags with a water column,
+with its default class width; or a list of its \code{class_width}, e.g.
+\code{list(class_width = 2)}; or FALSE to leave it out.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

@@ -55,6 +55,9 @@
 - `results_report()` has a section on the days and tags needed, and `methods_text()` and `r_script()` include it; their new `sample_size` argument takes the target, or FALSE to leave it out.
 - In the app, step 7 has a **How many days and tags are needed** card, with the target, which the report, methods text and R script also use.
 
+## Bug fixes
+- `classify_days()` no longer flags one of the model's own days as unusual, or gives it too high a percentile, because of rounding when its distance is recalculated. This happened on some systems, such as Macs, when classifying the same days the model was made from.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

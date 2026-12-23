@@ -100,6 +100,28 @@ test_that("classify_days() flags days unlike the model's", {
   expect_false(any(cl$days$unusual[-1]))
 })
 
+test_that("classify_days() ignores rounding differences from the model's distances", {
+  # The distances of the model's own days are recalculated, and differ from
+  # those saved in the last digits, by system
+  model <- example_model()
+  project <- file.path(tempdir(), "classify_rounding")
+  unlink(project, recursive = TRUE)
+  copy_example_tag(project, "new")
+  expected <- classify_days(model, "new", project)$days
+  for (nudge in c(-1e-12, 1e-12)) {
+    nudged <- model
+    nudged$training$distance <- model$training$distance + nudge
+    nudged$clusters$max_distance <- model$clusters$max_distance + nudge
+    days <- classify_days(nudged, "new", project)$days
+    expect_false(any(days$unusual))
+    expect_equal(days$percentile, expected$percentile)
+  }
+  # A real difference still counts
+  nearer <- model
+  nearer$clusters$max_distance <- model$clusters$max_distance - 1e-4
+  expect_true(any(classify_days(nearer, "new", project)$days$unusual))
+})
+
 test_that("classify_days() checks the tags were analysed like the model's", {
   project <- file.path(tempdir(), "classify_settings")
   unlink(project, recursive = TRUE)

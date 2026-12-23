@@ -287,11 +287,15 @@ classify_days <- function(model,
   input <- input[, model$kmeans$variables, drop = FALSE]
   nearest <- nearest_centre(standardise_columns(input, model$kmeans$centre, model$kmeans$scale), model$kmeans$centers)
 
+  # Distances this close are equal: those of the model's own days are
+  # recalculated, and differ from the saved ones by rounding
+  tolerance <- function(d) 1e-8 * pmax(1, d)
   training <- model$training
   percentile <- mapply(function(cl, d) {
     own <- training$distance[training$cluster == cl]
-    if (length(own)) 100 * mean(own < d) else NA_real_
+    if (length(own)) 100 * mean(own < d - tolerance(d)) else NA_real_
   }, nearest$cluster, nearest$distance)
+  farthest <- model$clusters$max_distance[nearest$cluster]
   result_days <- data.frame(
     tag_ID = days$tag_ID,
     date_only = days$date_only,
@@ -299,7 +303,7 @@ classify_days <- function(model,
     cluster = nearest$cluster,
     distance = nearest$distance,
     percentile = round(percentile, 1),
-    unusual = nearest$distance > model$clusters$max_distance[nearest$cluster]
+    unusual = nearest$distance > farthest + tolerance(farthest)
   )
   result_days$unusual[is.na(result_days$unusual)] <- FALSE
   if (is.null(days$window)) result_days$window <- NULL

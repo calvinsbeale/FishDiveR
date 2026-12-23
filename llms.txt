@@ -579,6 +579,8 @@ plots_list <- plot_clusters(
 
 ## All functions
 
+- [`change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)
+  : Change points in each tag's behaviour
 - [`check_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/check_tag_fate.md)
   : Check a depth record for signs of the tag's fate
 - [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
@@ -593,6 +595,8 @@ plots_list <- plot_clusters(
   : Import depth statistics and combine with PC scores
 - [`compare_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_clusters.md)
   : Compare two clusterings of the same days
+- [`compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_groups.md)
+  : Differences between groups of tags
 - [`create_depth_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/create_depth_stats.md)
   : Create depth statistics
 - [`create_wavelet()`](https://calvinsbeale.github.io/FishDiveR/reference/create_wavelet.md)
@@ -603,6 +607,8 @@ plots_list <- plot_clusters(
   : Windows from sunrise to sunset and from sunset to sunrise
 - [`find_dives()`](https://calvinsbeale.github.io/FishDiveR/reference/find_dives.md)
   : Find the dives of a depth record
+- [`hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)
+  : Check the clusters with a hidden Markov model
 - [`import_tag_data()`](https://calvinsbeale.github.io/FishDiveR/reference/import_tag_data.md)
   : Load time-depth series data from csv file
 - [`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md)
@@ -624,6 +630,8 @@ plots_list <- plot_clusters(
   statistics
 - [`plot_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_TDR.md)
   : Plot the time-series depth dataset
+- [`plot_change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_change_points.md)
+  : Plot the change points of a tag
 - [`plot_cluster_TDR()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_cluster_TDR.md)
   : Plot the time-series depth records of the selected tag. Colour days
   by cluster
@@ -634,12 +642,22 @@ plots_list <- plot_clusters(
 - [`plot_clusters()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_clusters.md)
   : Plot the time-series depth records of the days closest to the centre
   of each cluster
+- [`plot_compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_compare_groups.md)
+  : Plot the differences between groups of tags
 - [`plot_dive_shapes()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dive_shapes.md)
   : Plot the shapes of dives
+- [`plot_dvm()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dvm.md)
+  : Plot the diel vertical migration
+- [`plot_hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_hmm_check.md)
+  : Plot the HMM check
 - [`plot_individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_individual_consistency.md)
   : Plot the consistency between individuals
+- [`plot_sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_sample_size.md)
+  : Plot how many days and tags are needed
 - [`plot_tag_fate()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_tag_fate.md)
   : Plot a tag's depth record with the periods found by check_tag_fate()
+- [`plot_temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_temperature_preference.md)
+  : Plot temperature preference
 - [`plot_thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_thermal_structure.md)
   : Plot the water column of a tag by day
 - [`plot_time_at()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_time_at.md)
@@ -652,6 +670,8 @@ plots_list <- plot_clusters(
   : Read a tag's daily GPS positions
 - [`read_psat_series()`](https://calvinsbeale.github.io/FishDiveR/reference/read_psat_series.md)
   : Read the depth time series of a pop-up satellite archival tag
+- [`read_thermal()`](https://calvinsbeale.github.io/FishDiveR/reference/read_thermal.md)
+  : Read a tag's saved water column
 - [`regularise_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/regularise_archive.md)
   : Put a depth record on a regular time grid, filling short gaps
 - [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
@@ -660,6 +680,8 @@ plots_list <- plot_clusters(
   : One table of the results, with a row per day
 - [`run_app()`](https://calvinsbeale.github.io/FishDiveR/reference/run_app.md)
   : Launch the FishDiveR app
+- [`sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md)
+  : How many days and tags are needed
 - [`sampling_report()`](https://calvinsbeale.github.io/FishDiveR/reference/sampling_report.md)
   [`print(`*`<sampling_report>`*`)`](https://calvinsbeale.github.io/FishDiveR/reference/sampling_report.md)
   : Report irregular sampling in a depth record
@@ -667,12 +689,14 @@ plots_list <- plot_clusters(
   : Perform k selection
 - [`surface_drift()`](https://calvinsbeale.github.io/FishDiveR/reference/surface_drift.md)
   : Estimate a drifting surface offset of the depths
+- [`temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md)
+  : Temperature preference
 - [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
   : Describe the water column from a tag's temperature records
 - [`thin_archive()`](https://calvinsbeale.github.io/FishDiveR/reference/thin_archive.md)
   : Thin a depth record to a longer sampling interval
 - [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
-  : Depth and movement at dawn and dusk
+  : Depth and movement at dawn and dusk, and diel vertical migration
 
 # Articles
 

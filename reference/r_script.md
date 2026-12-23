@@ -18,6 +18,10 @@ r_script(
   seed = NULL,
   GPS = NULL,
   moon = TRUE,
+  changes = TRUE,
+  preference = TRUE,
+  hmm = TRUE,
+  sample_size = TRUE,
   output = FALSE
 )
 ```
@@ -53,6 +57,37 @@ r_script(
   Logical. If FALSE, the script leaves the moon out of the results
   table, methods text and report (see
   [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)).
+
+- changes:
+
+  If TRUE (the default), the script finds the change points in each
+  tag's behaviour (see
+  [`change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)),
+  for days rather than windows; or a list of its `penalty` and
+  `min_days`, e.g. `list(penalty = 2)`; or FALSE to leave them out.
+
+- preference:
+
+  If TRUE (the default), the script measures the temperature preference
+  (see
+  [`temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md))
+  of tags with a water column; or a list of its `class_width`, e.g.
+  `list(class_width = 2)`; or FALSE to leave it out.
+
+- hmm:
+
+  Logical. If TRUE (the default), the script checks the clusters with a
+  hidden Markov model (see
+  [`hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)),
+  for k-means results of days.
+
+- sample_size:
+
+  If TRUE (the default), the script finds the days and tags needed to
+  describe the time budgets (see
+  [`sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md));
+  or a list of its `target`, e.g. `list(target = 0.8)`; or FALSE to
+  leave them out.
 
 - output:
 
@@ -99,7 +134,7 @@ cat(r_script(filepath, "data"))
 #> # This script repeats an analysis of animal diving behaviour with the FishDiveR
 #> # R package (Beale et al. 2026, Movement Ecology 14: 8,
 #> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step
-#> # used. It was written by FishDiveR's r_script() on 2026-12-21 with FishDiveR
+#> # used. It was written by FishDiveR's r_script() on 2026-12-23 with FishDiveR
 #> # 1.6.0.9000, from the settings saved with the results.
 #> #
 #> # What it does:
@@ -307,6 +342,39 @@ cat(r_script(filepath, "data"))
 #> )
 #> sequences
 #> 
+#> # change_points() finds the days on which each tag's daily statistics shift to
+#> # a new level and stay there, such as the start of a migration, and splits each
+#> # record into segments between them. A higher penalty finds fewer.
+#> changes <- change_points(
+#>   results = results,
+#>   output = TRUE,
+#>   output_folder = project
+#> )
+#> changes$changes
+#> 
+#> # sample_size() finds how many days of each record, and how many tags, are
+#> # needed to describe the time budgets (the percentage of days in each cluster):
+#> # how close blocks of consecutive days come to the whole record.
+#> needed <- sample_size(
+#>   results = results,
+#>   seed = 1,
+#>   output = TRUE,
+#>   output_folder = project
+#> )
+#> needed$summary
+#> 
+#> # hmm_check() fits a hidden Markov model, which allows for each day depending
+#> # on the day before, with as many states as clusters, and compares its states
+#> # with the clusters.
+#> hmm <- hmm_check(
+#>   kmeans_result = kmeans_result,
+#>   kmeans_data = kmeans_data,
+#>   output = TRUE,
+#>   output_folder = project
+#> )
+#> hmm$summary
+#> hmm$clusters
+#> 
 #> methods <- methods_text(
 #>   data_folder = project,
 #>   tag_vector = tags,
@@ -356,6 +424,16 @@ cat(r_script(filepath, "data"))
 #> # The chance of each cluster on the next day, and the clusters in each month
 #> plot_cluster_sequences(sequences)
 #> plot_cluster_sequences(sequences, type = "months")
+#> 
+#> # How close blocks of days, and subsets of tags, come to the time budget
+#> plot_sample_size(needed)
+#> 
+#> # Each day's cluster and HMM state, and each cluster's days in each state
+#> plot_hmm_check(hmm)
+#> plot_hmm_check(hmm, type = "agreement")
+#> 
+#> # Each tag's daily statistics, with the change points
+#> for (tag in tags) print(plot_change_points(changes, tag = tag))
 #> 
 #> # The percentage of days of each moon phase in each cluster
 #> plot_cluster_moon(results)

@@ -100,6 +100,184 @@
   with the plot, each tag’s PSi and the repeatability of the daily
   statistics.
 
+### Differences between groups
+
+- New
+  [`compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_groups.md)
+  tests whether groups of tags, such as females and males, sites or
+  seasons, use the clusters differently and differ in their daily
+  statistics, with each tag as the unit, as days of the same animal
+  aren’t independent. Cluster use is compared by PERMANOVA
+  (Anderson 2001) on the Bray-Curtis dissimilarities between the tags’
+  percentages of days in each cluster, and each daily statistic by a
+  one-way analysis of variance of the tags’ means. The p-values come
+  from dividing the tags into groups of the same sizes in every possible
+  way where there are up to 10,000 ways, otherwise in 999 random ways,
+  and the smallest p each test could give is shown, as with few tags p
+  can’t be small however different the groups.
+- New
+  [`plot_compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_compare_groups.md)
+  plots each group’s use of the clusters, or each tag’s mean of the
+  daily statistics by group.
+- The groups are kept in `tag_groups.csv` in the project folder: a
+  `tag_ID` column and one column per grouping.
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section for each grouping with at least 2 groups, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include them (new `groups` argument to leave them out).
+- In the app, step 7 has a **Differences between groups** card, where
+  you add groupings and type each tag’s group, with the plots and tests.
+
+### Diel vertical migration
+
+- [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
+  gives each day’s type of diel vertical migration: `"normal"` (deeper
+  by day), `"reverse"` (deeper by night) or `"none"`. The day’s real
+  records in the day (sunrise to sunset) and at night (from the end of
+  dusk to the start of dawn), leaving out dawn and dusk, are averaged in
+  hourly bins (`dvm_bin_minutes`), and the bins, rather than the
+  records, which aren’t independent, are compared by a Wilcoxon rank-sum
+  test. A day is a normal or reverse migration where the median depths
+  of the day’s and the night’s bins differ by at least 10 m
+  (`dvm_min_difference`) with p below 0.05 (`dvm_alpha`). New daily
+  columns `dvm_difference` (day minus night, m), `dvm_p` and `dvm_type`.
+- New
+  [`plot_dvm()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dvm.md)
+  plots each day’s difference coloured by its type, or, given the
+  results table, the percentage of the days in each cluster of each
+  type.
+- [`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md)
+  adds the new columns,
+  [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  adds the types to its table of dawn and dusk in each cluster with the
+  plot, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include them.
+- In the app, step 4’s tick box is now **Describe dawn, dusk and
+  migration**, with **Migration bins (min)** and **Smallest migration
+  (m)**, and a plot of each day’s migration for the tag shown. Step 7
+  has a **Diel vertical migration by cluster** plot.
+
+### Change points
+
+- New
+  [`change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)
+  finds the days on which each tag’s daily statistics shift to a new
+  level and stay there, such as the start of a migration, a change of
+  habitat or the end of a season, and splits each record into segments
+  between them. The statistics are scaled by their day-to-day noise and
+  the changes in their mean found by PELT (Killick et al. 2012), with a
+  penalty for each change (`penalty`, a multiple of the Bayesian
+  information criterion’s) and segments of at least `min_days` days.
+  Each change gives the statistic that shifted most and the main cluster
+  either side; each segment, its means and its days in each cluster.
+- New
+  [`plot_change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_change_points.md)
+  plots a tag’s daily statistics with each segment’s mean and the
+  changes.
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section on change points, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include them; their new `changes` argument takes the settings, or
+  FALSE to leave them out. Change points need days, not windows.
+- In the app, step 7 has a **Change points** card, with the penalty and
+  shortest segment, which the report, methods text and R script also
+  use.
+
+### Temperature preference
+
+- New
+  [`temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md)
+  measures whether the animal spent more or less time at each
+  temperature than the water column it moved through offered, by Manly’s
+  selection ratios (Manly et al. 2002), for each tag (and all tags
+  together) or for the days of each cluster. The water available each
+  day is the depth bins of its temperature profile from
+  [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md),
+  from the shallowest to the deepest reached, each counted once; its use
+  is the time in each. Both are put in temperature classes
+  (`class_width`, 1 °C by default). The intervals come from resampling
+  days (and, with at least 5 tags, tags), with a Bonferroni correction,
+  and each class is selected, avoided or neither.
+- New
+  [`plot_temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_temperature_preference.md)
+  plots each class’s selection ratio with its interval, for each tag or
+  cluster.
+- [`read_thermal()`](https://calvinsbeale.github.io/FishDiveR/reference/read_thermal.md)
+  is exported, to read a tag’s saved water column.
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section on temperature preference, by tag and by cluster, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include it; their new `preference` argument takes the class width, or
+  FALSE to leave it out.
+- In the app, step 7 has a **Temperature preference** card, for each tag
+  or each cluster, with the class width, which the report, methods text
+  and R script also use.
+
+### A check with a hidden Markov model
+
+- New
+  [`hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)
+  fits a hidden Markov model (Langrock et al. 2012), which allows for
+  each day’s behaviour depending on the day before, with as many states
+  as clusters, and compares its states with the k-means clusters: a
+  check that the clusters don’t depend on treating days as independent.
+  It is fitted by the EM algorithm to the principal components of the
+  standardised data k-means clustered that explain 90% of their variance
+  (`variance`), starting from the clusters, with each tag’s days a
+  sequence broken where days are missing, and each day’s state found by
+  the Viterbi algorithm. It gives the agreement (the percentage of days
+  in their cluster’s state, and the adjusted Rand index), each state’s
+  chance of lasting another day and mean duration, and the BIC of the
+  model against the same states without dependence between days.
+- New
+  [`plot_hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_hmm_check.md)
+  plots each day’s cluster and state, or each cluster’s days in each
+  state.
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section on the check, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include it; their new `hmm` argument leaves it out. The check needs
+  days, not windows, and k-means results rather than classified days.
+- In the app, step 7 has a **Check with a hidden Markov model** card.
+
+### How many days and tags are needed
+
+- New
+  [`sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md)
+  measures how many days of a record, and how many tags, are needed to
+  describe the time budget (the percentage of days in each cluster).
+  Every block of consecutive days of each tag is compared with the whole
+  record by the proportional similarity index (Bolnick et al. 2002),
+  giving the shortest block whose mean PSi reaches `target` (0.9 by
+  default), and the shortest that reaches it in 95% of blocks. With at
+  least 3 tags, the time budget of subsets of tags is compared with that
+  of all tags in the same way. The comparison is with the records in
+  hand, so where the days needed are close to a record’s length, a
+  longer record would probably have changed its time budget.
+- New
+  [`plot_sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_sample_size.md)
+  plots the PSi against the number of days, or of tags.
+- [`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+  has a section on the days and tags needed, and
+  [`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+  and
+  [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
+  include it; their new `sample_size` argument takes the target, or
+  FALSE to leave it out.
+- In the app, step 7 has a **How many days and tags are needed** card,
+  with the target, which the report, methods text and R script also use.
+
 ## FishDiveR 1.6.0
 
 ### Correcting the surface offset

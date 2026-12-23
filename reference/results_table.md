@@ -81,9 +81,9 @@ daily dive summary of
 [`thermal_structure()`](https://calvinsbeale.github.io/FishDiveR/reference/thermal_structure.md)
 (its columns starting 'thermal\_'), dawn and dusk of
 [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
-(its columns starting 'twilight\_') and the moon ('moon_illumination',
-'moon_phase', 'moon_phase_name' and, with GPS files,
-'moon_up_night_pct'; see
+(its columns starting 'twilight\_', and the diel vertical migration,
+starting 'dvm\_') and the moon ('moon_illumination', 'moon_phase',
+'moon_phase_name' and, with GPS files, 'moon_up_night_pct'; see
 [`moon_by_day()`](https://calvinsbeale.github.io/FishDiveR/reference/moon_by_day.md)).
 
 ## Examples

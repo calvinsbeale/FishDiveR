@@ -72,5 +72,5 @@ pc_scores <- pca_scores(
   output_folder = tempdir(),
   verbose = TRUE
 )
-#> Output file: /tmp/Rtmpt3PvtV/data/4_PCA/pc_scores.rds
+#> Output file: /tmp/RtmppZSdN9/data/4_PCA/pc_scores.rds
 ```

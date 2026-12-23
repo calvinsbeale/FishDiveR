@@ -24,6 +24,11 @@ results_report(
   moon = TRUE,
   sequences = TRUE,
   consistency = TRUE,
+  groups = TRUE,
+  changes = TRUE,
+  preference = TRUE,
+  hmm = TRUE,
+  sample_size = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -90,6 +95,46 @@ results_report(
   individuals (see
   [`individual_consistency()`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md)),
   for more than one tag.
+
+- groups:
+
+  Logical. If TRUE (the default), the report has the differences between
+  groups of tags (see
+  [`compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_groups.md))
+  for each grouping in 'tag_groups.csv' in `data_folder` with at least 2
+  groups.
+
+- changes:
+
+  If TRUE (the default), the report has the change points in each tag's
+  behaviour (see
+  [`change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)),
+  for days rather than windows, with its default settings; or a list of
+  its `penalty` and `min_days`, e.g. `list(penalty = 2)`; or FALSE to
+  leave them out.
+
+- preference:
+
+  If TRUE (the default), the report has the temperature preference (see
+  [`temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md))
+  of tags with a water column, by tag and by cluster, with its default
+  class width; or a list of its `class_width`, e.g.
+  `list(class_width = 2)`; or FALSE to leave it out.
+
+- hmm:
+
+  Logical. If TRUE (the default), the report has a check of the clusters
+  with a hidden Markov model (see
+  [`hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)),
+  for k-means results of days.
+
+- sample_size:
+
+  If TRUE (the default), the report has the days and tags needed to
+  describe the time budgets (see
+  [`sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md)),
+  with its default target; or a list of its `target`, e.g.
+  `list(target = 0.8)`; or FALSE to leave them out.
 
 - palette:
 

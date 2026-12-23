@@ -314,21 +314,25 @@ and the temperature the animal experienced (see
 with the depth bins, the records a bin needs, the reference depth, the
 change that ends the mixed layer, the least change that counts as a
 thermocline, and the largest gap in a profile to measure across. The
-water column isn’t clustered either. Tick **Describe dawn and dusk** to
-describe each day’s dawn and dusk (see
+water column isn’t clustered either. Tick **Describe dawn, dusk and
+migration** to describe each day’s dawn and dusk (see
 [`?twilight_stats`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)):
 the mean depth and vertical speed at night, at dawn, in the day and at
 dusk, how far the depth changes across each dawn and dusk, and when, in
-minutes from sunrise or sunset. Dawn and dusk come from each tag’s GPS
-file, with the twilight chosen (civil, nautical or astronomical), or
-from the fixed sunrise and sunset times set there and the fixed
-twilight’s length for tags without one. **Compare over (h)** sets how
-long before and after each dawn and dusk the mean depths are compared
-over, and **Smallest change to time (m)** the smallest change in depth
-that is timed. Tags imported with windows are skipped, and dawn and dusk
-aren’t clustered. Select a tag to view its statistics, its dives by day,
-with a plot of their shapes, each dive, its water column, plotted by
-day, or its dawn and dusk, with the depth around sunrise and sunset.
+minutes from sunrise or sunset, and each day’s diel vertical migration:
+normal (deeper by day), reverse (deeper by night) or none, from the
+day’s and the night’s records averaged in bins of **Migration bins
+(min)**, which must differ by at least **Smallest migration (m)**. Dawn
+and dusk come from each tag’s GPS file, with the twilight chosen (civil,
+nautical or astronomical), or from the fixed sunrise and sunset times
+set there and the fixed twilight’s length for tags without one.
+**Compare over (h)** sets how long before and after each dawn and dusk
+the mean depths are compared over, and **Smallest change to time (m)**
+the smallest change in depth that is timed. Tags imported with windows
+are skipped, and dawn and dusk aren’t clustered. Select a tag to view
+its statistics, its dives by day, with a plot of their shapes, each
+dive, its water column, plotted by day, or its dawn, dusk and migration,
+with the depth around sunrise and sunset.
 
 ### 5. PCA
 
@@ -392,17 +396,50 @@ do, lower the more it specialises), compared with simulations in which
 behaviours last about as long as in the records, and the repeatability
 between tags of the daily depth statistics (see
 [`?individual_consistency`](https://calvinsbeale.github.io/FishDiveR/reference/individual_consistency.md));
-each tag’s values can be downloaded. **Clusters by moon phase** shows
-the percentage of days of each phase of the moon in each cluster, to see
-whether a behaviour follows the moon. **Water column by cluster** plots
-a tag’s daily temperature profiles, with the mixed layer depth, the
-thermocline and each day’s cluster, for tags whose water column was
-described in step 4. **Dive shapes by cluster** plots the percentage of
-the dives in each cluster that are V-shaped, U-shaped and square, with
-the percentage with wiggles, for tags whose dives were found in step 4.
-**Dawn and dusk by cluster** plots the median depth around sunrise and
-sunset of the days in each cluster, with dawn and dusk shaded, for tags
-whose dawn and dusk were described in step 4.
+each tag’s values can be downloaded. **Differences between groups**
+tests whether groups of tags, such as females and males, sites or
+seasons, use the clusters differently and differ in their daily
+statistics, with each tag as the unit (see
+[`?compare_groups`](https://calvinsbeale.github.io/FishDiveR/reference/compare_groups.md)):
+add a grouping, type each tag’s group in the table, and choose the
+grouping to compare. The groups are saved in `tag_groups.csv` in the
+project folder, and the report has a section for each grouping. **How
+many days and tags are needed** shows how close the time budget of
+shorter blocks of each record, or of fewer tags, comes to that of the
+whole data, and how many days or tags reach a chosen similarity (see
+[`?sample_size`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md)).
+**Check with a hidden Markov model** fits a model that allows for each
+day depending on the day before, with as many states as clusters, and
+shows each day’s cluster and state, or each cluster’s days in each
+state, with the agreement and whether the behaviours persist from day to
+day more than chance (see
+[`?hmm_check`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)).
+**Change points** finds the days on which each tag’s daily statistics
+shift to a new level and stay there, such as the start of a migration
+(see
+[`?change_points`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)),
+and plots a tag’s statistics with each segment’s mean; **Penalty**
+(higher finds fewer changes) and **Shortest segment (days)** are used by
+the report, methods text and R script too, and the changes and segments
+can be downloaded. **Clusters by moon phase** shows the percentage of
+days of each phase of the moon in each cluster, to see whether a
+behaviour follows the moon. **Water column by cluster** plots a tag’s
+daily temperature profiles, with the mixed layer depth, the thermocline
+and each day’s cluster, for tags whose water column was described in
+step 4. **Temperature preference** plots Manly’s selection ratio of each
+temperature class, the share of the time at it divided by its share of
+the water the animal reached, with its interval, for each tag or the
+days of each cluster (see
+[`?temperature_preference`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md));
+its **Class width** is used by the report, methods text and R script
+too. **Dive shapes by cluster** plots the percentage of the dives in
+each cluster that are V-shaped, U-shaped and square, with the percentage
+with wiggles, for tags whose dives were found in step 4. **Dawn and dusk
+by cluster** plots the median depth around sunrise and sunset of the
+days in each cluster, with dawn and dusk shaded, for tags whose dawn and
+dusk were described in step 4. **Diel vertical migration by cluster**
+plots the percentage of the days in each cluster with a normal, reverse
+or no migration.
 
 **Results table, methods and report** downloads one table with a row per
 day (tag, date, cluster, position, statistics, principal component

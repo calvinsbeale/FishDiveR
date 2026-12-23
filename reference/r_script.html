@@ -67,6 +67,10 @@ tag.</p>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  GPS <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  moon <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  changes <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  preference <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  hmm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  sample_size <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -102,6 +106,32 @@ and diel statistics. Defaults to those in the project's
 <dt id="arg-moon">moon<a class="anchor" aria-label="anchor" href="#arg-moon"></a></dt>
 <dd><p>Logical. If FALSE, the script leaves the moon out of the
 results table, methods text and report (see <code><a href="results_table.html">results_table()</a></code>).</p></dd>
+
+
+<dt id="arg-changes">changes<a class="anchor" aria-label="anchor" href="#arg-changes"></a></dt>
+<dd><p>If TRUE (the default), the script finds the change points
+in each tag's behaviour (see <code><a href="change_points.html">change_points()</a></code>), for days rather than
+windows; or a list of its <code>penalty</code> and <code>min_days</code>, e.g.
+<code>list(penalty = 2)</code>; or FALSE to leave them out.</p></dd>
+
+
+<dt id="arg-preference">preference<a class="anchor" aria-label="anchor" href="#arg-preference"></a></dt>
+<dd><p>If TRUE (the default), the script measures the
+temperature preference (see <code><a href="temperature_preference.html">temperature_preference()</a></code>) of tags with a
+water column; or a list of its <code>class_width</code>, e.g.
+<code>list(class_width = 2)</code>; or FALSE to leave it out.</p></dd>
+
+
+<dt id="arg-hmm">hmm<a class="anchor" aria-label="anchor" href="#arg-hmm"></a></dt>
+<dd><p>Logical. If TRUE (the default), the script checks the clusters
+with a hidden Markov model (see <code><a href="hmm_check.html">hmm_check()</a></code>), for k-means results of
+days.</p></dd>
+
+
+<dt id="arg-sample-size">sample_size<a class="anchor" aria-label="anchor" href="#arg-sample-size"></a></dt>
+<dd><p>If TRUE (the default), the script finds the days and
+tags needed to describe the time budgets (see <code><a href="sample_size.html">sample_size()</a></code>); or a list
+of its <code>target</code>, e.g. <code>list(target = 0.8)</code>; or FALSE to leave them out.</p></dd>
 
 
 <dt id="arg-output">output<a class="anchor" aria-label="anchor" href="#arg-output"></a></dt>
@@ -143,7 +173,7 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # This script repeats an analysis of animal diving behaviour with the FishDiveR</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # R package (Beale et al. 2026, Movement Ecology 14: 8,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-21 with FishDiveR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # used. It was written by FishDiveR's r_script() on 2026-12-23 with FishDiveR</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 1.6.0.9000, from the settings saved with the results.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # What it does:</span>
@@ -351,6 +381,39 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> sequences</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # change_points() finds the days on which each tag's daily statistics shift to</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # a new level and stay there, such as the start of a migration, and splits each</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # record into segments between them. A higher penalty finds fewer.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> changes &lt;- change_points(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   results = results,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> changes$changes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # sample_size() finds how many days of each record, and how many tags, are</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # needed to describe the time budgets (the percentage of days in each cluster):</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # how close blocks of consecutive days come to the whole record.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> needed &lt;- sample_size(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   results = results,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   seed = 1,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> needed$summary</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # hmm_check() fits a hidden Markov model, which allows for each day depending</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # on the day before, with as many states as clusters, and compares its states</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # with the clusters.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> hmm &lt;- hmm_check(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   kmeans_result = kmeans_result,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   kmeans_data = kmeans_data,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output = TRUE,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output_folder = project</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> hmm$summary</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> hmm$clusters</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> methods &lt;- methods_text(</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   data_folder = project,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   tag_vector = tags,</span>
@@ -400,6 +463,16 @@ k-means.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # The chance of each cluster on the next day, and the clusters in each month</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_sequences(sequences)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_sequences(sequences, type = "months")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # How close blocks of days, and subsets of tags, come to the time budget</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_sample_size(needed)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Each day's cluster and HMM state, and each cluster's days in each state</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_hmm_check(hmm)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> plot_hmm_check(hmm, type = "agreement")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Each tag's daily statistics, with the change points</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> for (tag in tags) print(plot_change_points(changes, tag = tag))</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # The percentage of days of each moon phase in each cluster</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> plot_cluster_moon(results)</span>

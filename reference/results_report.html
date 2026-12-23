@@ -74,6 +74,11 @@ be opened anywhere, e.g. sent by email, without the project folder.</p>
 <span>  moon <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  sequences <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  consistency <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  groups <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  changes <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  preference <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  hmm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  sample_size <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  palette <span class="op">=</span> <span class="st">"default"</span>,</span>
 <span>  figures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tdr"</span>, <span class="st">"days"</span>, <span class="st">"stability"</span>, <span class="st">"wavelets"</span><span class="op">)</span>,</span>
 <span>  title <span class="op">=</span> <span class="st">"FishDiveR results"</span>,</span>
@@ -134,6 +139,39 @@ clusters follow each other (see <code><a href="cluster_sequences.html">cluster_s
 <dd><p>Logical. If TRUE (the default), the report has the
 consistency between individuals (see <code><a href="individual_consistency.html">individual_consistency()</a></code>), for
 more than one tag.</p></dd>
+
+
+<dt id="arg-groups">groups<a class="anchor" aria-label="anchor" href="#arg-groups"></a></dt>
+<dd><p>Logical. If TRUE (the default), the report has the
+differences between groups of tags (see <code><a href="compare_groups.html">compare_groups()</a></code>) for each
+grouping in 'tag_groups.csv' in <code>data_folder</code> with at least 2 groups.</p></dd>
+
+
+<dt id="arg-changes">changes<a class="anchor" aria-label="anchor" href="#arg-changes"></a></dt>
+<dd><p>If TRUE (the default), the report has the change points in
+each tag's behaviour (see <code><a href="change_points.html">change_points()</a></code>), for days rather than
+windows, with its default settings; or a list of its <code>penalty</code> and
+<code>min_days</code>, e.g. <code>list(penalty = 2)</code>; or FALSE to leave them out.</p></dd>
+
+
+<dt id="arg-preference">preference<a class="anchor" aria-label="anchor" href="#arg-preference"></a></dt>
+<dd><p>If TRUE (the default), the report has the temperature
+preference (see <code><a href="temperature_preference.html">temperature_preference()</a></code>) of tags with a water column,
+by tag and by cluster, with its default class width; or a list of its
+<code>class_width</code>, e.g. <code>list(class_width = 2)</code>; or FALSE to leave it out.</p></dd>
+
+
+<dt id="arg-hmm">hmm<a class="anchor" aria-label="anchor" href="#arg-hmm"></a></dt>
+<dd><p>Logical. If TRUE (the default), the report has a check of the
+clusters with a hidden Markov model (see <code><a href="hmm_check.html">hmm_check()</a></code>), for k-means
+results of days.</p></dd>
+
+
+<dt id="arg-sample-size">sample_size<a class="anchor" aria-label="anchor" href="#arg-sample-size"></a></dt>
+<dd><p>If TRUE (the default), the report has the days and tags
+needed to describe the time budgets (see <code><a href="sample_size.html">sample_size()</a></code>), with its
+default target; or a list of its <code>target</code>, e.g. <code>list(target = 0.8)</code>; or
+FALSE to leave them out.</p></dd>
 
 
 <dt id="arg-palette">palette<a class="anchor" aria-label="anchor" href="#arg-palette"></a></dt>

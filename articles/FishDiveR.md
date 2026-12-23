@@ -511,6 +511,45 @@ plot_thermal_structure(thermal)
 
 ![](FishDiveR_files/figure-html/thermal-1.png)
 
+[`temperature_preference()`](https://calvinsbeale.github.io/FishDiveR/reference/temperature_preference.md)
+asks whether the animal spent more or less time at each temperature than
+the water column it moved through offered. The water available each day
+is the profile’s depth bins from the shallowest to the deepest it
+reached, each counted once, and its use the time it spent in each; both
+are put in temperature classes (1 °C by default). Manly’s selection
+ratio (Manly et al. 2002, *Resource selection by animals*) is a class’s
+share of the time divided by its share of the water: above 1, the animal
+spent more time at that temperature than the water offered. Consecutive
+records aren’t independent, so the intervals come from resampling days
+(and, with at least 5 tags, tags), with a Bonferroni correction for the
+number of classes, and a class is “selected” or “avoided” where its
+interval is above or below 1. `by = "cluster"`, with the results table,
+gives the ratios for the days of each cluster. The water available is
+only what the animal reached, and time at a temperature is also time at
+a depth, so a preference may be for the depth rather than the
+temperature.
+
+``` r
+
+preference <- temperature_preference(thermal, seed = 1)
+preference$selection[, c("temperature", "available", "used", "ratio", "lower", "upper", "preference")]
+#>   temperature  available       used     ratio     lower    upper preference
+#> 1    18 to 19 50.9987313 44.1434940 0.8655802 0.7675494 1.068652       none
+#> 2    19 to 20  0.5129048  0.5432863 1.0592341 0.8832984 1.230716       none
+#> 3    20 to 21  0.2564524  0.4180440 1.6301037 1.5457722 1.712300   selected
+#> 4    21 to 22  0.5129048  0.9060858 1.7665769 1.6320361 1.904612   selected
+#> 5    22 to 23  0.2564524  0.5505852 2.1469293 2.0333565 2.263452   selected
+#> 6    23 to 24  0.3830347  0.7605785 1.9856647 1.5517721 2.208246   selected
+#> 7    24 to 25 47.0795195 52.6779262 1.1189138 0.9327639 1.384343       none
+plot_temperature_preference(preference)
+```
+
+![](FishDiveR_files/figure-html/temperature-preference-1.png)
+
+The made-up water column’s temperature follows depth alone, so here the
+ratios only show where the animal spent its time: more in the 20 to 24
+°C classes of the thermocline than their thin share of the water column.
+
 ### Dawn and dusk
 
 Many animals change depth at dawn and dusk.
@@ -578,6 +617,47 @@ comes back up at dusk. On 8 and 9 January it does the reverse, rising by
 to time. It moves within 6 minutes of sunrise, and 12 to 16 minutes
 before sunset. Over all its days the plot mixes these behaviours; given
 the results table, it plots the days of each cluster separately.
+
+[`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
+also gives each day’s type of diel vertical migration. The day’s real
+records in the day (sunrise to sunset) and at night (from the end of
+dusk to the start of dawn), leaving out dawn and dusk, are averaged in
+hourly bins, and the bins compared by a Wilcoxon rank-sum test:
+consecutive records are far from independent, so comparing the records
+themselves would find a difference on almost every day. `dvm_difference`
+is the median depth of the day’s bins minus the night’s, positive when
+deeper by day. A day is `"normal"` where the day is at least 10 m deeper
+(`dvm_min_difference`) with p below 0.05 (`dvm_alpha`), `"reverse"`
+where the night is as much deeper, and `"none"` otherwise. Hourly bins
+aren’t fully independent either, so p is a guide rather than an exact
+test, and the difference is worth looking at as well as the type.
+[`plot_dvm()`](https://calvinsbeale.github.io/FishDiveR/reference/plot_dvm.md)
+plots each day’s difference, coloured by its type, or, given the results
+table, the types of the days in each cluster.
+
+``` r
+
+twilight$daily[, c("date_only", "dvm_difference", "dvm_p", "dvm_type")]
+#>     date_only dvm_difference        dvm_p dvm_type
+#> 1  2000-01-01   229.68633333 2.492869e-05   normal
+#> 2  2000-01-02    -0.06916667 3.410678e-01     none
+#> 3  2000-01-03     0.07333333 1.000000e+00     none
+#> 4  2000-01-04   190.91250000 2.492869e-05   normal
+#> 5  2000-01-05   216.35916667 2.492869e-05   normal
+#> 6  2000-01-06   181.96166667 2.492869e-05   normal
+#> 7  2000-01-07   184.49583333 3.167857e-05   normal
+#> 8  2000-01-08   -70.13166667 1.006219e-04  reverse
+#> 9  2000-01-09   -72.16871212 4.014238e-05  reverse
+#> 10 2000-01-10     0.20500000 8.918355e-01     none
+plot_dvm(twilight)
+```
+
+![](FishDiveR_files/figure-html/dvm-1.png)
+
+The example tag is about 180 to 230 m deeper by day on five days, a
+normal migration, and about 70 m deeper by night on 8 and 9 January, a
+reverse one. On the other three days it is no deeper by day than by
+night.
 
 ## 4. Principal component analysis
 
@@ -704,6 +784,83 @@ stability$clusters
 #> 3       3    2 1.0000000 0.000000        1.000  0.0000000 highly stable
 #> 4       4    5 0.9458333 0.112374        0.915  0.1755443 highly stable
 ```
+
+### A check with a hidden Markov model
+
+K-means treats each day on its own, but an animal tends to stay in a
+behaviour for several days.
+[`hmm_check()`](https://calvinsbeale.github.io/FishDiveR/reference/hmm_check.md)
+fits a hidden Markov model (Langrock et al. 2012, *Ecology*
+93:2336-2342), which allows for each day’s behaviour depending on the
+day before, with as many states as clusters, and compares its states
+with the clusters. It is fitted to the principal components of the
+standardised data k-means clustered that explain 90% of their variance,
+starting from the clusters, so state 1 starts as cluster 1, and each
+tag’s days are a sequence, broken where days are missing. The agreement
+is the percentage of days in their cluster’s state, and the adjusted
+Rand index (1 for the same groups of days, about 0 for chance). The same
+states are also fitted without the dependence between days, and a lower
+Bayesian information criterion (BIC) for the HMM shows the behaviours
+persist from day to day more than chance. Where the two differ, neither
+is necessarily right: the HMM uses the days either side, which helps
+where behaviours last several days.
+
+``` r
+
+hmm <- hmm_check(kmeans_result, kmeans_data)
+hmm$summary[, c("days", "components", "agree", "adjusted_rand", "bic_hmm", "bic_mixture")]
+#>   days components agree adjusted_rand  bic_hmm bic_mixture
+#> 1   10          3   100             1 82.44676       64.18
+hmm$clusters
+#>   cluster days agree state_days stay_kmeans stay_hmm duration_hmm
+#> 1       1    2   100          2         0.5      0.5          2.0
+#> 2       2    1   100          1          NA       NA           NA
+#> 3       3    2   100          2         0.5      0.5          2.0
+#> 4       4    5   100          5         0.6      0.6          2.5
+plot_hmm_check(hmm)
+```
+
+![](FishDiveR_files/figure-html/hmm-check-1.png)
+
+The HMM’s states are the same days as the clusters on all ten days. Ten
+days are too few for the BIC to favour the dependence between days: the
+HMM has 12 more values to estimate, the chances of moving between the
+four states. With records of weeks or months, the check is more telling.
+
+### How many days and tags are needed
+
+[`sample_size()`](https://calvinsbeale.github.io/FishDiveR/reference/sample_size.md)
+measures how many days of a record are needed to describe a tag’s time
+budget, the percentage of its days in each cluster. Every block of
+consecutive days is compared with the whole record by the proportional
+similarity index (PSi; Bolnick et al. 2002, *Ecology* 83:2936-2941),
+which is 1 for the same time budget and 0 for none in common. Blocks of
+consecutive days are what a shorter deployment would give. The days
+needed is the shortest block whose mean PSi reaches 0.9 (`target`), and
+the days needed in most blocks the shortest that reaches it in 95% of
+blocks. With at least 3 tags, it also compares the time budget of
+subsets of tags with that of all tags, to show how many tags are needed.
+
+It takes the results table from
+[`results_table()`](https://calvinsbeale.github.io/FishDiveR/reference/results_table.md),
+which gives each day’s cluster:
+
+``` r
+
+needed <- sample_size(results_table(kmeans_result, kmeans_data))
+needed$summary
+#>   tag_ID days days_needed days_needed_most clusters
+#> 1   data   10           9                9        4
+plot_sample_size(needed)
+```
+
+![](FishDiveR_files/figure-html/sample-size-1.png)
+
+The example’s 10 days need 9 to reach a PSi of 0.9: its time budget
+hadn’t settled before the end of the record, so a longer record would
+probably have changed it. The comparison is only with the days in hand,
+so it can show when a record is too short, but not that a long record is
+long enough for behaviour that changes with the season.
 
 ## 6. Plot the results
 
@@ -854,6 +1011,94 @@ plot_individual_consistency(consistency)
 With five days each and few changes of behaviour, the two halves’
 difference could be chance (`is_p`), as expected.
 
+### Differences between groups
+
+[`compare_groups()`](https://calvinsbeale.github.io/FishDiveR/reference/compare_groups.md)
+tests whether groups of tags, such as females and males, sites or
+seasons, use the clusters differently and differ in their daily
+statistics. Days of the same animal aren’t independent, so each tag
+counts once: cluster use is compared by PERMANOVA (Anderson 2001,
+*Austral Ecology* 26:32-46) on the Bray-Curtis dissimilarities between
+the tags’ percentages of days in each cluster, and each daily statistic
+by a one-way analysis of variance of the tags’ means. The p-values come
+from dividing the tags into groups of the same sizes in other ways, so
+with few tags p can’t be small, however different the groups: with 3
+tags in each of 2 groups it can’t be below 0.1. `min_p` gives the
+smallest p each test could give. The groups can be kept in
+`tag_groups.csv` in the project folder, with a `tag_ID` column and a
+column for each grouping, and
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+then has a section for each.
+
+Here each pair of the example’s days stands in for a tag, and the first
+three tags for one site, to show the output.
+
+``` r
+
+five_tags <- results
+five_tags$tag_ID <- paste0("tag_", rep(1:5, each = 2))
+groups <- data.frame(tag_ID = paste0("tag_", 1:5), site = c("A", "A", "A", "B", "B"))
+comparison <- compare_groups(five_tags, groups, min_days = 2)
+comparison$tests
+#>                 test tags  statistic         r2   p min_p exact
+#> 1           clusters    5  6.2571429 0.67592593 0.1   0.1  TRUE
+#> 2         depth.mean    5  0.2385310 0.07365408 0.7   0.1  TRUE
+#> 3           depth.sd    5  0.4032687 0.11849451 0.8   0.1  TRUE
+#> 4          depth.max    5  0.1460287 0.04641685 0.8   0.1  TRUE
+#> 5        mean.abs_vv    5 85.7177448 0.96618489 0.1   0.1  TRUE
+#> 6 surface_proportion    5  2.8113011 0.48376449 0.2   0.1  TRUE
+plot_compare_groups(comparison)
+```
+
+![](FishDiveR_files/figure-html/compare-groups-1.png)
+
+There are only 10 ways to divide 5 tags into groups of 3 and 2, so no
+p-value can be below 0.1.
+
+### Change points
+
+Clusters say what each day looks like;
+[`change_points()`](https://calvinsbeale.github.io/FishDiveR/reference/change_points.md)
+says when a lasting change began, such as the start of a migration, a
+change of habitat or the end of a season. Each tag’s daily statistics
+are scaled by their day-to-day noise (the median absolute difference
+between consecutive days, which, unlike the standard deviation, isn’t
+inflated by the changes), and the days on which their mean shifts are
+found by PELT (pruned exact linear time; Killick et al. 2012, *Journal
+of the American Statistical Association* 107:1590-1598). PELT finds the
+segments that fit best, with a penalty for each change: `penalty`
+multiplies the Bayesian information criterion’s, so a higher one finds
+fewer changes, and no segment is shorter than `min_days` (5 by default).
+A change is a shift in the average of the statistics, not of the
+cluster: a record that switches between two clusters every few days has
+none, while one that moves from mostly one cluster to mostly another has
+one. An animal often keeps a behaviour for a few days, so short runs of
+unusual days can also be found as changes: look at the plot.
+[`results_report()`](https://calvinsbeale.github.io/FishDiveR/reference/results_report.md)
+and
+[`methods_text()`](https://calvinsbeale.github.io/FishDiveR/reference/methods_text.md)
+include them, for days rather than windows.
+
+``` r
+
+changes <- change_points(results, min_days = 3)
+changes$changes
+#>   tag_ID       date days_before days_after           variable     before
+#> 1   data 2000-01-04           3          4 surface_proportion 0.68796296
+#> 2   data 2000-01-08           4          3        mean.abs_vv 0.09308883
+#>        after     shift cluster_before cluster_after
+#> 1 0.06822917 -70.93765              3             4
+#> 2 0.26460687  14.99320              4             1
+plot_change_points(changes)
+```
+
+![](FishDiveR_files/figure-html/change-points-1.png)
+
+The example tag’s ten days have two changes: from 4 January it spends 7%
+of its time near the surface, against 69% over the first three days,
+moving mostly from cluster 3 to 4, and from 8 January its mean vertical
+speed nearly triples, moving mostly to cluster 1.
+
 ### The moon
 
 Many species dive differently with the moon. With `data_folder`,
@@ -950,7 +1195,7 @@ model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = pro
 model
 #> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
 #> 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics
-#> Made with FishDiveR 1.6.0.9000 on 2026-12-21
+#> Made with FishDiveR 1.6.0.9000 on 2026-12-23
 #>  cluster days max_distance
 #>        1    2     1.135856
 #>        2    1     0.000000

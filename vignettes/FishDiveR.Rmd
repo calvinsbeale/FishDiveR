@@ -354,6 +354,20 @@ plot_hmm_check(hmm)
 
 The HMM's states are the same days as the clusters on all ten days. Ten days are too few for the BIC to favour the dependence between days: the HMM has 12 more values to estimate, the chances of moving between the four states. With records of weeks or months, the check is more telling.
 
+### How many days and tags are needed
+
+`sample_size()` measures how many days of a record are needed to describe a tag's time budget, the percentage of its days in each cluster. Every block of consecutive days is compared with the whole record by the proportional similarity index (PSi; Bolnick et al. 2002, *Ecology* 83:2936-2941), which is 1 for the same time budget and 0 for none in common. Blocks of consecutive days are what a shorter deployment would give. The days needed is the shortest block whose mean PSi reaches 0.9 (`target`), and the days needed in most blocks the shortest that reaches it in 95% of blocks. With at least 3 tags, it also compares the time budget of subsets of tags with that of all tags, to show how many tags are needed.
+
+It takes the results table from `results_table()`, which gives each day's cluster:
+
+```{r sample-size, fig.width = 7, fig.height = 4.5}
+needed <- sample_size(results_table(kmeans_result, kmeans_data))
+needed$summary
+plot_sample_size(needed)
+```
+
+The example's 10 days need 9 to reach a PSi of 0.9: its time budget hadn't settled before the end of the record, so a longer record would probably have changed it. The comparison is only with the days in hand, so it can show when a record is too short, but not that a long record is long enough for behaviour that changes with the season.
+
 ## 6. Plot the results
 
 `plot_cluster_TDR()` plots a tag's depth record with each day coloured by its cluster.

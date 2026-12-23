@@ -40,6 +40,9 @@
 #' @param hmm Logical. If TRUE (the default), the script checks the clusters
 #'   with a hidden Markov model (see [hmm_check()]), for k-means results of
 #'   days.
+#' @param sample_size If TRUE (the default), the script finds the days and
+#'   tags needed to describe the time budgets (see [sample_size()]); or a list
+#'   of its `target`, e.g. `list(target = 0.8)`; or FALSE to leave them out.
 #' @param output Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 #'   in the folder of the tags' PCA and k-means results ('Combined_tags' for
 #'   more than one tag, 'Classified' for days classified with a saved model).
@@ -52,7 +55,13 @@
 #' @examples
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(r_script(filepath, "data"))
-r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, output = FALSE) {
+r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, GPS = NULL, moon = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, sample_size = TRUE, output = FALSE) {
+  sample_set <- sample_size_settings(sample_size)
+  sample_arg <- if (is.null(sample_set)) {
+    FALSE
+  } else if (sample_set$target != 0.9) {
+    sample_set
+  }
   change_set <- change_settings(changes)
   preference_set <- preference_settings(preference)
   preference_arg <- if (is.null(preference_set)) {
@@ -699,6 +708,23 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (!is.null(sample_set)) {
+        c(
+          script_comment(
+            "sample_size() finds how many days of each record, and how many tags, are needed to describe the time budgets ",
+            "(the percentage of days in each cluster): how close blocks of consecutive days come to the whole record."
+          ),
+          script_call("sample_size", list(
+            results = script_code("results"),
+            target = if (sample_set$target != 0.9) sample_set$target,
+            seed = 1,
+            output = TRUE, output_folder = script_code("project")
+          ), "needed"),
+          "needed$summary",
+          if (length(unique(tag_vector)) >= 3) "needed$tags_needed",
+          ""
+        )
+      },
       if (isTRUE(hmm) && !windowed && !classified) {
         c(
           script_comment(
@@ -751,6 +777,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         changes = changes_arg,
         preference = preference_arg,
         hmm = if (!isTRUE(hmm) && !classified) FALSE,
+        sample_size = sample_arg,
         output = TRUE
       ), "methods"),
       "cat(methods)",
@@ -809,6 +836,14 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
           ""
         )
       },
+      if (!is.null(sample_set)) {
+        c(
+          "# How close blocks of days, and subsets of tags, come to the time budget",
+          "plot_sample_size(needed)",
+          if (length(unique(tag_vector)) >= 3) "plot_sample_size(needed, type = \"tags\")",
+          ""
+        )
+      },
       if (isTRUE(hmm) && !windowed && !classified) {
         c(
           "# Each day's cluster and HMM state, and each cluster's days in each state",
@@ -843,6 +878,7 @@ r_script <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL,
         changes = changes_arg,
         preference = preference_arg,
         hmm = if (!isTRUE(hmm) && !classified) FALSE,
+        sample_size = sample_arg,
         output = TRUE
       )),
       ""

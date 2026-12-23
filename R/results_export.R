@@ -199,6 +199,10 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' @param hmm Logical. If TRUE (the default), the check of the clusters
 #'   with a hidden Markov model (see [hmm_check()]) is described, with its
 #'   results, for k-means results of days.
+#' @param sample_size If TRUE (the default), the days and tags needed to
+#'   describe the time budgets (see [sample_size()]) are described, with its
+#'   default target; or a list of its `target`, e.g. `list(target = 0.8)`; or
+#'   FALSE to leave them out.
 #' @param output Logical. If TRUE, the text is saved as 'Methods.txt' in the
 #'   '5_k-means' folder. Defaults to FALSE.
 #'
@@ -211,7 +215,7 @@ results_table <- function(kmeans_result, kmeans_data, data_folder = NULL, GPS = 
 #' filepath <- system.file("extdata", package = "FishDiveR")
 #' cat(methods_text(file.path(filepath), "data"))
 #' }
-methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, output = FALSE) {
+methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = NULL, stability = NULL, GPS = NULL, moon = TRUE, sequences = TRUE, consistency = TRUE, groups = TRUE, changes = TRUE, preference = TRUE, hmm = TRUE, sample_size = TRUE, output = FALSE) {
   if (!is.character(tag_vector) || length(tag_vector) == 0) stop("tag_vector must be a character vector of tag IDs.")
   group <- if (length(tag_vector) > 1) "Combined_tags" else tag_vector
   read_if <- function(...) {
@@ -499,6 +503,14 @@ methods_text <- function(data_folder, tag_vector, kmeans_result = NULL, seed = N
       hubert = "Hubert, L., & Arabie, P. (1985). Comparing partitions. Journal of Classification, 2, 193-218."
     )
     used <- c(used, "langrock", "hubert")
+  }
+
+  # The days and tags needed (see sample_size())
+  sample_set <- sample_size_settings(sample_size)
+  if (!is.null(sample_set) && !is.null(kmeans_result)) {
+    text <- c(text, sample_size_methods(sample_set$target, windowed, length(unique(tag_vector))))
+    refs <- c(refs, bolnick = "Bolnick, D. I., Yang, L. H., Fordyce, J. A., Davis, J. M., & Svanb\u00e4ck, R. (2002). Measuring individual-level resource specialization. Ecology, 83, 2936-2941.")
+    used <- c(used, "bolnick")
   }
 
   # The sequence of clusters (see cluster_sequences())

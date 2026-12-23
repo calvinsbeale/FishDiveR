@@ -49,6 +49,12 @@
 - `results_report()` has a section on the check, and `methods_text()` and `r_script()` include it; their new `hmm` argument leaves it out. The check needs days, not windows, and k-means results rather than classified days.
 - In the app, step 7 has a **Check with a hidden Markov model** card.
 
+## How many days and tags are needed
+- New `sample_size()` measures how many days of a record, and how many tags, are needed to describe the time budget (the percentage of days in each cluster). Every block of consecutive days of each tag is compared with the whole record by the proportional similarity index (Bolnick et al. 2002), giving the shortest block whose mean PSi reaches `target` (0.9 by default), and the shortest that reaches it in 95% of blocks. With at least 3 tags, the time budget of subsets of tags is compared with that of all tags in the same way. The comparison is with the records in hand, so where the days needed are close to a record's length, a longer record would probably have changed its time budget.
+- New `plot_sample_size()` plots the PSi against the number of days, or of tags.
+- `results_report()` has a section on the days and tags needed, and `methods_text()` and `r_script()` include it; their new `sample_size` argument takes the target, or FALSE to leave it out.
+- In the app, step 7 has a **How many days and tags are needed** card, with the target, which the report, methods text and R script also use.
+
 # FishDiveR 1.6.0
 
 ## Correcting the surface offset

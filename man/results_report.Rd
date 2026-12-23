@@ -19,6 +19,7 @@ results_report(
   changes = TRUE,
   preference = TRUE,
   hmm = TRUE,
+  sample_size = TRUE,
   palette = "default",
   figures = c("tdr", "days", "stability", "wavelets"),
   title = "FishDiveR results",
@@ -74,6 +75,11 @@ by tag and by cluster, with its default class width; or a list of its
 \item{hmm}{Logical. If TRUE (the default), the report has a check of the
 clusters with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}), for k-means
 results of days.}
+
+\item{sample_size}{If TRUE (the default), the report has the days and tags
+needed to describe the time budgets (see \code{\link[=sample_size]{sample_size()}}), with its
+default target; or a list of its \code{target}, e.g. \code{list(target = 0.8)}; or
+FALSE to leave them out.}
 
 \item{palette}{The cluster colours, as in \code{\link[=plot_cluster_TDR]{plot_cluster_TDR()}}.}
 

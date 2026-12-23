@@ -218,6 +218,33 @@ mod_results_ui <- function(id) {
       shiny::tableOutput(ns("hmm_table"))
     ),
     bslib::card(
+      bslib::card_header("How many days and tags are needed"),
+      shiny::p(
+        "How many days of a record, and how many tags, are needed to describe the time budget: the percentage of days in",
+        "each cluster (see ?sample_size). Every block of consecutive days is compared with the whole record by the",
+        "proportional similarity index (PSi, 1 for the same time budget), and subsets of tags with all tags. The comparison",
+        "is with the records in hand: where the days needed are close to a record's length, a longer record would probably",
+        "have changed its time budget."
+      ),
+      shiny::div(
+        class = "d-flex flex-wrap align-items-end gap-3",
+        shiny::radioButtons(ns("ss_type"), "For", choices = c("Days" = "days", "Tags" = "tags"), inline = TRUE),
+        shiny::numericInput(
+          ns("ss_target"),
+          shiny::tagList("PSi to reach ", help_tip("How alike the time budget of fewer days or tags must be to the whole data's: 1 the same, 0 nothing in common.")),
+          value = 0.9, min = 0.5, max = 1, step = 0.05, width = "150px"
+        )
+      ),
+      shiny::div(
+        class = "mb-2",
+        shiny::actionButton(ns("save_ss"), "Save PNG"),
+        shiny::downloadButton(ns("download_ss"), "Curves (csv)")
+      ),
+      shiny::uiOutput(ns("ss_note")),
+      shiny::plotOutput(ns("ss_plot"), height = "420px", fill = FALSE),
+      shiny::tableOutput(ns("ss_table"))
+    ),
+    bslib::card(
       bslib::card_header("Clusters by moon phase"),
       shiny::p(
         "The percentage of days of each moon phase in each cluster, to see whether a behaviour follows the moon.",
@@ -325,7 +352,7 @@ mod_results_ui <- function(id) {
       shiny::p(
         class = "text-muted small mt-2",
         "The report is one HTML file to share or keep: the days of each tag in each cluster, each cluster's",
-        "statistics, their dives, water temperature and temperature preference, and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, a check with a hidden Markov model, the depth records by cluster, the example days and wavelet spectra",
+        "statistics, their dives, water temperature and temperature preference, and the moon, how the clusters follow each other, the consistency between individuals, the differences between groups, the change points, the cluster stability, a check with a hidden Markov model, the days and tags needed, the depth records by cluster, the example days and wavelet spectra",
         "made so far, the methods text and each day's cluster. It opens in any web browser."
       ),
       shiny::uiOutput(ns("methods_note")),
@@ -392,7 +419,8 @@ mod_results_server <- function(id, state) {
       state$refresh
       methods_text(
         state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-        GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings()
+        GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings(),
+        sample_size = ss_settings()
       )
     })
 
@@ -411,7 +439,8 @@ mod_results_server <- function(id, state) {
       content = function(file) {
         script <- r_script(
           state$project, result_tags(), kmeans_result = kmeans_result(), seed = kmeans_seed(),
-          GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings()
+          GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings(),
+          sample_size = ss_settings()
         )
         writeLines(script, file)
       }
@@ -424,6 +453,7 @@ mod_results_server <- function(id, state) {
           state$project, result_tags(), kmeans_result = kmeans_result(),
           kmeans_data = readRDS(file.path(input$source, "5_k-means", "combined_stats.rds")),
           seed = kmeans_seed(), GPS = gps_files(), moon = isTRUE(input$moon), changes = cp_settings(), preference = pref_settings(),
+          sample_size = ss_settings(),
           palette = if (is.null(state$palette)) "default" else state$palette, file = file
         )
       }
@@ -928,6 +958,84 @@ mod_results_server <- function(id, state) {
     output$download_hmm <- shiny::downloadHandler(
       filename = function() paste0("FishDiveR_HMM_states_k=", k(), ".csv"),
       content = function(file) utils::write.csv(hmm()$days, file, row.names = FALSE)
+    )
+
+    ## How many days and tags are needed
+    ss_settings <- shiny::reactive({
+      list(target = if (is.numeric(input$ss_target) && isTRUE(input$ss_target > 0 && input$ss_target <= 1)) input$ss_target else 0.9)
+    })
+
+    needed <- shiny::reactive({
+      shiny::req(length(sources()) > 0)
+      sample_size(table_data(), target = ss_settings()$target, seed = 1)
+    })
+
+    ss_type <- shiny::reactive({
+      if (identical(input$ss_type, "tags") && !is.null(tryCatch(needed()$tags, error = function(e) NULL))) "tags" else "days"
+    })
+
+    ss_plot <- shiny::reactive(plot_sample_size(needed(), type = ss_type()))
+
+    output$ss_note <- shiny::renderUI({
+      if (length(sources()) == 0) return(shiny::p(class = "text-muted", "Run k-means in step 6 first."))
+      n <- tryCatch(needed(), error = function(e) e)
+      if (inherits(n, "error")) return(shiny::p(class = "text-danger", conditionMessage(n)))
+      tn <- n$tags_needed
+      shiny::p(class = "text-muted", paste0(
+        if (identical(input$ss_type, "tags") && is.null(tn)) "The tags need at least 3 tags; showing days. " else "",
+        if (!is.null(tn)) {
+          paste0(
+            "Tags needed for a PSi of ", n$settings$target, " with all ", tn$tags, ": ",
+            if (is.na(tn$tags_needed)) "not reached" else tn$tags_needed, " on average",
+            if (!is.na(tn$tags_needed_most)) paste0(", ", tn$tags_needed_most, " in 95% of subsets") else "", "."
+          )
+        } else {
+          ""
+        }
+      ))
+    })
+
+    output$ss_plot <- shiny::renderPlot(ss_plot(), res = 96)
+
+    output$ss_table <- shiny::renderTable(
+      {
+        s <- needed()$summary
+        unit <- if (isTRUE(needed()$settings$windowed)) "Windows" else "Days"
+        out <- data.frame(
+          Tag = s$tag_ID, a = as.integer(s$days),
+          b = ifelse(is.na(s$days_needed), "not reached", s$days_needed),
+          c = ifelse(is.na(s$days_needed_most), "not reached", s$days_needed_most),
+          Clusters = as.integer(s$clusters), check.names = FALSE
+        )
+        names(out)[2:4] <- c(unit, paste(unit, "needed on average"), paste(unit, "needed in 95% of blocks"))
+        out
+      },
+      na = ""
+    )
+
+    shiny::observeEvent(input$save_ss, {
+      plot <- tryCatch(ss_plot(), error = function(e) NULL)
+      if (is.null(plot)) {
+        shiny::showNotification("Run k-means in step 6 first.", type = "error")
+        return()
+      }
+      file <- file.path(input$source, "5_k-means", paste0("Sample_size_", ss_type(), "_k=", k(), ".png"))
+      saved <- tryCatch(
+        {
+          ggplot2::ggsave(file, plot = plot, width = 7, height = 4.5, dpi = 300)
+          TRUE
+        },
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          FALSE
+        }
+      )
+      if (saved) shiny::showNotification(paste("Saved", file))
+    })
+
+    output$download_ss <- shiny::downloadHandler(
+      filename = function() paste0("FishDiveR_sample_size_", ss_type(), "_k=", k(), ".csv"),
+      content = function(file) utils::write.csv(if (ss_type() == "tags") needed()$tags else needed()$days, file, row.names = FALSE)
     )
 
     ## Clusters by moon phase

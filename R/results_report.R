@@ -37,6 +37,10 @@
 #' @param hmm Logical. If TRUE (the default), the report has a check of the
 #'   clusters with a hidden Markov model (see [hmm_check()]), for k-means
 #'   results of days.
+#' @param sample_size If TRUE (the default), the report has the days and tags
+#'   needed to describe the time budgets (see [sample_size()]), with its
+#'   default target; or a list of its `target`, e.g. `list(target = 0.8)`; or
+#'   FALSE to leave them out.
 #' @param kmeans_data Optional. The data clustered, from [combine_data()], or
 #'   saved by [classify_days()]; if NULL, the data saved in the '5_k-means'
 #'   folder is used.
@@ -75,6 +79,7 @@ results_report <- function(data_folder,
                            changes = TRUE,
                            preference = TRUE,
                            hmm = TRUE,
+                           sample_size = TRUE,
                            palette = "default",
                            figures = c("tdr", "days", "stability", "wavelets"),
                            title = "FishDiveR results",
@@ -98,7 +103,7 @@ results_report <- function(data_folder,
     stability <- read_if(file.path(results_folder, paste0("cluster_stability_k=", k, ".rds")))
   }
   colours <- cluster_palette(k, palette)
-  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes, preference = preference, hmm = hmm)
+  methods <- methods_text(data_folder, tag_vector, kmeans_result = kmeans_result, seed = seed, stability = stability, GPS = GPS, moon = moon, sequences = sequences, consistency = consistency, groups = groups, changes = changes, preference = preference, hmm = hmm, sample_size = sample_size)
 
   tags <- unique(days$tag_ID)
   sections <- c(
@@ -113,6 +118,7 @@ results_report <- function(data_folder,
     if (isTRUE(consistency)) report_consistency(days, data_folder, k, colours, palette),
     if (isTRUE(groups)) report_groups(days, data_folder, k, colours, palette),
     report_change_points(days, k, palette, change_settings(changes)),
+    report_sample_size(days, sample_size_settings(sample_size)),
     if (!is.null(stability)) report_stability(stability, colours),
     if (isTRUE(hmm) && !classified) report_hmm(kmeans_result, kmeans_data, k, colours, palette),
     report_figures(figures, data_folder, group, tags, kmeans_result, k, stability, palette),
@@ -401,6 +407,50 @@ report_thermal <- function(days, data_folder, k, colours, palette) {
     ),
     html_table(df, header = c("Water column", cluster_headers(k, colours))),
     unlist(figures)
+  )
+}
+
+#' The days and tags needed to describe the time budgets
+#' @noRd
+report_sample_size <- function(days, settings) {
+  if (is.null(settings)) return(NULL)
+  heading <- "<h2>How many days and tags are needed</h2>"
+  needed <- tryCatch(sample_size(days, target = settings$target, seed = 1), error = function(e) e)
+  if (inherits(needed, "error")) return(c(heading, paste0("<p>Not measured: ", html_escape(conditionMessage(needed)), "</p>")))
+  unit <- if (isTRUE(needed$settings$windowed)) "windows" else "days"
+  Unit <- paste0(toupper(substring(unit, 1, 1)), substring(unit, 2))
+  s <- needed$summary
+  df <- data.frame(
+    Tag = s$tag_ID, x = format(s$days),
+    y = ifelse(is.na(s$days_needed), "not reached", s$days_needed),
+    z = ifelse(is.na(s$days_needed_most), "not reached", s$days_needed_most),
+    Clusters = format(s$clusters), check.names = FALSE, stringsAsFactors = FALSE
+  )
+  names(df)[2:4] <- c(Unit, paste(Unit, "needed on average"), paste(Unit, "needed in 95% of blocks"))
+  tn <- needed$tags_needed
+  tag_text <- if (!is.null(tn)) {
+    paste0(
+      "<p>For tags, the mean time budget of ", if (is.na(tn$tags_needed)) "no subset of fewer tags" else paste(tn$tags_needed, "tags"),
+      " reached a PSi of ", settings$target, " with all ", tn$tags, " tags' on average",
+      if (!is.na(tn$tags_needed_most)) paste0(", and ", tn$tags_needed_most, " in 95% of subsets") else "", ".</p>"
+    )
+  }
+  figures <- c(
+    tryCatch(report_plot(plot_sample_size(needed), paste0("The PSi of blocks of consecutive ", unit, " with each tag's whole record."), 7, 4.5), error = function(e) NULL),
+    if (!is.null(needed$tags)) tryCatch(report_plot(plot_sample_size(needed, "tags"), "The PSi of subsets of tags with all tags.", 6, 4.5), error = function(e) NULL)
+  )
+  c(
+    heading,
+    paste0(
+      "<p>How many ", unit, " of a record are needed to describe a tag's time budget, the percentage of its ", unit, " in each cluster ",
+      "(see <code>sample_size()</code>): every block of consecutive ", unit, " was compared with the whole record by the proportional ",
+      "similarity index (PSi; Bolnick et al. 2002; 1 for the same time budget), and the shortest block whose mean PSi, and whose 5% ",
+      "quantile, reached ", settings$target, " found. The comparison is with the records in hand: where the ", unit, " needed are close ",
+      "to the length of a record, longer records would probably have changed its time budget.</p>"
+    ),
+    html_table(df),
+    tag_text,
+    figures
   )
 }
 

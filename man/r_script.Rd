@@ -14,6 +14,7 @@ r_script(
   changes = TRUE,
   preference = TRUE,
   hmm = TRUE,
+  sample_size = TRUE,
   output = FALSE
 )
 }
@@ -48,6 +49,10 @@ water column; or a list of its \code{class_width}, e.g.
 \item{hmm}{Logical. If TRUE (the default), the script checks the clusters
 with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}), for k-means results of
 days.}
+
+\item{sample_size}{If TRUE (the default), the script finds the days and
+tags needed to describe the time budgets (see \code{\link[=sample_size]{sample_size()}}); or a list
+of its \code{target}, e.g. \code{list(target = 0.8)}; or FALSE to leave them out.}
 
 \item{output}{Logical. If TRUE, the script is saved as 'FishDiveR_script.R'
 in the folder of the tags' PCA and k-means results ('Combined_tags' for

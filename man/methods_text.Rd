@@ -18,6 +18,7 @@ methods_text(
   changes = TRUE,
   preference = TRUE,
   hmm = TRUE,
+  sample_size = TRUE,
   output = FALSE
 )
 }
@@ -65,6 +66,11 @@ with its default class width; or a list of its \code{class_width}, e.g.
 \item{hmm}{Logical. If TRUE (the default), the check of the clusters
 with a hidden Markov model (see \code{\link[=hmm_check]{hmm_check()}}) is described, with its
 results, for k-means results of days.}
+
+\item{sample_size}{If TRUE (the default), the days and tags needed to
+describe the time budgets (see \code{\link[=sample_size]{sample_size()}}) are described, with its
+default target; or a list of its \code{target}, e.g. \code{list(target = 0.8)}; or
+FALSE to leave them out.}
 
 \item{output}{Logical. If TRUE, the text is saved as 'Methods.txt' in the
 '5_k-means' folder. Defaults to FALSE.}

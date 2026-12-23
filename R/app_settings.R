@@ -86,7 +86,9 @@ app_setting_inputs <- c(
   "results-cp_min_days" = "numeric",
   "results-pref_by" = "character",
   "results-pref_width" = "numeric",
-  "results-hmm_type" = "character"
+  "results-hmm_type" = "character",
+  "results-ss_type" = "character",
+  "results-ss_target" = "numeric"
 )
 
 # Name of the settings file in the project folder

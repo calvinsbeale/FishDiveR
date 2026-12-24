@@ -398,9 +398,13 @@ standardise_columns <- function(data, centre, scale) {
 }
 
 # The nearest centre of each row of X (Euclidean distance), with the
-# distance to it and to every centre
+# distance to it and to every centre. From the differences, not
+# a^2 + b^2 - 2ab, whose rounding is about 1e-7 for a day at the centre
 nearest_centre <- function(X, centers) {
-  distance_to <- sqrt(pmax(outer(rowSums(X^2), rowSums(centers^2), "+") - 2 * X %*% t(centers), 0))
+  distance_to <- vapply(seq_len(nrow(centers)), function(i) {
+    sqrt(rowSums(sweep(X, 2, centers[i, ], "-")^2))
+  }, numeric(nrow(X)))
+  distance_to <- matrix(distance_to, nrow = nrow(X), ncol = nrow(centers))
   cluster <- max.col(-distance_to, ties.method = "first")
   list(cluster = cluster, distance = distance_to[cbind(seq_along(cluster), cluster)], distance_to = distance_to)
 }

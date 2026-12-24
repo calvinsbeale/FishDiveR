@@ -122,6 +122,25 @@ test_that("classify_days() ignores rounding differences from the model's distanc
   expect_true(any(classify_days(nearer, "new", project)$days$unusual))
 })
 
+test_that("nearest_centre() gives exact distances, also for a day at its centre", {
+  # The order of the columns changes the rounding, as another system would
+  km <- readRDS(file.path(example_folder, "data/5_k-means/kmeans_result.rds"))
+  kd <- readRDS(file.path(example_folder, "data/5_k-means/combined_stats.rds"))
+  X <- scale(as.matrix(kd[, colnames(km$centers)]))
+  centers <- t(sapply(1:4, function(i) colMeans(X[km$cluster == i, , drop = FALSE])))
+  alone <- which(km$cluster == which(km$size == 1))
+  expect_length(alone, 1)
+  expected <- unname(as.matrix(stats::dist(rbind(X, centers)))[1:10, 11:14])
+  set.seed(1)
+  for (i in 1:100) {
+    order <- sample(ncol(X))
+    nearest <- nearest_centre(X[, order], centers[, order])
+    expect_lt(nearest$distance[alone], 1e-12)
+  }
+  expect_equal(unname(nearest$distance_to), expected, tolerance = 1e-12)
+  expect_equal(nearest$cluster, unname(km$cluster))
+})
+
 test_that("classify_days() checks the tags were analysed like the model's", {
   project <- file.path(tempdir(), "classify_settings")
   unlink(project, recursive = TRUE)

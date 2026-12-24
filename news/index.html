@@ -113,6 +113,11 @@
 <code><a href="../reference/results_report.html">results_report()</a></code> has a section on the days and tags needed, and <code><a href="../reference/methods_text.html">methods_text()</a></code> and <code><a href="../reference/r_script.html">r_script()</a></code> include it; their new <code>sample_size</code> argument takes the target, or FALSE to leave it out.</li>
 <li>In the app, step 7 has a <strong>How many days and tags are needed</strong> card, with the target, which the report, methods text and R script also use.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/classify_days.html">classify_days()</a></code> no longer flags one of the model’s own days as unusual, or gives it too high a percentile, because of rounding when its distance is recalculated. This happened on some systems, such as Macs, when classifying the same days the model was made from.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.6.0" id="fishdiver-160">FishDiveR 1.6.0<a class="anchor" aria-label="anchor" href="#fishdiver-160"></a></h2>

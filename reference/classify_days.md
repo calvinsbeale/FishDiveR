@@ -107,12 +107,12 @@ classified$days
 #>    tag_ID  date_only cluster  distance percentile unusual
 #> 1    data 2000-01-01       4 1.3140265         40   FALSE
 #> 2    data 2000-01-02       3 0.7351071          0   FALSE
-#> 3    data 2000-01-03       3 0.7351071         50   FALSE
+#> 3    data 2000-01-03       3 0.7351071          0   FALSE
 #> 4    data 2000-01-04       4 0.3401857          0   FALSE
 #> 5    data 2000-01-05       4 1.1591143         20   FALSE
 #> 6    data 2000-01-06       4 1.3152112         60   FALSE
 #> 7    data 2000-01-07       4 1.5828604         80   FALSE
 #> 8    data 2000-01-08       1 1.1024675          0   FALSE
-#> 9    data 2000-01-09       1 1.1024675         50   FALSE
+#> 9    data 2000-01-09       1 1.1024675          0   FALSE
 #> 10   data 2000-01-10       2 0.0000000          0   FALSE
 ```

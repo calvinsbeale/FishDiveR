@@ -278,6 +278,14 @@
 - In the app, step 7 has a **How many days and tags are needed** card,
   with the target, which the report, methods text and R script also use.
 
+### Bug fixes
+
+- [`classify_days()`](https://calvinsbeale.github.io/FishDiveR/reference/classify_days.md)
+  no longer flags one of the model’s own days as unusual, or gives it
+  too high a percentile, because of rounding when its distance is
+  recalculated. This happened on some systems, such as Macs, when
+  classifying the same days the model was made from.
+
 ## FishDiveR 1.6.0
 
 ### Correcting the surface offset

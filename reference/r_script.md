@@ -135,7 +135,7 @@ cat(r_script(filepath, "data"))
 #> # R package (Beale et al. 2026, Movement Ecology 14: 8,
 #> # https://doi.org/10.1186/s40462-025-00622-w), with the settings each step
 #> # used. It was written by FishDiveR's r_script() on 2026-12-25 with FishDiveR
-#> # 1.7.0, from the settings saved with the results.
+#> # 1.7.0.9000, from the settings saved with the results.
 #> #
 #> # What it does:
 #> # 1. Imports each tag's depth record: whole days between deployment and
@@ -154,7 +154,7 @@ cat(r_script(filepath, "data"))
 #> #    and figures.
 #> #
 #> # To run it:
-#> # 1. Install R and FishDiveR 1.7.0 (see the version check below).
+#> # 1. Install R and FishDiveR 1.7.0.9000.
 #> # 2. Set raw_data to the folder of the tags' original files and project to a
 #> #    folder for the results (both under 'Folders' below).
 #> # 3. Run the whole script, e.g. with source(). The wavelet step of long, finely
@@ -170,10 +170,8 @@ cat(r_script(filepath, "data"))
 #> 
 #> # Results can differ between FishDiveR versions (see its NEWS), so check this
 #> # is the version the script was written with.
-#> # To install it:
-#> # remotes::install_github("calvinsbeale/FishDiveR@v1.7.0")
-#> if (packageVersion("FishDiveR") != "1.7.0") {
-#>   warning("This script was written with FishDiveR 1.7.0, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
+#> if (packageVersion("FishDiveR") != "1.7.0.9000") {
+#>   warning("This script was written with FishDiveR 1.7.0.9000, but ", packageVersion("FishDiveR"), " is installed: results may differ.")
 #> }
 #> 
 #> ## Folders ----

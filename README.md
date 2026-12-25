@@ -33,17 +33,63 @@ See <https://doi.org/10.1186/s40462-025-00622-w> for the accompanying
 peer-reviewed publication and detailed use cases. Feel free to contact the author for further
 information and updates.
 
-The various functions: - Import and crop the archive. - Plot the depth
-time-series record. - Calculate daily and diel statistics for use in
-k-means clustering. - Perform wavelet analysis using the `WaveletComp`
-package. - Perform principal component analysis. -
-Combine PC scores and depth statistics. - Aid in the
-selection of k for K-means clustering. - Perform K-means clustering. -
-Plot the depth time-series record, with days coloured by cluster
-assignment. - Plot the depth time-series of the days best representing
-the behaviour clusters. - Check how stable the clusters are on resampled
-days, and compare clusterings. - Export one table of results with a row
-per day, and a methods paragraph.
+With `FishDiveR` you can:
+
+**Import and check the records**
+
+- Import tag archives, including the `-Series.csv` files of Wildlife
+  Computers pop-up satellite tags, crop them to the deployment and
+  correct the depths for surface offset or drift.
+- Check a record for irregular sampling, and for signs that the tag may
+  have come off or the animal may have died or been eaten.
+- Plot the depth time-series record, and the time at depth or
+  temperature.
+
+**Cluster the days into behaviours**
+
+- Calculate daily and diel depth statistics.
+- Perform wavelet analysis using the `WaveletComp` package, then
+  principal component analysis of the daily wavelet statistics.
+- Combine the PC scores and depth statistics, choose the number of
+  clusters and perform k-means clustering.
+- Plot the depth record with its days coloured by cluster, and the days
+  that best represent each cluster.
+- Classify the days of new tags with a saved cluster model.
+
+**Check the clusters**
+
+- Check how stable the clusters are on resampled days, and compare
+  clusterings.
+- Check the clusters against a hidden Markov model, which allows for
+  each day depending on the day before.
+- Measure how many days, and how many tags, are needed to describe the
+  time spent in each behaviour.
+
+**Describe what the animal did in each cluster**
+
+- Find dives, with their shapes, durations and rates of descent and
+  ascent.
+- Describe dawn and dusk, and each day’s type of diel vertical
+  migration.
+- Describe the water column from the tag’s temperature records, and the
+  temperatures the animal selected or avoided.
+- Compare the clusters with the phase of the moon.
+
+**Compare days, animals and groups**
+
+- Describe how the clusters follow each other, and find the days on
+  which behaviour changed.
+- Measure how alike the tagged animals are in their use of the clusters.
+- Test for differences between groups of tags, such as sexes, sites or
+  seasons.
+
+**Export the results**
+
+- Save one table of results with a row per day, a report as one HTML
+  file, a methods paragraph for a paper, and an R script that repeats
+  the analysis.
+
+`vignette("FishDiveR")` shows how to use each of these.
 
 While the package only requires a minimum of three full days (midnight
 to midnight) to run, meaningful clustering of behaviour can only occur
@@ -75,6 +121,11 @@ You can install the released version of `FishDiveR` from
 ``` r
 install.packages("FishDiveR")
 ```
+
+The version on CRAN may be older than the one on GitHub, without all of
+the features above. The
+[changelog](https://calvinsbeale.github.io/FishDiveR/news/index.html)
+lists what each version added.
 
 Or install the development version from
 [GitHub](https://github.com/calvinsbeale/FishDiveR) with:
@@ -142,7 +193,7 @@ Ecology* 14:8, <https://doi.org/10.1186/s40462-025-00622-w>.
 
 ``` r
 library(FishDiveR)
-#> FishDiveR version 1.6.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.7.0. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 # Set file path
 filepath <- system.file("extdata", package = "FishDiveR")

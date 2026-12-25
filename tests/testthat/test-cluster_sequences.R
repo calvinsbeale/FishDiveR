@@ -102,6 +102,7 @@ test_that("cluster_sequences() saves csv files, and plots", {
 })
 
 test_that("the sequences are in the methods text, report and script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "sequence_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

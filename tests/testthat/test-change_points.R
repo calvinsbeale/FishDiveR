@@ -113,6 +113,7 @@ test_that("change_points() checks its arguments, saves its files and plots", {
 })
 
 test_that("change points are in the methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "change_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

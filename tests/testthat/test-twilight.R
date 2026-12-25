@@ -164,6 +164,7 @@ test_that("twilight_stats() saves its files, and plots", {
 })
 
 test_that("dawn and dusk are in the results table, methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "twilight_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

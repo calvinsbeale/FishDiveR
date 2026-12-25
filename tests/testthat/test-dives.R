@@ -160,6 +160,7 @@ test_that("find_dives() checks its arguments", {
 })
 
 test_that("dives are saved, and added to the results table, methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "dive_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

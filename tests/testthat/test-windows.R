@@ -32,6 +32,7 @@ test_that("window settings are checked", {
 })
 
 test_that("12-hour windows split each day in two, and later steps use them", {
+  skip_on_cran()
   archive <- import_windows(12)
   expect_equal(sort(unique(archive$window)), c("00:00", "12:00"))
   keys <- unique(window_key(archive$date_only, archive$window))
@@ -106,6 +107,7 @@ test_that("windows near the poles and across clock changes", {
 })
 
 test_that("windows are matched through PCA, clustering and the results table", {
+  skip_on_cran()
   out <- file.path(tempdir(), "windows_chain")
   unlink(out, recursive = TRUE)
   for (tag in c("w1", "w2")) {

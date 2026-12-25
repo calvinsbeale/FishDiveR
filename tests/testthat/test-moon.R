@@ -79,6 +79,7 @@ test_that("moon_by_day() gives a row for each window, at its middle", {
 })
 
 test_that("the moon is in the results table, methods text, report and script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "moon_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

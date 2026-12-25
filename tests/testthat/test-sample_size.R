@@ -95,6 +95,7 @@ test_that("the settings of sample_size are read from TRUE, FALSE or a list", {
 })
 
 test_that("the methods text, report and script include the days needed", {
+  skip_on_cran()
   project <- file.path(tempdir(), "sample_size_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

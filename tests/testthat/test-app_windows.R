@@ -41,6 +41,7 @@ test_that("the app's window settings are turned into import_tag_data()'s window"
 })
 
 test_that("the app imports tags with windows and marks them outdated when the windows change", {
+  skip_on_cran()
   skip_if_not_installed("shiny")
   skip_if_not_installed("DT")
 

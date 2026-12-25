@@ -47,6 +47,7 @@ test_that("small gaps in a profile are filled and large ones left out", {
 })
 
 test_that("temperature_preference() finds a preference over many days, by tag and by cluster", {
+  skip_on_cran()
   set.seed(2)
   days <- 20
   warm <- lapply(1:2, function(j) {
@@ -108,6 +109,7 @@ test_that("temperature_preference() checks its arguments, saves its file and plo
 })
 
 test_that("temperature preference is in the methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "preference_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

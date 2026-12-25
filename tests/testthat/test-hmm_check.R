@@ -119,6 +119,7 @@ test_that("hmm_check() works on the example, saves its files and plots", {
 })
 
 test_that("the HMM check is in the methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "hmm_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

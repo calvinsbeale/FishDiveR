@@ -138,6 +138,7 @@ test_that("thermal_structure() saves its files, and plots", {
 })
 
 test_that("the water column is in the results table, methods text, report and R script", {
+  skip_on_cran()
   project <- file.path(tempdir(), "thermal_project")
   unlink(project, recursive = TRUE)
   dir.create(project)

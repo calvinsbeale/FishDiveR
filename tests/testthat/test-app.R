@@ -97,6 +97,7 @@ test_that("run_logged() collects messages, warnings and errors", {
 })
 
 test_that("app imports tags and plots the depth record", {
+  skip_on_cran()
   skip_if_not_installed("shiny")
   skip_if_not_installed("DT")
 
@@ -283,6 +284,7 @@ test_that("Browse opens in the project folder and fills the path", {
 })
 
 test_that("Next buttons move through the steps", {
+  skip_on_cran()
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("DT")
@@ -760,6 +762,7 @@ test_that("diel statistics need a GPS file for every tag in GPS mode", {
 })
 
 test_that("tags without a GPS file can use fixed times while the others use GPS", {
+  skip_on_cran()
   skip_if_not_installed("shiny")
   skip_if_not_installed("DT")
 

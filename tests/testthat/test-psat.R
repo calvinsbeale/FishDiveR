@@ -84,6 +84,7 @@ test_that("import_tag_data() imports a Series file, without column numbers", {
 })
 
 test_that("create_wavelet() warns of a lower period shorter than twice the sampling interval", {
+  skip_on_cran()
   file <- tempfile(fileext = ".csv")
   write_series(file)
   archive <- import_tag_data("psat", "2024-01-01 00:00:00", "2024-01-03 23:55:00", archive = file, time_zone = "UTC")

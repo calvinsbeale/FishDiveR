@@ -73,6 +73,7 @@ test_that("create_wavelet() creates a WaveletComp object", {
 })
 
 test_that("wavelets leave out Wave and Ampl unless full_wavelet = TRUE, with the same statistics", {
+  skip_on_cran()
   archive_days <- readRDS(system.file("extdata", "data/archive_days.rds", package = "FishDiveR"))
   folder <- file.path(tempdir(), "full_wavelet")
   unlink(folder, recursive = TRUE)

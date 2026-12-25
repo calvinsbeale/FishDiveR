@@ -77,6 +77,7 @@ test_that("depths recorded as negative numbers are reversed, and depths above th
 })
 
 test_that("days can run from noon to noon, and in local solar time", {
+  skip_on_cran()
   noon <- import(day_start = 12)
   # The first noon after deployment to the last noon before release
   expect_equal(format(min(noon$date), "%Y-%m-%d %H:%M", tz = "UTC"), "2000-01-01 12:00")

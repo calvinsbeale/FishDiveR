@@ -1,6 +1,6 @@
 # Changelog
 
-## FishDiveR (development version)
+## FishDiveR 1.7.0
 
 ### Dawn and dusk
 
@@ -32,9 +32,9 @@
   and
   [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
   include them.
-- In the app, step 4 has **Describe dawn and dusk**, with its settings,
-  a **Dawn/dusk** column in the tag table, and the values and plot in
-  its viewer. Step 7 has a **Dawn and dusk by cluster** plot.
+- In the app, step 4 has **Describe dawn, dusk and migration**, with its
+  settings, a **Dawn/dusk** column in the tag table, and the values and
+  plot in its viewer. Step 7 has a **Dawn and dusk by cluster** plot.
 
 ### Dive shapes
 
@@ -133,11 +133,11 @@
 ### Diel vertical migration
 
 - [`twilight_stats()`](https://calvinsbeale.github.io/FishDiveR/reference/twilight_stats.md)
-  gives each day’s type of diel vertical migration: `"normal"` (deeper
-  by day), `"reverse"` (deeper by night) or `"none"`. The day’s real
-  records in the day (sunrise to sunset) and at night (from the end of
-  dusk to the start of dawn), leaving out dawn and dusk, are averaged in
-  hourly bins (`dvm_bin_minutes`), and the bins, rather than the
+  also gives each day’s type of diel vertical migration: `"normal"`
+  (deeper by day), `"reverse"` (deeper by night) or `"none"`. The day’s
+  real records in the day (sunrise to sunset) and at night (from the end
+  of dusk to the start of dawn), leaving out dawn and dusk, are averaged
+  in hourly bins (`dvm_bin_minutes`), and the bins, rather than the
   records, which aren’t independent, are compared by a Wilcoxon rank-sum
   test. A day is a normal or reverse migration where the median depths
   of the day’s and the night’s bins differ by at least 10 m
@@ -157,10 +157,10 @@
   and
   [`r_script()`](https://calvinsbeale.github.io/FishDiveR/reference/r_script.md)
   include them.
-- In the app, step 4’s tick box is now **Describe dawn, dusk and
-  migration**, with **Migration bins (min)** and **Smallest migration
-  (m)**, and a plot of each day’s migration for the tag shown. Step 7
-  has a **Diel vertical migration by cluster** plot.
+- In the app, step 4’s **Describe dawn, dusk and migration** also has
+  **Migration bins (min)** and **Smallest migration (m)**, and a plot of
+  each day’s migration for the tag shown. Step 7 has a **Diel vertical
+  migration by cluster** plot.
 
 ### Change points
 

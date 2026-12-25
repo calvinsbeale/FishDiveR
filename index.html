@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="index.html">FishDiveR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.6.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,7 +70,45 @@
 <p><strong>Vertical movement analysis of depth time-series data.</strong></p>
 <p>The goal of <code>FishDiveR</code> is to provide a methodology for quantitatively analysing time-series depth data from animal tags in <code>R</code>. Ultimately allowing the user to cluster the data into behaviours which can be plotted and examined further. <code>FishDiveR</code> allows the user to import tag data from comma-separated-value (csv) archives which include a time-date stamp and a depth column.</p>
 <p>See <a href="https://doi.org/10.1186/s40462-025-00622-w" class="external-link uri">https://doi.org/10.1186/s40462-025-00622-w</a> for the accompanying peer-reviewed publication and detailed use cases. Feel free to contact the author for further information and updates.</p>
-<p>The various functions: - Import and crop the archive. - Plot the depth time-series record. - Calculate daily and diel statistics for use in k-means clustering. - Perform wavelet analysis using the <code>WaveletComp</code> package. - Perform principal component analysis. - Combine PC scores and depth statistics. - Aid in the selection of k for K-means clustering. - Perform K-means clustering. - Plot the depth time-series record, with days coloured by cluster assignment. - Plot the depth time-series of the days best representing the behaviour clusters. - Check how stable the clusters are on resampled days, and compare clusterings. - Export one table of results with a row per day, and a methods paragraph.</p>
+<p>With <code>FishDiveR</code> you can:</p>
+<p><strong>Import and check the records</strong></p>
+<ul>
+<li>Import tag archives, including the <code>-Series.csv</code> files of Wildlife Computers pop-up satellite tags, crop them to the deployment and correct the depths for surface offset or drift.</li>
+<li>Check a record for irregular sampling, and for signs that the tag may have come off or the animal may have died or been eaten.</li>
+<li>Plot the depth time-series record, and the time at depth or temperature.</li>
+</ul>
+<p><strong>Cluster the days into behaviours</strong></p>
+<ul>
+<li>Calculate daily and diel depth statistics.</li>
+<li>Perform wavelet analysis using the <code>WaveletComp</code> package, then principal component analysis of the daily wavelet statistics.</li>
+<li>Combine the PC scores and depth statistics, choose the number of clusters and perform k-means clustering.</li>
+<li>Plot the depth record with its days coloured by cluster, and the days that best represent each cluster.</li>
+<li>Classify the days of new tags with a saved cluster model.</li>
+</ul>
+<p><strong>Check the clusters</strong></p>
+<ul>
+<li>Check how stable the clusters are on resampled days, and compare clusterings.</li>
+<li>Check the clusters against a hidden Markov model, which allows for each day depending on the day before.</li>
+<li>Measure how many days, and how many tags, are needed to describe the time spent in each behaviour.</li>
+</ul>
+<p><strong>Describe what the animal did in each cluster</strong></p>
+<ul>
+<li>Find dives, with their shapes, durations and rates of descent and ascent.</li>
+<li>Describe dawn and dusk, and each day’s type of diel vertical migration.</li>
+<li>Describe the water column from the tag’s temperature records, and the temperatures the animal selected or avoided.</li>
+<li>Compare the clusters with the phase of the moon.</li>
+</ul>
+<p><strong>Compare days, animals and groups</strong></p>
+<ul>
+<li>Describe how the clusters follow each other, and find the days on which behaviour changed.</li>
+<li>Measure how alike the tagged animals are in their use of the clusters.</li>
+<li>Test for differences between groups of tags, such as sexes, sites or seasons.</li>
+</ul>
+<p><strong>Export the results</strong></p>
+<ul>
+<li>Save one table of results with a row per day, a report as one HTML file, a methods paragraph for a paper, and an R script that repeats the analysis.</li>
+</ul>
+<p><code><a href="articles/FishDiveR.html">vignette("FishDiveR")</a></code> shows how to use each of these.</p>
 <p>While the package only requires a minimum of three full days (midnight to midnight) to run, meaningful clustering of behaviour can only occur with a reasonable amount of data. A meaningful amount of data varies with every individual of every species, the more complex and varied the diving behaviours, the more days are required to accurately cluster them into groups. Further to this, the frequency of time-series data greatly impacts the ability of the package to infer behaviours from depth changes. Data recorded at 1 second frequency contains much more information to analyse than data recorded at 10 minute frequency. In general we recommend a bare-minimum of 5 minute time series frequency, with more active species requiring a higher frequency of data collection.</p>
 <blockquote>
 <p><strong>Note:</strong> <code>FishDiveR</code> is a new <code>R</code> package. Like all new packages, you should use it with a degree of caution. Please share feedback and issues.</p>
@@ -84,6 +122,7 @@
 <p>You can install the released version of <code>FishDiveR</code> from <a href="https://CRAN.R-project.org/package=FishDiveR" class="external-link">CRAN</a> with:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"FishDiveR"</span><span class="op">)</span></span></code></pre></div>
+<p>The version on CRAN may be older than the one on GitHub, without all of the features above. The <a href="https://calvinsbeale.github.io/FishDiveR/news/index.html">changelog</a> lists what each version added.</p>
 <p>Or install the development version from <a href="https://github.com/calvinsbeale/FishDiveR" class="external-link">GitHub</a> with:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Development version (requires either the "remotes" or "devtools" package to install:</span></span>
@@ -132,7 +171,7 @@
 </h2>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://calvinsbeale.github.io/FishDiveR/">FishDiveR</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; FishDiveR version 1.6.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
+<span><span class="co">#&gt; FishDiveR version 1.7.0. Facilitating classification of aquatic animal behaviours from vertical movement data.</span></span>
 <span><span class="co">#&gt;  Type 'citation("FishDiveR")' for citing this R package in publications.</span></span>
 <span><span class="co"># Set file path</span></span>
 <span><span class="va">filepath</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, package <span class="op">=</span> <span class="st">"FishDiveR"</span><span class="op">)</span></span>

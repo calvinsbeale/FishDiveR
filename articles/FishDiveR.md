@@ -50,7 +50,7 @@ a temporary folder; for your own data, use a permanent folder.
 # Use rgl's off-screen device, as k_clustering() can draw a 3D plot
 options(rgl.useNULL = TRUE)
 library(FishDiveR)
-#> FishDiveR version 1.7.0.9000. Facilitating classification of aquatic animal behaviours from vertical movement data.
+#> FishDiveR version 1.7.1. Facilitating classification of aquatic animal behaviours from vertical movement data.
 #>  Type 'citation("FishDiveR")' for citing this R package in publications.
 
 # Example data shipped with the package
@@ -1195,7 +1195,7 @@ model <- cluster_model(pc_results, kmeans_data, kmeans_result, data_folder = pro
 model
 #> FishDiveR cluster model: 4 clusters of 10 days from 1 tag(s) (data)
 #> 204 wavelet statistics in 3 principal components (92.2% of the variance), and 17 depth statistics
-#> Made with FishDiveR 1.7.0.9000 on 2026-12-25
+#> Made with FishDiveR 1.7.1 on 2026-12-25
 #>  cluster days max_distance
 #>        1    2     1.135856
 #>        2    1     0.000000

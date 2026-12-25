@@ -1,5 +1,10 @@
 # Changelog
 
+## FishDiveR 1.7.1
+
+- The slowest tests are skipped on CRAN, to shorten its checks. The
+  package is otherwise the same as 1.7.0.
+
 ## FishDiveR 1.7.0
 
 ### Dawn and dusk
